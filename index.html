@@ -201,6 +201,23 @@ body.awake #vstatus{color:var(--accent)}
 #rp2{font-size:12.5px;color:var(--dim);max-height:64px;overflow-y:auto;white-space:pre-wrap;margin-bottom:8px}
 #rp2[data-src="error"]{color:#ffb3ba}
 
+/* history chips, sign typing, guard flash */
+.hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hist:empty{display:none}
+.hist button{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line2);background:none;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--dim)}
+.hist button:hover{border-color:var(--accent);color:var(--accent);background:rgba(56,189,248,.1)}
+.signrow{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:var(--dim)}
+.signrow .ghostbtn{padding:5px 12px;font-size:12px}
+#sign-hint{min-height:16px}
+#sign-list li{display:grid;grid-template-columns:34px 1fr;gap:6px}
+#sign-list li b{width:auto;font-family:var(--mono)}
+#sign-list li span:last-child{color:var(--text)}
+#guard{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;background:rgba(61,220,151,.22);box-shadow:inset 0 0 0 4px var(--ok),inset 0 0 120px rgba(61,220,151,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:84px}
+#guard span{background:rgba(3,6,14,.88);border:1px solid var(--ok);color:var(--ok);padding:10px 18px;border-radius:10px;font-weight:600;font-size:14px}
+#guard.on{opacity:1;animation:guardfade 3s ease-in-out forwards}
+@keyframes guardfade{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#guard.on{animation:none}}
+
 /* idle demo + toast */
 #attract{position:absolute;inset:56px 0 0 0;z-index:40;background:rgba(3,6,14,.82);backdrop-filter:blur(3px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:24px;text-align:center;pointer-events:none}
 #attract h2{font-size:clamp(22px,3.8vw,50px);font-weight:700;line-height:1.2;max-width:20ch;color:var(--text);margin:0}
@@ -269,6 +286,8 @@ body.awake #vstatus{color:var(--accent)}
         <h2>Tuning</h2>
         <div class="slider"><label for="sens">Sensitivity</label><output id="sens-v">1.0×</output><input type="range" id="sens" min="1" max="10" step="1" value="5"></div>
         <div class="slider"><label for="smo">Smoothness</label><output id="smo-v">65%</output><input type="range" id="smo" min="0" max="90" step="5" value="65"></div>
+        <button class="switch" id="whip-toggle" type="button" aria-pressed="true" title="Flash green and wave slowly when the hand moves up and down very fast"><span class="track"></span><span>Hand-whip guard</span></button>
+        <p class="note">A very fast up and down hand motion flashes the screen green and runs a slow wave for 3 seconds.</p>
       </div>
     </div>
   </div>
@@ -309,6 +328,10 @@ body.awake #vstatus{color:var(--accent)}
             <li><b>👎</b>Mirror off</li>
           </ul>
         </details>
+        <details>
+          <summary>Sign typing guide</summary>
+          <ul id="sign-list"></ul>
+        </details>
         <div class="sec assistant dim" id="assistant">
           <div class="head"><h2>Assistant</h2><span id="vstatus">Asleep</span></div>
           <div class="tbox" id="transcript">Show ✌, or say “Hey Animus”.</div>
@@ -316,6 +339,8 @@ body.awake #vstatus{color:var(--accent)}
           <div id="reply-src" hidden></div>
           <div class="rbox" id="reply" hidden></div>
           <div id="conn-note"></div>
+          <div class="signrow"><button class="ghostbtn" id="signbtn" type="button" aria-pressed="false">Sign typing</button><span id="sign-hint">Type with hand signs.</span></div>
+          <div class="hist" id="hist" aria-label="Recent commands"></div>
           <div class="inrow">
             <input type="text" id="cmd" placeholder="Ask or give a command" autocomplete="off" aria-label="Command">
             <button class="primary" id="send" type="button">Send</button>
@@ -360,6 +385,7 @@ body.awake #vstatus{color:var(--accent)}
         <p class="note" id="offline-why">No internet. Cloud AI and the browser wake word are paused. Tracking, Bluetooth and local commands still work.</p>
         <div id="tr2">Show ✌ to wake.</div>
         <div id="rp2" hidden></div>
+        <div class="hist" id="hist2" aria-label="Recent commands"></div>
         <div class="inrow"><input type="text" id="cmd2" placeholder="Ask or give a command" autocomplete="off" aria-label="Command"><button class="primary" id="send2" type="button">Send</button></div>
       </div>
     </aside>
@@ -369,6 +395,7 @@ body.awake #vstatus{color:var(--accent)}
     <h2>IDLE DEMO — SHOW HAND TO TAKE CONTROL</h2>
     <div class="slide" id="slide"><h3 id="slide-title"></h3><dl id="slide-body"></dl></div>
   </div>
+  <div id="guard" aria-hidden="true"><span>Fast motion detected. Slow wave for 3 seconds.</span></div>
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
@@ -411,6 +438,17 @@ let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
 let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gain = 1, alpha = 0.35;
 const smooth = {thumb:180, index:180, middle:180, ring:180, pinky:180};   // filtered output (what the arm gets)
 const raw = {...smooth};                                                  // unfiltered tracking
+const gest = {names: new Set(), prog: 0, kind: ''};                       // active gesture, shown on the 2D hand
+const WHIP_SPEED = 1.6, WHIP_FRAMES = 3, WHIP_COOLDOWN_MS = 1500, GUARD_MS = 3000;   // wrist speed in frame heights per second
+let whipOn = store.get('whip', '1') === '1', guardActive = false, guardTimer = null;
+const whip = {y: null, t: 0, frames: 0, cool: 0};
+let signMode = false;
+const SIGN_DWELL_MS = 700, SIGN_COOLDOWN_MS = 900;
+const SIGN_BOOK = {'1': 'status', '2': 'what time is it', '3': 'help', '4': 'battery', '5': 'latency', 'L': 'show the hand model', 'I': 'hide the hand model', 'Y': 'show mode'};
+const SIGN_DESC = {'1': 'One finger', '2': 'Two fingers (V)', '3': 'Three fingers', '4': 'Four fingers, thumb tucked', '5': 'Open hand', 'L': 'Thumb and index', 'I': 'Pinky only', 'Y': 'Thumb and pinky'};
+const sign = {key: null, t0: 0, done: false, cool: 0};
+let hist = []; try { const h = JSON.parse(store.get('history', '[]')); if (Array.isArray(h)) hist = h.filter(x => typeof x === 'string').slice(0, 5); } catch {}
+let histIdx = -1, histDraft = '';
 const stats = {fps: 0, lat: 0, msgs: 0};
 const latHist = [], linkHist = [];
 let latSrc = 'VISION', lastHandAt = 0;
@@ -440,13 +478,13 @@ function toast(msg, ms = 3800) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
 
-function paintJoints() {
+function paintJoints(skipGhost) {
   NAMES.forEach(n => {
     const v = Math.round(smooth[n]) + '°';
     $('v-' + n).textContent = v; $('a-' + n).textContent = v;
     $('b-' + n).style.width = (smooth[n] / 180 * 100) + '%';
   });
-  drawGhost();
+  if (!skipGhost) drawGhost();
 }
 function renderState() {
   const armed = performance.now() < armedUntil;
@@ -538,6 +576,38 @@ function drawGhost() {
   g.textAlign = 'right';
   g.fillStyle = 'rgba(255,51,68,.85)'; g.fillText('raw', 142, 14);
   g.fillStyle = col; g.fillText('filtered', 142, 26);
+  drawGestureOverlay(g);
+}
+const GEST_COL = {peace: '#3ddc97', shaka: '#38bdf8', palm: '#ffb020', fist: '#ff3344', up: '#3ddc97', down: '#ff8a3d'};
+const GEST_FINGERS = {peace: ['index', 'middle'], shaka: ['thumb', 'pinky'], palm: NAMES, fist: NAMES, up: ['thumb'], down: ['thumb']};
+const GEST_LABEL = {peace: 'PEACE', shaka: 'SHAKA', palm: 'PALM', fist: 'FIST', up: 'THUMB UP', down: 'THUMB DOWN'};
+function drawGestureOverlay(g) {          // glow on the fingers that make the active gesture, plus a charging ring for hold gestures
+  const active = ['fist', 'palm', 'shaka', 'peace', 'up', 'down'].filter(k => gest.names.has(k));
+  active.forEach(k => {
+    g.save(); g.strokeStyle = GEST_COL[k]; g.lineWidth = 4.5; g.lineCap = g.lineJoin = 'round';
+    g.shadowColor = GEST_COL[k]; g.shadowBlur = 10; g.globalAlpha = 0.9; g.setLineDash([]);
+    GEST_FINGERS[k].forEach(n => {
+      const f = GH[n], c = 1 - smooth[n] / 180, a1 = f.a + f.k * c * 70, a2 = a1 + f.k * c * 95, d1 = dir(a1), d2 = dir(a2);
+      const p1 = [f.b[0] + d1[0] * f.l[0], f.b[1] + d1[1] * f.l[0]], p2 = [p1[0] + d2[0] * f.l[1], p1[1] + d2[1] * f.l[1]];
+      g.beginPath(); g.moveTo(f.b[0], f.b[1]); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+    });
+    g.restore();
+  });
+  const charging = gest.prog > 0 && (gest.kind === 'palm' || gest.kind === 'shaka');
+  if (charging) {
+    const col = GEST_COL[gest.kind], cx = 77, cy = 120, r = 46;
+    g.save(); g.lineCap = 'round'; g.lineWidth = 3; g.setLineDash([]);
+    g.strokeStyle = 'rgba(127,147,181,.25)'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 8;
+    g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(gest.prog, 0, 1)); g.stroke();
+    g.restore();
+  }
+  if (charging || active.length) {
+    const k = charging ? gest.kind : active[0];
+    g.save(); g.font = '9px Courier New'; g.textAlign = 'center'; g.fillStyle = GEST_COL[k];
+    g.fillText(charging ? (k === 'palm' ? 'LOCK ' : 'SHOW ') + Math.round(gest.prog * 100) + '%' : GEST_LABEL[k], 75, 14);
+    g.restore();
+  }
 }
 
 /* ---------- 3D hand (own projection, no library, works offline) ---------- */
@@ -661,6 +731,7 @@ function setShowMode(on) {
   if (on && locked) { toast('Locked. Show ✌ to unlock first.'); return; }
   if (showMode === on) return;
   showMode = on;
+  if (on && signMode) setSignMode(false);
   if (on) { setAwake(true, false); touch(); } else { runStop(); recCancel(); }
   updateLayout(); renderState();
   toast(on ? 'Show mode on' : 'Show mode off');
@@ -759,7 +830,7 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, emergency stop, what time is it, status, or a sum like 12 times 7.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, emergency stop, sign typing, hand whip guard off, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const words = t.split(' ').length;
@@ -782,6 +853,14 @@ function localIntent(t) {                 // commands the screen can run itself;
     const hit = POSE_WORDS.find(([re]) => re.test(t));
     if (hit) { if (estop || locked) return estop ? 'Emergency stop is active. Resume first.' : 'Locked. Show ✌ to unlock.'; applyPose(hit[1]); return hit[1] + '.'; }
   }
+  if (/\bsign (typing|mode|language)\b/.test(t)) {
+    const off = /\b(off|exit|leave|disable|stop|end)\b/.test(t); setSignMode(!off);
+    return locked ? 'Locked. Show ✌ to unlock first.' : off ? 'Sign typing off.' : 'Sign typing on. Hold a sign to type it.';
+  }
+  if (/\b(whip|hand whip|guard)\b/.test(t)) {
+    const off = /\b(off|disable|stop|turn off)\b/.test(t); setWhip(!off);
+    return off ? 'Hand-whip guard off.' : 'Hand-whip guard on.';
+  }
   if (/\b(help|what can you do|commands)\b/.test(t)) return HELP;
   return null;
 }
@@ -803,7 +882,9 @@ function runCommand(raw, source = 'typed') {
   touch(); if (!awake) setAwake(true, false);
   setTranscript('“' + raw.trim() + '”');
   $('reply').hidden = true; $('rp2').hidden = true; $('reply-src').hidden = true;
-  const reply = localIntent(t);
+  pushHistory(raw.trim());
+  const faq = isQuestion(t) ? animusFaq(t) : null;
+  const reply = faq !== null ? faq : localIntent(t);
   const out = reply !== null ? reply : smartLocal(t);
   if (out !== null) { setReply(out, 'local'); if (source === 'voice') speakLocal(out); return; }
   if (wsOpen()) {
@@ -816,11 +897,95 @@ function runCommand(raw, source = 'typed') {
     setReply(msg, 'error'); if (source === 'voice') speakLocal('I cannot answer that without the voice core.');
   }
 }
-function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value = ''; runCommand(q, 'typed'); }
+const signStack = [];
+function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value = ''; histIdx = -1; signStack.length = 0; runCommand(q, 'typed'); }
 $('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2'));
-$('cmd').addEventListener('keydown', e => { if (e.key === 'Enter') submitFrom($('cmd')); });
-$('cmd2').addEventListener('keydown', e => { if (e.key === 'Enter') submitFrom($('cmd2')); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { setGhost(false); } });
+
+/* ---------- command history: last 5 unique commands, chips and arrow recall ---------- */
+function pushHistory(text) {
+  hist = [text, ...hist.filter(h => h.toLowerCase() !== text.toLowerCase())].slice(0, 5);
+  store.set('history', JSON.stringify(hist)); histIdx = -1; renderHist();
+}
+function renderHist() {
+  ['hist', 'hist2'].forEach(id => {
+    const box = $(id); box.replaceChildren();
+    hist.forEach(h => { const b = el('button', h); b.type = 'button'; b.title = 'Run again: ' + h; b.onclick = () => runCommand(h, 'typed'); box.append(b); });
+  });
+}
+function histNav(inp, e) {
+  if (e.key === 'Enter') { submitFrom(inp); return; }
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  if (!hist.length) return;
+  e.preventDefault();
+  if (histIdx === -1) histDraft = inp.value;
+  histIdx = e.key === 'ArrowUp' ? Math.min(histIdx + 1, hist.length - 1) : Math.max(histIdx - 1, -1);
+  inp.value = histIdx === -1 ? histDraft : hist[histIdx];
+  requestAnimationFrame(() => inp.setSelectionRange(inp.value.length, inp.value.length));
+}
+['cmd', 'cmd2'].forEach(id => {
+  $(id).addEventListener('keydown', e => histNav($(id), e));
+  $(id).addEventListener('input', () => { histIdx = -1; });
+});
+
+/* ---------- basic questions about Animus (answered on screen, no API needed) ---------- */
+const isQuestion = t => /^(what|how|why|who|when|where|which|can you|could you|do you|does|is|are|explain|tell me|describe)\b/.test(t);
+const ANIMUS_FAQ = [
+  [/\b(wake|wake up|talk to|call)\b.*\b(you|animus)\b|\bhow (do|can) i (start|activate)\b/, 'Say “Hey Animus” or “Hey Jarvis”, or show a peace sign ✌ to the camera. Either one wakes me instantly.'],
+  [/\bsign (typing|mode|language)\b|\btype with (my )?hands?\b/, 'Sign typing lets you type with hand signs. Hold a sign for about a second to add its phrase. 👍 sends and 👎 deletes the last phrase. Say “sign typing” to turn it on.'],
+  [/\b(gestures?|hand signs?)\b|\bwhat can i do with my hand\b/, 'Gestures: ✌ wakes or unlocks, 🤙 turns on show mode, ✋ held for 3 seconds locks, ✊ is an instant emergency stop, 👍 turns mirror on and 👎 turns it off. A very fast up and down hand motion triggers the guard.'],
+  [/\bshow ?mode\b/, 'Show mode turns the right panel into a pose runner. You can click poses, build a sequence, and record your own hand movement and play it back.'],
+  [/\boffline mode\b|\bgo offline\b/, 'Offline mode starts when the internet drops, or when you flip the Offline switch. The sidebar slides away and a 3D hand follows your tracked hand. Cloud AI and the browser wake word pause until the network returns.'],
+  [/\b(lock|unlock)\b.*\b(you|animus|hand|screen|system)\b|\bhow (do|can) i (lock|unlock) (you|animus|it|the (hand|system))\b/, 'Hold an open palm for 3 seconds to lock. While locked I ignore commands and the arm will not move. Show a peace sign ✌ to unlock.'],
+  [/\bemergency stop\b|\be ?stop\b|\bwhat (does|happens when) (a |the )?fist\b/, 'A fist is an instant emergency stop. It sends STOP to the arm and turns mirror off. Press the Resume button to clear it.'],
+  [/\bmirror (mode|switch|button)\b|\bwhat does (the )?mirror do\b/, 'Mirror makes the robotic hand copy your hand. Thumbs up turns it on and thumbs down turns it off.'],
+  [/\b(whip|guard)\b/, 'The hand-whip guard watches for a very fast up and down hand motion. It flashes the screen green and runs a slow wave for 3 seconds. You can turn it off in Hardware and tuning.'],
+  [/\b(your|my)\b.*\b(api|keys?)\b|\b(groq|gemini)\b|\bhow do you (answer|know)\b/, 'My AI answers use the Groq and Gemini keys in the .env file next to animus.py. Run python3 animus.py --check to test them.'],
+  [/\b(who|what) (are|is) (you|animus)\b|\bwhat do you do\b|\bwhat are you\b/, 'I am Animus, a voice and vision assistant. I track your hand with the camera and can move a robotic hand over Bluetooth.'],
+  [/\b(commands?|what can you do)\b/, HELP],
+];
+function animusFaq(t) { const hit = ANIMUS_FAQ.find(([re]) => re.test(t)); return hit ? hit[1] : null; }
+
+/* ---------- sign typing: hold a basic hand sign to type its phrase ---------- */
+function typeTarget() { return $('hand3d').classList.contains('out') ? $('cmd') : $('cmd2'); }
+function setSignMode(on) {
+  if (on && (locked || estop)) { toast(locked ? 'Locked. Show ✌ to unlock.' : 'Emergency stop is active.'); return; }
+  if (signMode === on) return;
+  signMode = on; $('signbtn').setAttribute('aria-pressed', on);
+  signStack.length = 0; sign.key = null;
+  if (on) { setAwake(true, false); setMirror(false); if (showMode) setShowMode(false); toast('Sign typing on. Hold a sign to type it. 👍 sends, 👎 deletes the last phrase.', 5200); }
+  else { $('gesture-bar').hidden = true; toast('Sign typing off.'); }
+  $('sign-hint').textContent = on ? 'Hold a sign to type. 👍 send, 👎 delete.' : 'Type with hand signs.';
+  renderState();
+}
+$('signbtn').onclick = () => setSignMode(!signMode);
+function classifySign() {                 // fist-based signs are left out because a fist is the emergency stop
+  const o = n => smooth[n] > 120, c = n => smooth[n] < 60, to = smooth.thumb > 110, tc = smooth.thumb < 70;
+  if (o('index') && c('middle') && c('ring') && c('pinky')) return to ? 'L' : tc ? '1' : null;
+  if (o('index') && o('middle') && c('ring') && c('pinky')) return tc ? '2' : null;
+  if (o('index') && o('middle') && o('ring') && c('pinky')) return '3';
+  if (o('index') && o('middle') && o('ring') && o('pinky')) return to ? '5' : tc ? '4' : null;
+  if (c('index') && c('middle') && c('ring') && o('pinky')) return to ? 'Y' : 'I';
+  return null;
+}
+function handleSign(now, up, down) {
+  const key = up ? 'SEND' : down ? 'CLEAR' : classifySign();
+  if (key !== sign.key) { sign.key = key; sign.t0 = now; sign.done = false; }
+  if (!key) { $('gesture-bar').hidden = true; return; }
+  const prog = clamp((now - sign.t0) / SIGN_DWELL_MS, 0, 1);
+  const label = key === 'SEND' ? 'send' : key === 'CLEAR' ? 'delete the last phrase' : key + ': “' + SIGN_BOOK[key] + '”';
+  $('gesture-bar').hidden = false; $('gesture-txt').textContent = 'Sign ' + label; $('gesture-fill').style.width = (prog * 100) + '%';
+  if (prog >= 1 && !sign.done && now >= sign.cool) { sign.done = true; sign.cool = now + SIGN_COOLDOWN_MS; applySign(key); }
+}
+function applySign(key) {
+  const inp = typeTarget();
+  if (key === 'SEND') { if (signStack.length || inp.value.trim()) submitFrom(inp); else toast('Nothing typed yet.'); return; }
+  if (key === 'CLEAR') { signStack.pop(); inp.value = signStack.join(' '); return; }
+  signStack.push(SIGN_BOOK[key]); inp.value = signStack.join(' '); histIdx = -1;
+  toast('Typed: ' + SIGN_BOOK[key], 1600);
+}
+Object.keys(SIGN_BOOK).forEach(k => { const li = el('li'); li.append(el('b', k), el('span', SIGN_DESC[k] + ': ' + SIGN_BOOK[k])); $('sign-list').append(li); });
+[['👍', 'Send what you typed'], ['👎', 'Delete the last phrase']].forEach(([k, d]) => { const li = el('li'); li.append(el('b', k), el('span', d)); $('sign-list').append(li); });
 
 /* ---------- Python core link ---------- */
 let ws = null, wasLinked = false, lastCoreTranscriptAt = 0, coreSentAt = 0;
@@ -938,7 +1103,7 @@ function playSleepAnimation(onComplete) {
 
 /* ---------- Modes: e-stop, lock, mirror, awake ---------- */
 function setMirror(on) {
-  if (on && (locked || estop)) return;
+  if (on && (locked || estop || signMode)) return;
   if (on && !awake) setAwake(true, false);
   mirror = on;
   $('mirror').setAttribute('aria-pressed', on);
@@ -960,7 +1125,7 @@ function setAwake(on, notify = true) {
   const was = awake; awake = on;
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
-  if (!on) { setMirror(false); if (showMode) setShowMode(false); }
+  if (!on) { setMirror(false); if (showMode) setShowMode(false); if (signMode) setSignMode(false); }
   renderState();
   if (notify) wsSend({type: on ? 'wake' : 'sleep'});
 }
@@ -968,7 +1133,7 @@ function setLocked(on, notify = true) {
   locked = on;
   store.set('locked', on ? '1' : '0');
   if (on) { runStop(); recCancel(); setMirror(false); setAwake(false, false); }
-  ['cmd', 'send', 'cmd2', 'send2', 'mirror', 'showmode'].forEach(id => $(id).disabled = on);
+  ['cmd', 'send', 'cmd2', 'send2', 'mirror', 'showmode', 'signbtn'].forEach(id => $(id).disabled = on);
   setTranscript(on ? 'Locked. Show ✌ to unlock.' : IDLE_HINT);
   renderState();
   if (notify) wsSend({type: 'lock', on});
@@ -1005,11 +1170,13 @@ function segFor(it) {
 function showInfo(title, sub, prog) {
   $('show-title').textContent = title; $('show-sub').textContent = sub; $('show-bar').style.width = (clamp(prog, 0, 1) * 100) + '%';
 }
-function runPlay(segs, label) {
+function runPlay(segs, label, opts = {}) {
   if (estop || locked) { toast(estop ? 'Emergency stop is active.' : 'Locked.'); return false; }
   segs = segs.filter(Boolean); if (!segs.length) return false;
   if (rec.phase !== 'idle') recCancel();
-  if (!awake) setAwake(true, false);
+  const prevEnd = run.onEnd; run.onEnd = null; if (prevEnd) prevEnd();      // a replaced run still cleans up after itself
+  if (!awake && !opts.noWake) setAwake(true, false);
+  run.once = label !== 'Sequence' || !!opts.once; run.onEnd = opts.onEnd || null;
   run.segs = segs; run.i = 0; run.playing = true; run.label = label; run.from = {...smooth}; run.t0 = performance.now();
   $('play-seq').textContent = 'Stop'; touch(); requestAnimationFrame(runTick); renderSeq(label === 'Sequence' ? 0 : -1);
   return true;
@@ -1018,20 +1185,21 @@ function runStop() {
   if (!run.playing) return;
   run.playing = false; $('play-seq').textContent = 'Play'; renderSeq(-1);
   showInfo('Live hand', 'Move your hand, or run a pose.', 0);
+  const cb = run.onEnd; run.onEnd = null; if (cb) cb();
 }
 function runTick(now) {
   if (!run.playing) return;
   if (estop || locked) { runStop(); return; }
   const seg = run.segs[run.i], t = now - run.t0; let a;
   if (seg.type === 'pose') { const k = Math.min(1, t / Math.min(450, seg.dur * 0.6)); a = mixAngles(run.from, seg.angles, 1 - Math.pow(1 - k, 3)); }
-  else if (seg.type === 'gen') a = seg.fn(t / 1000);
+  else if (seg.type === 'gen') { a = seg.fn(t / 1000); const k = Math.min(1, t / 350); if (k < 1) a = mixAngles(run.from, a, k); }   // ease in from the current pose
   else a = sampleClip(seg.samples, t);
   NAMES.forEach(n => { smooth[n] = raw[n] = a[n]; });
   paintJoints(); emit(smooth, SEND_MS); touch();
   showInfo(seg.name, run.segs.length > 1 ? `Step ${run.i + 1} of ${run.segs.length}` : run.label, t / seg.dur);
   if (t >= seg.dur) {
     run.i++;
-    if (run.i >= run.segs.length) { if (run.loop) run.i = 0; else { runStop(); return; } }
+    if (run.i >= run.segs.length) { if (run.loop && !run.once) run.i = 0; else { runStop(); return; } }
     run.from = {...smooth}; run.t0 = now;
     if (run.label === 'Sequence') renderSeq(run.i);
   }
@@ -1196,6 +1364,28 @@ function sendVoice(text) {                // skip if the Python core already han
   runCommand(text, 'voice');
 }
 
+/* ---------- hand-whip guard: green flash + slow wave ---------- */
+const SLOW_WAVE = t => Object.fromEntries(NAMES.map((n, i) => [n, 120 + 50 * Math.sin(2 * Math.PI * (t / 1.6 - i * 0.12))]));
+function setWhip(on) {
+  whipOn = on; store.set('whip', on ? '1' : '0'); $('whip-toggle').setAttribute('aria-pressed', on);
+  if (!on && guardActive) runStop();
+  toast('Hand-whip guard ' + (on ? 'on' : 'off'));
+}
+$('whip-toggle').onclick = () => setWhip(!whipOn);
+function triggerGuard() {
+  const before = {...smooth}, g = $('guard');
+  guardActive = true;
+  const end = () => {                     // runs when the wave finishes, or if anything interrupts it
+    guardActive = false; whip.cool = performance.now() + WHIP_COOLDOWN_MS; whip.frames = 0; whip.y = null;
+    clearTimeout(guardTimer); g.classList.remove('on');
+  };
+  const ok = runPlay([{type: 'gen', fn: SLOW_WAVE, dur: GUARD_MS - 600, name: 'Slow wave'}, {type: 'pose', angles: before, dur: 600, name: 'Return'}],
+    'Guard', {noWake: true, once: true, onEnd: end});
+  if (!ok) { guardActive = false; return; }
+  g.classList.remove('on'); void g.offsetWidth; g.classList.add('on');
+  clearTimeout(guardTimer); guardTimer = setTimeout(() => g.classList.remove('on'), GUARD_MS + 100);
+}
+
 /* ---------- Idle demo ---------- */
 const fmtUp = () => { const s = Math.floor((performance.now() - t0) / 1000); return `${Math.floor(s / 60)}m ${s % 60}s`; };
 const SLIDES = [
@@ -1254,10 +1444,14 @@ function hold(key, active, ms, done) {    // returns 0..1 progress, fires done()
   return p;
 }
 let fistFrames = 0, peaceFrames = 0, peaceOff = 0, peaceArmed = true, peaceCool = 0, gestureBlockUntil = 0;
-function resetGestures() { Object.keys(holds).forEach(k => holds[k] = null); fistFrames = peaceFrames = 0; $('gesture-bar').hidden = true; }
+function resetGestures() {
+  Object.keys(holds).forEach(k => holds[k] = null); fistFrames = peaceFrames = 0; $('gesture-bar').hidden = true;
+  gest.names = new Set(); gest.prog = 0; sign.key = null; whip.y = null; whip.frames = 0; drawGhost();
+}
 function notice(msg) { $('notice').hidden = !msg; $('notice').textContent = msg || ''; }
 
 renderArm(); renderConn(); renderState(); paintJoints(); drawSpark(); updateMetrics(); updateLayout();
+renderHist(); $('whip-toggle').setAttribute('aria-pressed', whipOn);
 setWake(SR ? 'off' : 'unsupported');
 
 $('start').onclick = async () => {
@@ -1312,12 +1506,20 @@ $('start').onclick = async () => {
       });
 
       // Fist = instant e-stop (raw values, ~3 frames of debounce). Works in every mode, even while a pose runs.
-      fistFrames = NAMES.every(n => target[n] < 55) ? fistFrames + 1 : 0;
+      const fistNow = NAMES.every(n => target[n] < 55);
+      fistFrames = fistNow ? fistFrames + 1 : 0;
       if (fistFrames >= 3 && !estop && (FIST_ESTOP_IN_MIRROR || !mirror)) setEstop(true);
 
-      if (busy()) return;                     // a pose, sequence, recording playback or sleep animation owns the output
+      // Hand-whip guard: wrist height changing very fast for a few frames in a row
+      const nowW = performance.now(), dtw = (nowW - whip.t) / 1000;
+      if (whip.y !== null && dtw > 0.005 && dtw < 0.12) whip.frames = Math.abs(lm[0].y - whip.y) / dtw > WHIP_SPEED ? whip.frames + 1 : 0;
+      else whip.frames = 0;
+      whip.y = lm[0].y; whip.t = nowW;
+      if (whipOn && whip.frames >= WHIP_FRAMES && nowW >= whip.cool && !guardActive && !estop && !locked && rec.phase === 'idle' && !busy()) { whip.frames = 0; triggerGuard(); }
+
+      if (busy()) { gest.names = new Set(fistNow ? ['fist'] : []); gest.prog = 0; drawGhost(); return; }   // a pose, sequence, recording playback, guard or sleep animation owns the output
       NAMES.forEach(n => { smooth[n] = smooth[n] * (1 - alpha) + target[n] * alpha; });   // smoothness slider
-      paintJoints();
+      paintJoints(true);
       if (rec.phase === 'rec') rec.samples.push({t: performance.now() - rec.start, a: NAMES.map(n => smooth[n])});
 
       const now = performance.now();
@@ -1339,6 +1541,12 @@ $('start').onclick = async () => {
       const thumbOnly = smooth.thumb > 100 && ['index','middle','ring','pinky'].every(n => smooth[n] < 70);
       const thumbsUp = thumbOnly && -thumbDir > 0.6, thumbsDown = thumbOnly && thumbDir > 0.6;
 
+      if (signMode && !locked) {              // sign typing replaces the other gestures; the fist e-stop above still works
+        Object.keys(holds).forEach(k => holds[k] = null);
+        gest.names = new Set(fistNow ? ['fist'] : []); gest.prog = 0;
+        handleSign(now, thumbsUp, thumbsDown); drawGhost(); return;
+      }
+
       const pl = hold('palm', palm && !locked && !blocked, 3000, () => playSleepAnimation(() => setLocked(true)));
       const sk = hold('shaka', shaka && !locked && !blocked && !showMode, 500, () => { gestureBlockUntil = performance.now() + GESTURE_BLOCK_MS; setShowMode(true); });
       hold('up', thumbsUp && awake && !locked && !estop && !blocked, 600, () => setMirror(true));
@@ -1350,6 +1558,10 @@ $('start').onclick = async () => {
         $('gesture-txt').textContent = pl >= sk ? 'Keep holding ✋ to lock' : 'Keep holding 🤙 for show mode';
         $('gesture-fill').style.width = (prog * 100) + '%';
       }
+
+      gest.names = new Set([fistNow && 'fist', palm && 'palm', shaka && 'shaka', peace && 'peace', thumbsUp && 'up', thumbsDown && 'down'].filter(Boolean));
+      gest.prog = prog; gest.kind = pl >= sk ? 'palm' : 'shaka';
+      drawGhost();
 
       if (mirror && !locked && !estop && performance.now() > overrideUntil) emit(smooth, SEND_MS, sendStart);
     });
