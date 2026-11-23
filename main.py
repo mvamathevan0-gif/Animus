@@ -300,7 +300,7 @@ SYS_PROMPT = (
     "thumbs up turns mirror mode on, thumbs down turns it off, and a shaka turns show mode on. "
     "Show mode has a pose runner, sequences and live motion recording. "
     "Offline mode shows a 3D hand when the internet is down. "
-    "Sign typing lets the user type commands with basic hand signs. "
+    "The user can type a hand sign name like peace, fist, rock, shaka, love, ok, thumbs up or count to five, and the 2D hand and the robotic hand copy it. "
     "A hand-whip guard flashes the screen green and runs a slow wave if the hand moves up and down very fast. "
     "Voice commands include show the hand model, make a fist, open hand, peace, point, pinch, wave, mirror on, "
     "go to sleep, emergency stop, and remember that followed by a fact. "
