@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""PROJECT ANIMUS v3.1 - voice brain + WebSocket bridge + local HUD server.
+"""PROJECT ANIMUS v3.3 - voice brain + WebSocket bridge + local HUD server.
 
-Setup:  copy .env.example to .env and paste your keys (never commit .env)
-Run:    python3 animus.py            (index.html must sit in the same folder)
-Check:  python3 animus.py --check    (tests both API keys and lists usable models, then exits)
-Say:    "Hey Jarvis" ... "open vision" | "remember that ..." | or type + ENTER.
+Setup:   copy .env.example to .env and paste your keys (never commit .env)
+Run:     python3 animus.py             HUD at http://localhost:8000, voice on if the audio packages are installed
+         python3 animus.py --check     test both API keys, list usable models, then exit
+         python3 animus.py --no-voice  HUD bridge and AI only (no microphone, wake word or Whisper)
+Say:     "Hey Jarvis" ... "open vision" | "remember that ..." | "test the AI keys" | or type + ENTER.
 Keyboard unlock while the HUD is locked: type  unlock
+Health:  http://localhost:8000/health shows which keys and models are working (no secrets).
 """
 import os
 import re
@@ -14,102 +16,312 @@ import json
 import time
 import queue
 import select
+import signal
+import shutil
 import ctypes
 import asyncio
+import logging
 import functools
+import importlib
 import threading
 import subprocess
 import http.server
 from collections import deque
+from datetime import datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-import numpy as np
-import pyaudio
-import requests
-import websockets
-import openwakeword
-from openwakeword.model import Model
-from faster_whisper import WhisperModel
-from google import genai
-from google.genai import types
-from groq import Groq
+BASE_DIR = Path(__file__).resolve().parent
 
 # =====================================================================
-# 1. C-LEVEL ALSA WARNING SUPPRESSION
+# 1. LOGGING + OPTIONAL IMPORTS (a missing package never crashes the app)
 # =====================================================================
-ERROR_HANDLER_FUNC = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_int,
-                                      ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p)
-def _py_error_handler(filename, line, function, err, fmt): pass
-_c_error_handler = ERROR_HANDLER_FUNC(_py_error_handler)
+log = logging.getLogger("animus")
+log.setLevel(logging.INFO)
 try:
-    ctypes.cdll.LoadLibrary("libasound.so.2").snd_lib_error_set_handler(_c_error_handler)
-except Exception:
+    _fh = RotatingFileHandler(BASE_DIR / "animus.log", maxBytes=400_000, backupCount=2, encoding="utf-8")
+    _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(_fh)
+except OSError:
     pass
 
-def silence_stderr():
-    sys.stderr.flush()
-    devnull = os.open(os.devnull, os.O_WRONLY)
-    old = os.dup(2)
-    os.dup2(devnull, 2)
-    os.close(devnull)
-    return old
+IMPORT_ERRORS = {}
 
-def restore_stderr(old):
-    sys.stderr.flush()
-    os.dup2(old, 2)
-    os.close(old)
+def _try_import(name):
+    try:
+        return importlib.import_module(name)
+    except Exception as e:                # ImportError, or a broken install
+        IMPORT_ERRORS[name] = f"{type(e).__name__}: {e}"
+        return None
+
+requests = _try_import("requests")
+websockets = _try_import("websockets")
+groq_mod = _try_import("groq")
+genai_mod = _try_import("google.genai")
 
 # =====================================================================
 # 2. CONFIG (.env keys, ports, models)
 # =====================================================================
-BASE_DIR = Path(__file__).resolve().parent
+PLACEHOLDER_RE = re.compile(r"^(your[_ -]|paste|xxx|changeme|<)", re.I)
 
 def load_env(path):
-    """Tiny .env loader (no dependency). Real environment variables win."""
+    """Tiny .env loader: BOM-safe, understands `export KEY=...`, quotes and trailing comments. Real environment variables win."""
     try:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+        text = path.read_text(encoding="utf-8-sig")
     except OSError:
-        pass
+        return False
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        k, v = line.split("=", 1)
+        v = v.strip()
+        if v[:1] in "\"'" and v[-1:] == v[:1] and len(v) >= 2:
+            v = v[1:-1]
+        else:
+            v = v.split(" #", 1)[0].strip()
+        os.environ.setdefault(k.strip(), v)
+    return True
 
-load_env(BASE_DIR / ".env")
+ENV_FOUND = load_env(BASE_DIR / ".env")
 
 HTTP_PORT, WS_PORT = 8000, 8765
 HUD_URL = f"http://localhost:{HTTP_PORT}/index.html"
 ALLOWED_ORIGINS = [f"http://localhost:{HTTP_PORT}", f"http://127.0.0.1:{HTTP_PORT}"]
+if os.environ.get("ANIMUS_ALLOW_FILE") == "1":      # lets you test with the HUD opened straight from a file
+    ALLOWED_ORIGINS.append("null")
 
 RATE, CHUNK = 16000, 1280
 WAKE_THRESHOLD = 0.45
 OLLAMA_URL = "http://localhost:11434/api/generate"
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma2:2b")
 
-GROQ_MODELS = [m.strip() for m in os.environ.get(
-    "GROQ_MODELS", "llama-3.3-70b-versatile,llama-3.1-8b-instant").split(",") if m.strip()]
-GEMINI_MODELS = [m.strip() for m in os.environ.get(
-    "GEMINI_MODELS", "gemini-2.5-flash,gemini-2.5-flash-lite").split(",") if m.strip()]
+def _models(var, default):
+    return [m.strip() for m in os.environ.get(var, default).split(",") if m.strip()]
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-gemini_client = (genai.Client(api_key=GEMINI_API_KEY, http_options=types.HttpOptions(timeout=20000))
-                 if GEMINI_API_KEY else None)
-groq_client = Groq(api_key=GROQ_API_KEY, timeout=15) if GROQ_API_KEY else None
+GROQ_MODELS = _models("GROQ_MODELS", "llama-3.3-70b-versatile,llama-3.1-8b-instant")
+GEMINI_MODELS = _models("GEMINI_MODELS", "gemini-2.5-flash,gemini-2.5-flash-lite")
+
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")).strip()
 
 RUNNING = True
 LOCKED = False                          # mirrors the HUD lock (palm held 3s)
 ESTOP = False                           # mirrors the HUD emergency stop
 WAKE_EVENT = threading.Event()          # set by the HUD (peace-sign gesture)
 COMMANDS = queue.Queue()                # text commands typed in the HUD
-BROWSER_VOICE_AT = 0.0                  # when the HUD last sent a command it heard through browser speech recognition
+BROWSER_VOICE_AT = 0.0                  # when the HUD last forwarded a command heard by browser speech recognition
 LAST_GOOD = {}                          # remembers which model last worked
 HISTORY = deque(maxlen=16)              # rolling chat memory (persisted)
 latest_servo_angles = {k: 180 for k in ("thumb", "index", "middle", "ring", "pinky")}
 
 # =====================================================================
-# 3. PERSISTENT MEMORY (animus_memory.json, gitignored by default)
+# 3. AI PROVIDERS: status tracking, clear error messages, retries
+# =====================================================================
+AI = {
+    "groq": {"label": "Groq", "pip": "groq", "key": False, "package": groq_mod is not None, "ok": None, "error": "", "models": []},
+    "gemini": {"label": "Gemini", "pip": "google-genai", "key": False, "package": genai_mod is not None, "ok": None, "error": "", "models": []},
+}
+
+def _usable_key(provider, key):
+    st = AI[provider]
+    if not key:
+        st["error"] = "no key set, add it to .env" if ENV_FOUND else "no key set (copy .env.example to .env and paste it in)"
+        return False
+    if PLACEHOLDER_RE.match(key) or key.endswith("_here"):
+        st["error"] = "the key in .env is still the placeholder"
+        return False
+    st["key"] = True
+    return True
+
+def _setup(provider, mod, key, factory):
+    """Build a provider client, recording exactly why it is unavailable when it cannot be."""
+    st = AI[provider]
+    has_key = _usable_key(provider, key)
+    if not mod:
+        st["error"] = f"package not installed (pip install {st['pip']})"
+        return None
+    if not has_key:
+        return None
+    try:
+        return factory()
+    except Exception as e:
+        st["error"] = f"could not start the client: {e}"
+        return None
+
+groq_client = _setup("groq", groq_mod, GROQ_API_KEY, lambda: groq_mod.Groq(api_key=GROQ_API_KEY, timeout=15))
+gemini_client = _setup("gemini", genai_mod, GEMINI_API_KEY,
+                       lambda: genai_mod.Client(api_key=GEMINI_API_KEY, http_options=genai_mod.types.HttpOptions(timeout=20000)))
+
+def public_ai():
+    """Status for the HUD and /health. Never includes the keys themselves."""
+    return {k: {f: v[f] for f in ("label", "key", "package", "ok", "error", "models")} for k, v in AI.items()}
+
+def ai_summary():
+    parts = []
+    for st in AI.values():
+        if st["ok"]:
+            parts.append(f"{st['label']} works")
+        else:
+            parts.append(f"{st['label']}: {st['error'] or 'not tested yet'}")
+    return "; ".join(parts)
+
+def explain_error(exc):
+    """Turn an SDK exception into (kind, plain-English reason)."""
+    text = f"{type(exc).__name__} {exc}".lower()
+    code = (getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+            or getattr(exc, "code", None))
+    if code in (401, 403) or any(w in text for w in ("api key not valid", "invalid api key", "invalid_api_key", "api_key_invalid", "unauthorized", "permission denied", "authentication")):
+        return "auth", "the key was rejected, check it in .env"
+    if code == 404 or any(w in text for w in ("not found", "does not exist", "model_not_found", "decommissioned")):
+        return "model", "that model is not available to this key"
+    if code == 429 or any(w in text for w in ("rate limit", "rate_limit", "quota", "resource_exhausted", "too many requests")):
+        return "rate", "rate limit or quota reached, try again shortly"
+    if "timeout" in text or "timed out" in text:
+        return "timeout", "the request timed out"
+    if any(w in text for w in ("connection", "network", "name resolution", "getaddrinfo", "unreachable", "ssl", "dns")):
+        return "network", "no internet connection"
+    return "other", str(exc)[:140] or type(exc).__name__
+
+def _order(models, key):
+    good = LAST_GOOD.get(key)
+    return [good] + [m for m in models if m != good] if good in models else list(models)
+
+def _try_models(provider, models, call):
+    """Try each model in turn. A bad key stops immediately; busy or flaky errors get one quick retry."""
+    st = AI[provider]
+    last = ""
+    for m in _order(models, provider):
+        for attempt in (1, 2):
+            try:
+                print(f"[ANIMUS Core] {st['label']} ({m})...", flush=True)
+                out = call(m)
+                if out:
+                    LAST_GOOD[provider] = m
+                    st.update(ok=True, error="")
+                    return out
+                last = "the model returned an empty answer"
+                break
+            except Exception as e:
+                kind, why = explain_error(e)
+                last = why
+                log.warning("%s %s attempt %d failed: %s: %s", provider, m, attempt, type(e).__name__, e)
+                print(f"[{st['label']} error ({m})]: {why}", flush=True)
+                if kind == "auth":
+                    st.update(ok=False, error=why)
+                    return None
+                if kind in ("rate", "timeout", "network") and attempt == 1:
+                    time.sleep(0.7)
+                    continue
+                break
+    st.update(ok=False, error=last or "no answer")
+    return None
+
+def clean_messages(messages):
+    """Providers want a non-empty conversation that starts with the user and alternates roles."""
+    out = []
+    for m in messages:
+        text = (m.get("content") or "").strip()
+        if not text:
+            continue
+        if out and out[-1]["role"] == m["role"]:
+            out[-1] = {"role": m["role"], "content": text}
+        else:
+            out.append({"role": m["role"], "content": text})
+    while out and out[0]["role"] != "user":
+        out.pop(0)
+    return out
+
+def ask_groq(messages):
+    if not groq_client:
+        return None
+    msgs = [{"role": "system", "content": system_prompt()}] + clean_messages(messages)
+    def call(m):
+        r = groq_client.chat.completions.create(model=m, messages=msgs, temperature=0.4, max_tokens=400)
+        return (r.choices[0].message.content or "").strip()
+    return _try_models("groq", GROQ_MODELS, call)
+
+def ask_gemini(messages):
+    if not gemini_client:
+        return None
+    t = genai_mod.types
+    contents = [t.Content(role="user" if m["role"] == "user" else "model", parts=[t.Part(text=m["content"])])
+                for m in clean_messages(messages)]
+    def call(m):
+        r = gemini_client.models.generate_content(
+            model=m, contents=contents,
+            config=t.GenerateContentConfig(system_instruction=system_prompt(), temperature=0.4, max_output_tokens=400))
+        return (getattr(r, "text", "") or "").strip()
+    return _try_models("gemini", GEMINI_MODELS, call)
+
+def discover_models():
+    """Ask each provider which models your key can use, so a retired model name never blocks you."""
+    global GROQ_MODELS, GEMINI_MODELS
+    print(f"[ANIMUS Core] .env: {'found' if ENV_FOUND else 'NOT FOUND (copy .env.example to .env)'} | "
+          f"Groq key: {'ok' if AI['groq']['key'] else 'missing'} | Gemini key: {'ok' if AI['gemini']['key'] else 'missing'}")
+    if groq_client:
+        try:
+            ids = [m.id for m in groq_client.models.list().data]
+            keep = [m for m in GROQ_MODELS if m in ids]
+            if not keep:
+                keep = [i for i in ids if i.startswith(("llama", "openai/", "qwen", "moonshotai/"))
+                        and not any(x in i for x in ("guard", "whisper", "tts", "prompt-guard"))][:3]
+            if keep:
+                GROQ_MODELS = keep
+            AI["groq"]["models"] = list(GROQ_MODELS)
+            print(f"[ANIMUS Core] Groq models in use: {GROQ_MODELS}")
+        except Exception as e:
+            kind, why = explain_error(e)
+            if kind == "auth":
+                AI["groq"].update(ok=False, error=why)
+            print(f"[Groq] could not list models: {why}")
+    if gemini_client:
+        try:
+            names = []
+            for m in gemini_client.models.list():
+                actions = getattr(m, "supported_actions", None) or []
+                if actions and "generateContent" not in actions:
+                    continue
+                names.append(m.name.removeprefix("models/"))
+            keep = [m for m in GEMINI_MODELS if m in names]
+            if not keep:
+                bad = ("image", "tts", "live", "embed", "thinking", "exp", "audio", "robotics", "computer")
+                keep = [n for n in names if n.startswith("gemini") and "flash" in n and not any(x in n for x in bad)][:3]
+            if keep:
+                GEMINI_MODELS = keep
+            AI["gemini"]["models"] = list(GEMINI_MODELS)
+            print(f"[ANIMUS Core] Gemini models in use: {GEMINI_MODELS}")
+        except Exception as e:
+            kind, why = explain_error(e)
+            if kind == "auth":
+                AI["gemini"].update(ok=False, error=why)
+            print(f"[Gemini] could not list models: {why}")
+
+def run_ai_check():
+    """Make one tiny request to each provider. Returns a printable list and updates the HUD."""
+    lines = []
+    for key, ask in (("groq", ask_groq), ("gemini", ask_gemini)):
+        st = AI[key]
+        if st["error"] and not (st["key"] and st["package"]):
+            lines.append(f"{st['label']}: {st['error']}")
+            continue
+        reply = ask([{"role": "user", "content": "Reply with the single word OK."}])
+        lines.append(f"{st['label']}: WORKS ({reply[:40]})" if reply else f"{st['label']}: FAILED, {st['error']}")
+    push("ai_status", ai=public_ai())
+    return lines
+
+def ai_unavailable_message():
+    detail = []
+    for st in AI.values():
+        if not st["ok"]:
+            detail.append(f"{st['label']}: {st['error'] or 'not tested yet'}")
+    return ("I could not reach the AI. " + "; ".join(detail) + ". Run python3 animus.py --check to test your keys.") if detail else \
+           "I could not reach the AI right now."
+
+# =====================================================================
+# 4. PERSISTENT MEMORY (animus_memory.json, gitignored by default)
 # =====================================================================
 MEMORY_FILE = BASE_DIR / "animus_memory.json"
 MEMORY = {"facts": [], "history": []}
@@ -122,7 +334,7 @@ def load_memory():
             if m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
                 HISTORY.append({"role": m["role"], "content": m["content"]})
         print(f"[ANIMUS Memory] Loaded {len(MEMORY['facts'])} facts, {len(HISTORY)} messages.")
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError):
         print("[ANIMUS Memory] Starting fresh.")
 
 def save_memory():
@@ -135,20 +347,38 @@ def save_memory():
         print(f"[ANIMUS Memory] Save failed: {e}")
 
 # =====================================================================
-# 4. HUD BRIDGE: static server (index.html only) + WebSocket
+# 5. HUD BRIDGE: static server (index.html and /health) + WebSocket
 # =====================================================================
 class HudHandler(http.server.SimpleHTTPRequestHandler):
-    """Serves index.html and nothing else from this folder."""
+    """Serves index.html and a read-only /health report. Nothing else from this folder."""
     def do_GET(self):
-        if self.path.split("?")[0] in ("/", "/index.html"):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
             self.path = "/index.html"
             return super().do_GET()
+        if path == "/health":
+            body = json.dumps({"ok": True, "version": "3.3", "hud_clients": len(CLIENTS), "locked": LOCKED,
+                               "estop": ESTOP, "env_found": ENV_FOUND, "ai": public_ai()}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         self.send_error(404)
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")      # always serve the latest index.html
+        super().end_headers()
     def log_message(self, *a): pass
 
 def start_http():
     handler = functools.partial(HudHandler, directory=str(BASE_DIR))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), handler)
+    try:
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", HTTP_PORT), handler)
+    except OSError as e:
+        print(f"[ANIMUS Core] Could not start the HUD server on port {HTTP_PORT}: {e}.\n"
+              f"              Another copy of animus.py may already be running. Close it and try again.")
+        sys.exit(1)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 CLIENTS = set()
@@ -211,6 +441,8 @@ def handle_ws_message(msg):
         text = str(msg.get("text", ""))[:300].strip()
         if text:
             COMMANDS.put(text)
+    elif kind == "ai_check":
+        threading.Thread(target=run_ai_check, daemon=True).start()
     elif kind == "lock":
         LOCKED = bool(msg.get("on"))
         print(f"\n[ANIMUS]: HUD {'LOCKED' if LOCKED else 'UNLOCKED'}", flush=True)
@@ -222,7 +454,7 @@ async def ws_handler(ws):
     CLIENTS.add(ws)
     print("\n[ANIMUS WS]: HUD connected.", flush=True)
     try:
-        await ws.send(json.dumps({"type": "hello", "wake_word": "hey jarvis"}))
+        await ws.send(json.dumps({"type": "hello", "wake_word": "hey jarvis", "ai": public_ai()}))
         async for raw in ws:
             try:
                 msg = json.loads(raw)
@@ -242,14 +474,16 @@ def start_ws():
     def run():
         asyncio.set_event_loop(ws_loop)
         async def serve():
-            async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT,
-                                        origins=ALLOWED_ORIGINS, max_size=2**16):
+            async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, origins=ALLOWED_ORIGINS, max_size=2**16):
                 await asyncio.Future()
-        ws_loop.run_until_complete(serve())
+        try:
+            ws_loop.run_until_complete(serve())
+        except OSError as e:
+            print(f"[ANIMUS Core] Could not start the WebSocket on port {WS_PORT}: {e}")
     threading.Thread(target=run, daemon=True).start()
 
 # =====================================================================
-# 5. SPEECH OUTPUT
+# 6. SPEECH OUTPUT
 # =====================================================================
 def clean_for_speech(text, limit=600):
     t = re.sub(r"```.*?```", " code omitted. ", text, flags=re.S)
@@ -262,18 +496,25 @@ def clean_for_speech(text, limit=600):
         t = cut[:end + 1] if end > 200 else cut
     return t
 
+_warned_tts = False
+
 def speak(text):
+    global _warned_tts
     print(f"\n[ANIMUS Answer]:\n{text}\n", flush=True)
     push("reply", text=text)
     spoken = clean_for_speech(text)
     if not spoken:
         return
+    if not (shutil.which("espeak") and shutil.which("aplay")):
+        if not _warned_tts:
+            _warned_tts = True
+            print("[ANIMUS Core] espeak or aplay is missing, so replies are shown but not spoken (sudo apt install espeak alsa-utils).")
+        return
     push("state", state="speaking")
     try:
         say = subprocess.Popen(["espeak", "--stdin", "--stdout"], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        play = subprocess.Popen(["aplay", "-q"], stdin=say.stdout,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        play = subprocess.Popen(["aplay", "-q"], stdin=say.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         say.stdout.close()
         say.stdin.write(spoken.encode())
         say.stdin.close()
@@ -285,7 +526,7 @@ def speak(text):
         push("state", state="idle")
 
 # =====================================================================
-# 6. LLM ENGINES (memory, timeouts, remembered-good-model, discovery)
+# 7. LLM PROMPT AND ROUTING
 # =====================================================================
 SYS_PROMPT = (
     "You are ANIMUS, an advanced AI assistant powering a wearable interface. "
@@ -298,7 +539,7 @@ SYS_PROMPT = (
     "Wake it by saying Hey Animus or Hey Jarvis, or by showing a peace sign. "
     "Gestures: a peace sign wakes or unlocks, an open palm held for 3 seconds locks, a fist is an instant emergency stop, "
     "thumbs up turns mirror mode on, thumbs down turns it off, and a shaka turns show mode on. "
-    "Show mode has a pose runner, sequences and live motion recording. "
+    "Show mode has a pose runner, sequences and live motion recording, with a 2D hand and a 3D hand. "
     "Offline mode shows a 3D hand when the internet is down. "
     "The user can type a hand sign name like peace, fist, rock, shaka, love, ok, thumbs up or count to five, and the 2D hand and the robotic hand copy it. "
     "A hand-whip guard flashes the screen green and runs a slow wave if the hand moves up and down very fast. "
@@ -308,84 +549,10 @@ SYS_PROMPT = (
 )
 
 def system_prompt():
+    now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
     facts = MEMORY["facts"]
-    return SYS_PROMPT + (" Things the user asked you to remember: " + "; ".join(facts) + "." if facts else "")
-
-def _order(models, key):
-    good = LAST_GOOD.get(key)
-    return [good] + [m for m in models if m != good] if good in models else list(models)
-
-def ask_groq(messages):
-    if not groq_client:
-        return None
-    for m in _order(GROQ_MODELS, "groq"):
-        try:
-            print(f"[ANIMUS Core] Groq ({m})...", flush=True)
-            r = groq_client.chat.completions.create(
-                model=m, messages=[{"role": "system", "content": system_prompt()}] + messages)
-            LAST_GOOD["groq"] = m
-            return r.choices[0].message.content.strip()
-        except Exception as e:
-            print(f"[Groq Error ({m})]: {e}", flush=True)
-    return None
-
-def ask_gemini(messages):
-    if not gemini_client:
-        return None
-    contents = [types.Content(role="user" if m["role"] == "user" else "model",
-                              parts=[types.Part(text=m["content"])]) for m in messages]
-    for m in _order(GEMINI_MODELS, "gemini"):
-        try:
-            print(f"[ANIMUS Core] Gemini ({m})...", flush=True)
-            r = gemini_client.models.generate_content(
-                model=m, contents=contents,
-                config=types.GenerateContentConfig(system_instruction=system_prompt()))
-            if r and r.text:
-                LAST_GOOD["gemini"] = m
-                return r.text.strip()
-        except Exception as e:
-            print(f"[Gemini Error ({m})]: {e}", flush=True)
-    return None
-
-def discover_models():
-    """Ask each provider which models your key can use, so dead model names never block you."""
-    global GROQ_MODELS, GEMINI_MODELS
-    print(f"[ANIMUS Core] Groq key: {'loaded' if GROQ_API_KEY else 'MISSING'} | "
-          f"Gemini key: {'loaded' if GEMINI_API_KEY else 'MISSING'}  (put them in .env)")
-    if groq_client:
-        try:
-            ids = [m.id for m in groq_client.models.list().data]
-            keep = [m for m in GROQ_MODELS if m in ids]
-            if not keep:
-                keep = [i for i in ids if i.startswith(("llama", "openai/", "qwen", "moonshotai/"))
-                        and not any(x in i for x in ("guard", "whisper", "tts"))][:3]
-            if keep:
-                GROQ_MODELS = keep
-            print(f"[ANIMUS Core] Groq models in use: {GROQ_MODELS}")
-        except Exception as e:
-            print(f"[Groq] could not list models: {e}")
-    if gemini_client:
-        try:
-            names = [m.name.removeprefix("models/") for m in gemini_client.models.list()]
-            keep = [m for m in GEMINI_MODELS if m in names]
-            if not keep:
-                bad = ("image", "tts", "live", "embed", "thinking", "exp", "audio")
-                keep = [n for n in names if n.startswith("gemini") and "flash" in n
-                        and not any(x in n for x in bad)][:3]
-            if keep:
-                GEMINI_MODELS = keep
-            print(f"[ANIMUS Core] Gemini models in use: {GEMINI_MODELS}")
-        except Exception as e:
-            print(f"[Gemini] could not list models: {e}")
-
-def check_keys():
-    print("\n== API key check ==")
-    for name, key, ask in (("Groq", GROQ_API_KEY, ask_groq), ("Gemini", GEMINI_API_KEY, ask_gemini)):
-        if not key:
-            print(f"{name}: NO KEY. Add it to .env")
-            continue
-        r = ask([{"role": "user", "content": "Reply with the single word OK."}])
-        print(f"{name}: {'WORKS -> ' + r[:40] if r else 'FAILED (see the error above)'}")
+    return (SYS_PROMPT + f" The current local date and time is {now}."
+            + (" Things the user asked you to remember: " + "; ".join(facts) + "." if facts else ""))
 
 COMPLEX_RE = re.compile(r"\b(explain|why|how|code|compare|analy[sz]e|derive|solve)\b")
 
@@ -398,15 +565,16 @@ def ask_llm(user_input):
         reply = engine(messages)
         if reply:
             break
+    push("ai_status", ai=public_ai())
     if not reply:
-        return "Cloud engines unreachable. Check network or API keys."
+        return ai_unavailable_message()
     HISTORY.append({"role": "user", "content": user_input})
     HISTORY.append({"role": "assistant", "content": reply})
     save_memory()
     return reply
 
 # =====================================================================
-# 7. ROBOT HAND CONTROL (presets first, Ollama JSON as fallback)
+# 8. ROBOT HAND CONTROL (presets first, Ollama JSON as fallback)
 # =====================================================================
 def _pose(**kw):
     return {k: kw.get(k, 0) for k in ("thumb", "index", "middle", "ring", "pinky")}
@@ -418,8 +586,14 @@ PRESETS = {
     "point": _pose(index=180),
     "thumbs up": _pose(thumb=180),
     "pinch": _pose(thumb=90, index=90, middle=180, ring=180, pinky=180),
+    "rock": _pose(index=180, pinky=180),
+    "shaka": _pose(thumb=180, pinky=180),
+    "love": _pose(thumb=180, index=180, pinky=180),
+    "three": _pose(index=180, middle=180, ring=180),
+    "four": _pose(index=180, middle=180, ring=180, pinky=180),
 }
-PRESET_WORDS = [("thumbs up", "thumbs up"), ("peace", "peace"), ("point", "point"), ("pinch", "pinch"),
+PRESET_WORDS = [("thumbs up", "thumbs up"), ("peace", "peace"), ("rock", "rock"), ("shaka", "shaka"), ("love", "love"),
+                ("point", "point"), ("pinch", "pinch"), ("three", "three"), ("four", "four"),
                 ("fist", "fist"), ("close", "fist"), ("open", "open"), ("release", "open")]
 HAND_RE = re.compile(r"\b(hand|finger|fingers|servo|pinch|fist|thumbs up|peace sign)\b")
 QUESTION_RE = re.compile(r"^(what|how|why|who|when|where|which|can you|could you|do you|does|is|are|explain|tell me|describe)\b")
@@ -435,6 +609,8 @@ def hand_command(text):
     t = text.lower()
     angles = next((PRESETS[p] for w, p in PRESET_WORDS if re.search(rf"\b{w}\b", t)), None)
     if angles is None:
+        if requests is None:
+            return "I need the requests package to ask the local hand model. Run pip install requests."
         print(f"[ANIMUS Robot Core] Ollama ({OLLAMA_MODEL})...", flush=True)
         try:
             res = requests.post(OLLAMA_URL, timeout=60, json={
@@ -444,14 +620,14 @@ def hand_command(text):
             res.raise_for_status()
             angles = clamp_angles(json.loads(res.json().get("response", "{}")))
         except Exception as e:
-            return f"Robot hand controller error: {e}"
+            return f"The local hand model is not answering ({type(e).__name__}). Is Ollama running?"
     if not angles:
         return "I could not work out that hand pose."
     push("hand_command", angles=angles)
     return "Hand pose sent."
 
 # =====================================================================
-# 8. COMMAND DISPATCHER
+# 9. COMMAND DISPATCHER
 # =====================================================================
 SHUTDOWN_RE = re.compile(r"^(shut ?down|power off|quit|exit) animus$")
 VISION_RE = re.compile(r"\b(open|launch|start|show)\b.*\b(vision|camera)\b|^(vision|camera)$")
@@ -459,6 +635,7 @@ ESTOP_RE = re.compile(r"\b(emergency stop|e ?stop)\b")
 _MODEL = r"(hand model|model|2 ?d|two ?d|ghost|virtual hand|twin|hand view)"
 SHOW_MODEL_RE = re.compile(rf"\b(show|display|open|bring up|turn on)\b.*\b{_MODEL}\b")
 HIDE_MODEL_RE = re.compile(rf"\b(hide|close|remove|dismiss|turn off)\b.*\b{_MODEL}\b")
+AI_CHECK_RE = re.compile(r"\b(test|check)\b.*\b(ai|api|keys?)\b")
 TIME_RE = re.compile(r"^(what time is it|what time is|what time|time)( now)?$")
 REMEMBER_RE = re.compile(r"^\s*(?:please\s+)?remember(?:\s+that)?\s+(.+?)[.!?]*\s*$", re.I)
 
@@ -470,6 +647,7 @@ def process_command(text, typed=False):
     print("\n==========================================")
     print(f"[INPUT RECEIVED]: '{text}'")
     print("==========================================", flush=True)
+    log.info("command: %s", text)
     push("transcript", text=text)
     push("state", state="thinking")
 
@@ -486,6 +664,8 @@ def process_command(text, typed=False):
     if SHOW_MODEL_RE.search(cmd):
         push("ghost", on=True)
         return "Showing the hand model."
+    if AI_CHECK_RE.search(cmd):
+        return "AI check: " + ". ".join(run_ai_check()) + "."
     m = REMEMBER_RE.match(text)
     if m:
         fact = m.group(1)[:200]
@@ -501,7 +681,7 @@ def process_command(text, typed=False):
         save_memory()
         return "Memory cleared."
     if cmd in ("status", "system status"):
-        return f"All core systems nominal. HUD {'connected' if CLIENTS else 'not connected'}."
+        return f"All core systems nominal. HUD {'connected' if CLIENTS else 'not connected'}. {ai_summary()}."
     if TIME_RE.match(cmd):
         return f"The current time is {time.strftime('%I:%M %p')}."
     if VISION_RE.search(cmd):
@@ -509,160 +689,252 @@ def process_command(text, typed=False):
             return "Vision feed already active."
         ok = launch(["garcon-url-handler", HUD_URL], ["xdg-open", HUD_URL])
         return "Dispatching vision interface." if ok else f"Could not open a browser. Visit {HUD_URL}"
-    if HAND_RE.search(cmd) and not QUESTION_RE.match(cmd):
+    if cmd in PRESETS or cmd.replace(" sign", "") in PRESETS or (HAND_RE.search(cmd) and not QUESTION_RE.match(cmd)):
         return hand_command(text)
     return ask_llm(text)
 
 def handle_text(text, typed=False):
-    reply = process_command(text, typed)
+    try:
+        reply = process_command(text, typed)
+    except Exception as e:                # one bad command must never stop the assistant
+        log.exception("command failed")
+        reply = f"Something went wrong running that command ({type(e).__name__}). It is in animus.log."
     if reply:
         speak(reply)
     else:
         push("state", state="idle")
 
 # =====================================================================
-# 9. AUDIO HELPERS
+# 10. VOICE STACK (loaded only when its packages are installed)
 # =====================================================================
 HALLUCINATIONS = {"thank you", "thanks for watching", "you", "bye", "thank you."}
 
-def rms(raw):
-    a = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-    return float(np.sqrt(np.mean(a ** 2))) if a.size else 0.0
+def silence_stderr():
+    sys.stderr.flush()
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    old = os.dup(2)
+    os.dup2(devnull, 2)
+    os.close(devnull)
+    return old
 
-def measure_ambient(stream, seconds=1.0):
-    vals = [rms(stream.read(CHUNK, exception_on_overflow=False)) for _ in range(int(RATE / CHUNK * seconds))]
-    return float(np.median(vals))
+def restore_stderr(old):
+    sys.stderr.flush()
+    os.dup2(old, 2)
+    os.close(old)
 
-def drain_mic_buffer(stream, oww):
-    time.sleep(0.2)
-    while stream.get_read_available() > 0:
-        stream.read(CHUNK, exception_on_overflow=False)
-    oww.reset()
+_alsa_handler = None
 
-def check_keyboard_input():
-    if select.select([sys.stdin], [], [], 0.0)[0]:
-        return sys.stdin.readline().strip()
+def quiet_alsa():
+    """Hide the harmless ALSA warnings that flood the terminal on Linux."""
+    global _alsa_handler
+    try:
+        proto = ctypes.CFUNCTYPE(None, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p)
+        _alsa_handler = proto(lambda *a: None)
+        ctypes.cdll.LoadLibrary("libasound.so.2").snd_lib_error_set_handler(_alsa_handler)
+    except Exception:
+        pass
+
+class Voice:
+    def __init__(self):
+        quiet_alsa()
+        import numpy as np
+        import pyaudio
+        import openwakeword
+        from openwakeword.model import Model
+        from faster_whisper import WhisperModel
+        self.np = np
+        openwakeword.utils.download_models(["hey_jarvis"])
+        print("[ANIMUS Core] Loading Faster-Whisper base.en...")
+        self.whisper = WhisperModel("base.en", device="cpu", compute_type="int8")
+        self.oww = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
+        old = silence_stderr()
+        try:
+            self.pa = pyaudio.PyAudio()
+            idx = int(os.environ["MIC_INDEX"]) if os.environ.get("MIC_INDEX") else int(self.pa.get_default_input_device_info()["index"])
+            self.mic = self.pa.open(format=pyaudio.paInt16, channels=1, rate=RATE, input=True,
+                                    input_device_index=idx, frames_per_buffer=CHUNK)
+        finally:
+            restore_stderr(old)
+
+    def read(self):
+        return self.mic.read(CHUNK, exception_on_overflow=False)
+
+    def rms(self, raw):
+        a = self.np.frombuffer(raw, dtype=self.np.int16).astype(self.np.float32) / 32768.0
+        return float(self.np.sqrt(self.np.mean(a ** 2))) if a.size else 0.0
+
+    def ambient(self, seconds=1.0):
+        vals = [self.rms(self.read()) for _ in range(int(RATE / CHUNK * seconds))]
+        return float(self.np.median(vals))
+
+    def drain(self):
+        time.sleep(0.2)
+        while self.mic.get_read_available() > 0:
+            self.read()
+        self.oww.reset()
+
+    def score(self, raw):
+        self.oww.predict(self.np.frombuffer(raw, dtype=self.np.int16))
+        return max((float(b[-1]) for b in self.oww.prediction_buffer.values() if len(b)), default=0.0)
+
+    def record(self, silence_rms):
+        frames, silent = [], 0
+        max_silent = int(RATE / CHUNK * 0.8)
+        for _ in range(int(RATE / CHUNK * 10)):
+            data = self.read()
+            frames.append(data)
+            silent = silent + 1 if self.rms(data) < silence_rms else 0
+            if len(frames) > int(RATE / CHUNK * 1.0) and silent >= max_silent:
+                break
+        return b"".join(frames)
+
+    def transcribe(self, raw):
+        np = self.np
+        audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        peak = float(np.max(np.abs(audio))) if audio.size else 0.0
+        if peak < 0.02:                   # basically silence: do not let Whisper hallucinate
+            return ""
+        audio = audio * min(10.0, 0.9 / peak)
+        segments, _ = self.whisper.transcribe(
+            audio, language="en", beam_size=5, initial_prompt="Voice commands for an assistant named ANIMUS.",
+            vad_filter=True, vad_parameters=dict(min_silence_duration_ms=400), condition_on_previous_text=False)
+        text = " ".join(s.text for s in segments if s.no_speech_prob < 0.6).strip()
+        return "" if text.lower() in HALLUCINATIONS else text
+
+    def close(self):
+        try:
+            self.mic.stop_stream(); self.mic.close(); self.pa.terminate()
+        except Exception:
+            pass
+
+def keyboard_line():
+    try:
+        if select.select([sys.stdin], [], [], 0.0)[0]:
+            return sys.stdin.readline().strip()
+    except (OSError, ValueError):
+        pass
     return None
 
-def record_adaptive_audio(stream, silence_rms):
-    frames, silent = [], 0
-    max_silent = int(RATE / CHUNK * 0.8)
-    for _ in range(int(RATE / CHUNK * 10)):
-        data = stream.read(CHUNK, exception_on_overflow=False)
-        frames.append(data)
-        silent = silent + 1 if rms(data) < silence_rms else 0
-        if len(frames) > int(RATE / CHUNK * 1.0) and silent >= max_silent:
-            break
-    return b"".join(frames)
+def next_typed():
+    t = keyboard_line()
+    if not t and not COMMANDS.empty():
+        t = COMMANDS.get_nowait()
+    return t
 
-def transcribe(whisper, raw):
-    audio = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
-    peak = float(np.max(np.abs(audio))) if audio.size else 0.0
-    if peak < 0.02:                       # basically silence: don't let Whisper hallucinate
-        return ""
-    audio = audio * min(10.0, 0.9 / peak)  # capped gain so room noise is not blown up
-    segments, _ = whisper.transcribe(
-        audio, language="en", beam_size=5,
-        initial_prompt="Voice commands for an assistant named ANIMUS.",
-        vad_filter=True, vad_parameters=dict(min_silence_duration_ms=400),
-        condition_on_previous_text=False)
-    text = " ".join(s.text for s in segments if s.no_speech_prob < 0.6).strip()
-    return "" if text.lower() in HALLUCINATIONS else text
+def locked_tick():
+    """While locked, ignore voice and HUD input. Typing `unlock` in the terminal still works."""
+    WAKE_EVENT.clear()
+    while not COMMANDS.empty():
+        COMMANDS.get_nowait()
+    t = keyboard_line()
+    if t and t.strip().lower() == "unlock":
+        set_locked(False)
+        return True
+    return False
 
-def pick_mic(audio):
-    if os.environ.get("MIC_INDEX"):
-        return int(os.environ["MIC_INDEX"])
-    return int(audio.get_default_input_device_info()["index"])
+def text_loop():
+    print("[INFO]: Text-only mode. Use the HUD input or type here + ENTER. Ctrl+C to quit.\n")
+    while RUNNING:
+        if LOCKED:
+            locked_tick()
+        else:
+            t = next_typed()
+            if t:
+                handle_text(t, typed=True)
+        time.sleep(0.05)
 
-# =====================================================================
-# 10. MAIN LOOP
-# =====================================================================
-def main():
-    discover_models()
-    if "--check" in sys.argv:
-        check_keys()
-        return
-
-    print("=======================================================")
-    print("  PROJECT ANIMUS v3.1: VOICE + HUD BRIDGE              ")
-    print("=======================================================")
-    load_memory()
-    start_http()
-    start_ws()
-    print(f"[ANIMUS Core] HUD: {HUD_URL}   WS: ws://localhost:{WS_PORT}")
-
-    openwakeword.utils.download_models(["hey_jarvis"])
-    print("[ANIMUS Core] Loading Faster-Whisper base.en...")
-    whisper = WhisperModel("base.en", device="cpu", compute_type="int8")
-    oww = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
-
-    old_err = silence_stderr()
-    audio = mic = None
-    try:
-        audio = pyaudio.PyAudio()
-        mic = audio.open(format=pyaudio.paInt16, channels=1, rate=RATE, input=True,
-                         input_device_index=pick_mic(audio), frames_per_buffer=CHUNK)
-    finally:
-        restore_stderr(old_err)
-
+def voice_loop(v):
     speak("ANIMUS online and listening.")
-    drain_mic_buffer(mic, oww)
-    ambient = measure_ambient(mic)
+    v.drain()
+    ambient = v.ambient()
     silence_rms = max(0.004, ambient * 2.5)
     print(f"[ANIMUS Core] Ambient RMS {ambient:.4f} -> silence threshold {silence_rms:.4f}")
     print("[INFO]: Say 'Hey Jarvis', hold a peace sign in the HUD, or type a prompt + ENTER.\n")
+    while RUNNING:
+        if LOCKED:
+            v.read()
+            if locked_tick():
+                v.drain()
+            continue
+        typed = next_typed()
+        if typed:
+            handle_text(typed, typed=True)
+            v.drain()
+            continue
+        score = v.score(v.read())
+        print(f"\r[Listening...] Wake Score: {score:.4f}   ", end="", flush=True)
+        if score > WAKE_THRESHOLD or WAKE_EVENT.is_set():
+            WAKE_EVENT.clear()
+            print(f"\n\n⚡ [ANIMUS]: Wake! (score {score:.3f}) Listening...", flush=True)
+            v.oww.reset()
+            push("state", state="listening")
+            raw = v.record(silence_rms)
+            push("state", state="thinking")
+            text = v.transcribe(raw)
+            if text and time.time() - BROWSER_VOICE_AT < 6:
+                print("[ANIMUS Core] Browser already handled this command, skipping duplicate.")
+                text = ""
+            if text:
+                handle_text(text)
+            else:
+                push("state", state="idle")
+            v.drain()
 
+# =====================================================================
+# 11. MAIN
+# =====================================================================
+def _stop(*_):
+    global RUNNING
+    RUNNING = False
+
+def main():
+    args = set(sys.argv[1:])
+    if "--check" in args:
+        discover_models()
+        print("\n== AI check ==")
+        for line in run_ai_check():
+            print(line)
+        for name, err in IMPORT_ERRORS.items():
+            if name in ("groq", "google.genai"):
+                print(f"({name} import problem: {err})")
+        return
+    if websockets is None:
+        print("The websockets package is missing, so the HUD cannot connect.\n  pip install websockets\n"
+              f"({IMPORT_ERRORS.get('websockets', '')})")
+        sys.exit(1)
+    signal.signal(signal.SIGINT, _stop)
+    signal.signal(signal.SIGTERM, _stop)
+
+    print("=======================================================")
+    print("  PROJECT ANIMUS v3.3: VOICE + HUD BRIDGE              ")
+    print("=======================================================")
+    discover_models()
+    load_memory()
+    start_http()
+    start_ws()
+    print(f"[ANIMUS Core] HUD: {HUD_URL}   WS: ws://localhost:{WS_PORT}   Health: {HUD_URL.rsplit('/', 1)[0]}/health")
+    log.info("started")
+
+    voice = None
+    if "--no-voice" not in args:
+        try:
+            voice = Voice()
+        except Exception as e:
+            print(f"[ANIMUS Core] Voice is off ({type(e).__name__}: {e}).\n"
+                  "              Continuing in text-only mode. Install the audio packages from requirements.txt to turn voice on.")
+            log.warning("voice unavailable: %s", e)
     try:
-        while RUNNING:
-            if LOCKED:                    # ignore voice + HUD input; keyboard 'unlock' still works
-                mic.read(CHUNK, exception_on_overflow=False)
-                WAKE_EVENT.clear()
-                while not COMMANDS.empty():
-                    COMMANDS.get_nowait()
-                t = check_keyboard_input()
-                if t and t.strip().lower() == "unlock":
-                    set_locked(False)
-                    drain_mic_buffer(mic, oww)
-                continue
-
-            typed = check_keyboard_input()
-            if not typed and not COMMANDS.empty():
-                typed = COMMANDS.get_nowait()
-            if typed:
-                handle_text(typed, typed=True)
-                drain_mic_buffer(mic, oww)
-                continue
-
-            frame = np.frombuffer(mic.read(CHUNK, exception_on_overflow=False), dtype=np.int16)
-            oww.predict(frame)
-            score = max((float(b[-1]) for b in oww.prediction_buffer.values() if len(b)), default=0.0)
-            print(f"\r[Listening...] Wake Score: {score:.4f}   ", end="", flush=True)
-
-            if score > WAKE_THRESHOLD or WAKE_EVENT.is_set():
-                WAKE_EVENT.clear()
-                print(f"\n\n⚡ [ANIMUS]: Wake! (score {score:.3f}) Listening...", flush=True)
-                oww.reset()
-                push("state", state="listening")
-                raw = record_adaptive_audio(mic, silence_rms)
-                push("state", state="thinking")
-                text = transcribe(whisper, raw)
-                if text and time.time() - BROWSER_VOICE_AT < 6:
-                    print("[ANIMUS Core] Browser already handled this command, skipping duplicate.")
-                    text = ""
-                if text:
-                    handle_text(text)
-                else:
-                    push("state", state="idle")
-                drain_mic_buffer(mic, oww)
+        if voice:
+            voice_loop(voice)
+        else:
+            text_loop()
     except KeyboardInterrupt:
-        print("\n[ANIMUS Core] Stopping audio capture...")
+        pass
     finally:
+        print("\n[ANIMUS Core] Stopping...")
         save_memory()
-        if mic:
-            mic.stop_stream()
-            mic.close()
-        if audio:
-            audio.terminate()
+        if voice:
+            voice.close()
         print("[ANIMUS Core] Systems offline.")
 
 if __name__ == "__main__":

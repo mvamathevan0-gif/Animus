@@ -11,7 +11,7 @@
 :root{
   --bg:#03060e; --panel:#060d1b; --raise:#0c182f; --line:rgba(70,190,255,.15); --line2:rgba(70,190,255,.34);
   --text:#e4edfb; --dim:#7f93b5; --accent:#38bdf8; --blue:#4b87ff; --ok:#3ddc97; --warn:#ffb020; --danger:#ff3344;
-  --glow:rgba(56,189,248,.32); --ease:cubic-bezier(.22,.8,.24,1);
+  --glow:rgba(56,189,248,.32); --ease:cubic-bezier(.22,.8,.24,1); --ease-io:cubic-bezier(.65,0,.35,1);
   --sans:'Segoe UI Variable Text','Segoe UI',Roboto,'Helvetica Neue',system-ui,sans-serif;
   --mono:ui-monospace,'Cascadia Mono','SF Mono',Consolas,'Roboto Mono',monospace;
 }
@@ -79,7 +79,7 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:12px}
 /* layout */
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);grid-template-rows:minmax(0,1fr);gap:24px;padding:24px;overflow:hidden}
 .stage{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:16px;min-height:0}
-.video{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:#02050b;border:1px solid var(--line);display:flex;justify-content:center;align-items:center;transition:border-color .4s,box-shadow .4s}
+.video{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:#02050b;border:1px solid var(--line);display:flex;justify-content:center;align-items:center;container-type:size;transition:border-color .4s,box-shadow .4s}
 .video::before,.video::after{content:'';position:absolute;width:14px;height:14px;border:0 solid var(--accent);pointer-events:none;z-index:6;opacity:.7}
 .video::before{top:8px;left:8px;border-width:1px 0 0 1px}
 .video::after{bottom:8px;right:8px;border-width:0 1px 1px 0}
@@ -104,12 +104,17 @@ body.awake .video{border-color:var(--line2);box-shadow:0 0 0 1px rgba(56,189,248
 /* 2D hand, 3D stage hand, show overlay */
 #ghost{position:absolute;left:calc(100% - 166px);top:calc(100% - 186px);width:150px;height:170px;background:rgba(3,6,14,.84);border:1px solid var(--line);border-radius:10px;opacity:0;visibility:hidden;pointer-events:none;z-index:7}
 #ghost[data-open="1"]{opacity:1;visibility:visible}
-@media(prefers-reduced-motion:no-preference){#ghost{transition:left .65s var(--ease),top .65s var(--ease),width .65s var(--ease),height .65s var(--ease),opacity .3s,visibility .3s}}
-.video.s2d #ghost{left:56px;top:calc(50% - 170px);width:300px;height:340px}
-#show-overlay{position:absolute;right:6%;top:50%;transform:translateY(-50%);width:34%;min-width:220px;opacity:0;visibility:hidden;z-index:7;transition:opacity .5s}
+#ghost{transform-origin:0 0}
+@media(prefers-reduced-motion:no-preference){#ghost{transition:transform .75s var(--ease-io),opacity .3s,visibility .3s}}
+.video.s2d #ghost{opacity:1;visibility:visible}
+body:not(.phone) .video.s2d #ghost{transform:translate(calc(222px - 100cqw),calc(16px - 50cqh)) scale(2)}
+#s3d{position:absolute;right:3%;top:5%;width:46%;height:78%;opacity:0;visibility:hidden;touch-action:none;cursor:grab;z-index:7;transition:opacity .6s var(--ease-io),visibility .6s}
+.video.s2d #s3d{opacity:1;visibility:visible}
+#show-overlay{position:absolute;left:0;right:0;bottom:22px;text-align:center;opacity:0;visibility:hidden;z-index:8;pointer-events:none;transition:opacity .5s var(--ease-io),visibility .5s}
 .video.hide-cam #show-overlay{opacity:1;visibility:visible}
-#show-title{font-size:clamp(26px,3.4vw,46px);font-weight:700;line-height:1.1}
-#show-sub{margin-top:8px;color:var(--dim);font-size:14px}
+#show-title{font-size:clamp(22px,2.6vw,32px);font-weight:700;line-height:1.1}
+#show-sub{margin-top:6px;color:var(--dim);font-size:13px}
+#show-overlay .thin{width:min(280px,60%);margin:14px auto 0}
 .thin{height:3px;border-radius:2px;background:var(--raise);margin-top:16px;overflow:hidden}
 .thin b{display:block;height:100%;width:0;background:var(--accent)}
 #rec-overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(3,6,14,.55);pointer-events:none;text-align:center}
@@ -265,7 +270,7 @@ body.phone #notice{top:calc(env(safe-area-inset-top) + 64px)}
 body.phone #gesture-bar{bottom:calc(env(safe-area-inset-bottom) + 150px)}
 body.phone #toast{bottom:auto;top:calc(env(safe-area-inset-top) + 68px)}
 body.phone #attract{inset:0;z-index:40}
-body.phone #ghost{left:auto;right:12px;top:calc(env(safe-area-inset-top) + 66px);width:112px;height:127px}
+body.phone #ghost{transform:none;left:auto;right:12px;top:calc(env(safe-area-inset-top) + 66px);width:112px;height:127px}
 body.phone #phone-ui{display:block;position:fixed;inset:0;z-index:20;pointer-events:none}
 #phone-ui>*{pointer-events:auto}
 body.phone #aura{display:block}
@@ -359,6 +364,10 @@ body.phone #hub{display:flex}
 #hub .hist button{padding:7px 14px;font-size:13px;max-width:220px}
 #hub .switch{padding:6px 0}
 .hub-note{font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px}
+/* small additions */
+.mini{padding:5px 12px!important;font-size:12px!important;margin-top:8px}
+#show-note{color:var(--warn);font-size:13px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -418,6 +427,7 @@ body.phone #hub{display:flex}
         <div id="notice" hidden></div>
         <div id="gesture-bar" hidden><span id="gesture-txt"></span><i><b id="gesture-fill"></b></i></div>
         <canvas id="ghost" width="600" height="680" data-open="0" aria-hidden="true" aria-label="2D hand showing the filtered servo output"></canvas>
+        <canvas id="s3d" aria-label="3D hand that follows your hand. Drag to rotate, double-click to reset."></canvas>
         <div id="show-overlay"><div id="show-title">Live hand</div><div id="show-sub">Move your hand, or run a pose.</div><div class="thin"><b id="show-bar"></b></div></div>
         <div id="rec-overlay" hidden><div id="rec-big">3</div><div id="rec-label">Get ready</div><div class="thin"><b id="rec-bar"></b></div></div>
       </div>
@@ -456,6 +466,7 @@ body.phone #hub{display:flex}
           <div id="reply-src" hidden></div>
           <div class="rbox" id="reply" hidden></div>
           <div id="conn-note"></div>
+          <button class="ghostbtn mini" id="ai-test" type="button" hidden>Test AI keys</button>
           <div class="hist" id="hist" aria-label="Recent commands"></div>
           </div>
           <div class="inrow">
@@ -466,6 +477,7 @@ body.phone #hub{display:flex}
       </div>
 
       <div class="view view-show">
+        <div class="sec" id="show-note" hidden></div>
         <div class="sec">
           <h2>Pose runner</h2>
           <div class="poses" id="poses"></div>
@@ -554,8 +566,8 @@ body.phone #hub{display:flex}
       <section class="hub-sec"><h3>Command history</h3><div class="hist" id="hist3" aria-label="Recent commands"></div><h3 style="margin-top:18px">Quick triggers</h3><div class="hist" id="quick"></div></section>
       <section class="hub-sec">
         <h3>Connections</h3>
-        <dl class="rows"><dt>Voice core</dt><dd id="hr-core">Offline</dd><dt>Arm</dt><dd id="hr-arm">Not connected</dd><dt>Network</dt><dd id="hr-net">Online</dd><dt>Wake word</dt><dd id="hr-wake">Off</dd></dl>
-        <button class="ghostbtn" id="h-reconnect" type="button">Reconnect voice core</button>
+        <dl class="rows"><dt>Voice core</dt><dd id="hr-core">Offline</dd><dt>Arm</dt><dd id="hr-arm">Not connected</dd><dt>Network</dt><dd id="hr-net">Online</dd><dt>Wake word</dt><dd id="hr-wake">Off</dd><dt>AI keys</dt><dd id="hr-ai">Unknown</dd></dl>
+        <div class="ctlrow"><button class="ghostbtn" id="h-reconnect" type="button">Reconnect voice core</button><button class="ghostbtn" id="h-aicheck" type="button">Test AI keys</button></div>
       </section>
       <section class="hub-sec">
         <h3>Performance</h3>
@@ -611,6 +623,10 @@ let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
 let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gain = 1, alpha = 0.35;
 const smooth = {thumb:180, index:180, middle:180, ring:180, pinky:180};   // filtered output (what the arm gets)
 const raw = {...smooth};                                                  // unfiltered tracking
+const disp = {...smooth};                                                 // what the on-screen hands show (frozen during the emergency stop)
+let dispEaseUntil = 0, aiStatus = null;
+const easeIO = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gest = {names: new Set(), prog: 0, kind: ''};                       // active gesture, shown on the 2D hand
 const WHIP_SPEED = 1.6, WHIP_FRAMES = 3, WHIP_COOLDOWN_MS = 1500, GUARD_MS = 3000;   // wrist speed in frame heights per second
 let whipOn = store.get('whip', '1') === '1', guardActive = false, guardTimer = null;
@@ -656,11 +672,17 @@ function toast(msg, ms = 3800) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
 
+function syncDisp() {                     // the on-screen hands follow `smooth`, except while stopped, exactly like the real hand
+  if (estop) return;
+  const k = performance.now() < dispEaseUntil ? 0.22 : 1;     // after Resume, ease back to the live hand instead of jumping
+  NAMES.forEach(n => { disp[n] += (smooth[n] - disp[n]) * k; });
+}
 function paintJoints(skipGhost) {
+  syncDisp();
   NAMES.forEach(n => {
-    const v = Math.round(smooth[n]) + '°';
+    const v = Math.round(disp[n]) + '°';
     $('v-' + n).textContent = v; $('a-' + n).textContent = v;
-    $('b-' + n).style.width = (smooth[n] / 180 * 100) + '%';
+    $('b-' + n).style.width = (disp[n] / 180 * 100) + '%';
   });
   if (document.body.classList.contains('pm')) paintPm();
   if (!skipGhost) drawGhost();
@@ -681,6 +703,8 @@ function renderState() {
   $('assistant').classList.toggle('locked', locked);
   document.body.classList.toggle('awake', awake && !locked);
   document.body.classList.toggle('listening', armed || coreState === 'listening');
+  const sn = $('show-note'); sn.hidden = !(estop || locked);
+  sn.textContent = estop ? 'Emergency stop is active, so poses and playback are off. Press Resume to use them.' : 'Locked. Show ✌ to unlock before running poses.';
   syncPhoneUI();
   drawGhost();
 }
@@ -749,13 +773,14 @@ function setGhost(on, auto = false) {
 }
 function drawGhost() {
   updatePm();
-  if (!ghostOpen && !document.body.classList.contains('pm')) return;
+  if (!ghostOpen && !document.body.classList.contains('pm') && !document.body.classList.contains('show')) return;
   const g = ghostCtx;
   g.setTransform(4, 0, 0, 4, 0, 0); g.clearRect(0, 0, 150, 170);
   const col = estop ? '#FF3344' : locked ? '#FFB020' : '#38bdf8';
-  const tracking = performance.now() - lastHandAt < 300;
-  drawHandShape(g, tracking ? raw : smooth, 'rgba(255,51,68,.55)', true);
-  drawHandShape(g, smooth, col, false);
+  syncDisp();
+  const tracking = !estop && performance.now() - lastHandAt < 300;
+  drawHandShape(g, tracking ? raw : disp, 'rgba(255,51,68,.55)', true);
+  drawHandShape(g, disp, col, false);
   g.setLineDash([]); g.font = '10px Courier New'; g.textAlign = 'left'; g.fillStyle = col;
   g.fillText('2D HAND', 8, 14);
   g.fillStyle = '#7f93b5';
@@ -769,12 +794,12 @@ const GEST_COL = {peace: '#3ddc97', shaka: '#38bdf8', palm: '#ffb020', fist: '#f
 const GEST_FINGERS = {peace: ['index', 'middle'], shaka: ['thumb', 'pinky'], palm: NAMES, fist: NAMES, up: ['thumb'], down: ['thumb']};
 const GEST_LABEL = {peace: 'PEACE', shaka: 'SHAKA', palm: 'PALM', fist: 'FIST', up: 'THUMB UP', down: 'THUMB DOWN'};
 function drawGestureOverlay(g) {          // glow on the fingers that make the active gesture, plus a charging ring for hold gestures
-  const active = ['fist', 'palm', 'shaka', 'peace', 'up', 'down'].filter(k => gest.names.has(k));
+  const active = ['fist', 'palm', 'shaka', 'peace', 'up', 'down'].filter(k => gest.names.has(k) && !estop);
   active.forEach(k => {
     g.save(); g.strokeStyle = GEST_COL[k]; g.lineWidth = 4.5; g.lineCap = g.lineJoin = 'round';
     g.shadowColor = GEST_COL[k]; g.shadowBlur = 10; g.globalAlpha = 0.9; g.setLineDash([]);
     GEST_FINGERS[k].forEach(n => {
-      const f = GH[n], c = 1 - smooth[n] / 180, a1 = f.a + f.k * c * 70, a2 = a1 + f.k * c * 95, d1 = dir(a1), d2 = dir(a2);
+      const f = GH[n], c = 1 - disp[n] / 180, a1 = f.a + f.k * c * 70, a2 = a1 + f.k * c * 95, d1 = dir(a1), d2 = dir(a2);
       const p1 = [f.b[0] + d1[0] * f.l[0], f.b[1] + d1[1] * f.l[0]], p2 = [p1[0] + d2[0] * f.l[1], p1[1] + d2[1] * f.l[1]];
       g.beginPath(); g.moveTo(f.b[0], f.b[1]); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
     });
@@ -840,10 +865,12 @@ function render3D(c) {
   const g = c.getContext('2d'), W = c.width, H = c.height;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
   if (!W || !H) return;
-  const now = performance.now(), live = now - last3dAt < 400 && !busy() && pts3D;
-  const pts = live ? pts3D : synth3D(smooth);
+  syncDisp();
+  const now = performance.now(), halted = estop, live = !halted && now - last3dAt < 400 && !busy() && pts3D;
+  const pts = live ? pts3D : synth3D(disp);
+  const rgb = halted ? '255,77,94' : '56,189,248';
   const ids = [0, 5, 9, 13, 17], cen = [0, 1, 2].map(k => ids.reduce((s, i) => s + pts[i][k], 0) / ids.length);
-  const sway = live || now - view3.userAt < 4000 ? 0 : Math.sin(now / 1600) * 0.18;
+  const sway = live || halted || reducedMotion || now - view3.userAt < 4000 ? 0 : Math.sin(now / 1600) * 0.18;
   const cy = Math.cos(view3.yaw + sway), sy = Math.sin(view3.yaw + sway), cp = Math.cos(view3.pitch), sp = Math.sin(view3.pitch);
   const k = Math.min(W, H) / 27, F = 70;
   const Q = pts.map(p => {
@@ -857,34 +884,36 @@ function render3D(c) {
   for (let r = 1; r <= 3; r++) { g.beginPath(); g.ellipse(W / 2, H * 0.9, W * 0.12 * r, W * 0.035 * r, 0, 0, 7); g.stroke(); }
   // palm
   g.beginPath(); [0, 1, 5, 9, 13, 17].forEach((i, j) => j ? g.lineTo(Q[i][0], Q[i][1]) : g.moveTo(Q[i][0], Q[i][1])); g.closePath();
-  g.fillStyle = 'rgba(56,189,248,.10)'; g.fill(); g.strokeStyle = 'rgba(56,189,248,.35)'; g.stroke();
+  g.fillStyle = `rgba(${rgb},.10)`; g.fill(); g.strokeStyle = `rgba(${rgb},.35)`; g.stroke();
   // bones, far to near
   g.lineCap = 'round';
   CONN.map(([a, b]) => ({a, b, z: (Q[a][2] + Q[b][2]) / 2})).sort((m, n) => m.z - n.z).forEach(({a, b, z}) => {
     const t = clamp((z + 8) / 16, 0, 1), w = 0.42 * k * (Q[a][3] + Q[b][3]) / 2;
-    g.strokeStyle = `rgba(8,40,70,${0.6 + 0.3 * t})`; g.lineWidth = w + 3 * dpr;
+    g.strokeStyle = halted ? `rgba(60,10,16,${0.6 + 0.3 * t})` : `rgba(8,40,70,${0.6 + 0.3 * t})`; g.lineWidth = w + 3 * dpr;
     g.beginPath(); g.moveTo(Q[a][0], Q[a][1]); g.lineTo(Q[b][0], Q[b][1]); g.stroke();
-    g.strokeStyle = `rgba(56,189,248,${0.45 + 0.5 * t})`; g.lineWidth = w;
+    g.strokeStyle = `rgba(${rgb},${0.45 + 0.5 * t})`; g.lineWidth = w;
     g.beginPath(); g.moveTo(Q[a][0], Q[a][1]); g.lineTo(Q[b][0], Q[b][1]); g.stroke();
   });
   // joints, far to near
   Q.map((q, i) => ({q, i})).sort((m, n) => m.q[2] - n.q[2]).forEach(({q, i}) => {
     const tip = i > 0 && i % 4 === 0, r = (tip ? 0.34 : 0.24) * k * q[3];
     g.fillStyle = tip ? '#ffffff' : '#bfe9ff'; g.beginPath(); g.arc(q[0], q[1], r, 0, 7); g.fill();
-    if (tip) { g.strokeStyle = 'rgba(56,189,248,.6)'; g.lineWidth = dpr * 1.5; g.beginPath(); g.arc(q[0], q[1], r * 1.8, 0, 7); g.stroke(); }
+    if (tip) { g.strokeStyle = `rgba(${rgb},.6)`; g.lineWidth = dpr * 1.5; g.beginPath(); g.arc(q[0], q[1], r * 1.8, 0, 7); g.stroke(); }
   });
-  if ($('h3d-src')) $('h3d-src').textContent = live ? 'Tracking live' : 'Servo output';
+  if (halted) { g.fillStyle = '#ff4d5e'; g.font = `${13 * dpr}px Courier New`; g.textAlign = 'left'; g.fillText('HALTED', 14 * dpr, 24 * dpr); }
+  if ($('h3d-src')) $('h3d-src').textContent = halted ? 'Halted' : live ? 'Tracking live' : 'Servo output';
 }
-const need3D = () => !phoneActive() && !$('hand3d').classList.contains('out');
+const need3D = () => !phoneActive() && (!$('hand3d').classList.contains('out') || $('video').classList.contains('s2d'));
 let loop3On = false;
 function loop3() {
   if (!need3D()) { loop3On = false; return; }
   if (!$('hand3d').classList.contains('out')) render3D($('h3d'));
+  if ($('video').classList.contains('s2d')) render3D($('s3d'));
   requestAnimationFrame(loop3);
 }
 function ensure3D() { if (need3D() && !loop3On) { loop3On = true; requestAnimationFrame(loop3); } }
 const ro = new ResizeObserver(es => es.forEach(e => { const d = devicePixelRatio || 1, c = e.target; c.width = Math.round(e.contentRect.width * d); c.height = Math.round(e.contentRect.height * d); }));
-['h3d'].forEach(id => {
+['h3d', 's3d'].forEach(id => {
   const c = $(id); ro.observe(c);
   c.addEventListener('pointerdown', e => { view3.drag = {x: e.clientX, y: e.clientY, yaw: view3.yaw, pitch: view3.pitch}; c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', e => { const d = view3.drag; if (!d) return; view3.yaw = d.yaw + (e.clientX - d.x) * 0.01; view3.pitch = clamp(d.pitch - (e.clientY - d.y) * 0.01, -1.2, 1.2); view3.userAt = performance.now(); });
@@ -900,8 +929,8 @@ function updateLayout() {
   document.body.classList.toggle('pm', ph && (off || showMode));      // phone: 2D hand on top, gestures below
   $('side').classList.toggle('out', off && !showMode);
   $('hand3d').classList.toggle('out', !(off && !showMode));
-  const s2d = !ph && showMode && ghostOpen;      // show mode: the 2D hand slides left and the camera fades out
-  v.classList.toggle('s2d', s2d); v.classList.toggle('hide-cam', s2d);
+  const stage = !ph && showMode;                 // show mode: 2D hand slides left, 3D hand on the right, camera fades out
+  v.classList.toggle('s2d', stage); v.classList.toggle('hide-cam', stage);
   $('netchip').hidden = !off;
   $('offlinebtn').setAttribute('aria-pressed', off);
   $('showmode').setAttribute('aria-pressed', showMode);
@@ -922,8 +951,7 @@ function setShowMode(on) {
   if (on && locked) { toast('Locked. Show ✌ to unlock first.'); return; }
   if (showMode === on) return;
   showMode = on;
-  if (on) { ghostBeforeShow = ghostOpen; if (!ghostOpen) setGhost(true); setAwake(true, false); touch(); }
-  else { runStop(); recCancel(); if (!ghostBeforeShow) setGhost(false); }
+  if (on) { setAwake(true, false); touch(); } else { runStop(); recCancel(); }
   updateLayout(); renderState();
   toast(on ? 'Show mode on' : 'Show mode off');
 }
@@ -990,10 +1018,15 @@ function speakLocal(text) {
   } catch {}
 }
 const isSpeaking = () => coreState === 'speaking' || localSpeaking || performance.now() - speakEndAt < 900;
+function aiLine() {                       // which AI providers work, straight from the voice core
+  if (!wsOpen() || !aiStatus) return '';
+  return ' AI: ' + Object.values(aiStatus).map(p => p.ok ? p.label + ' works' : p.label + ': ' + (p.error || 'not tested yet')).join('; ') + '.';
+}
 function renderConn() {
+  $('ai-test').hidden = !wsOpen();
   const core = wsOpen();
   $('conn-note').textContent = core
-    ? 'Voice core linked. AI answers and spoken replies are on.' + (isOffline() ? ' No internet, so cloud answers may fail.' : '')
+    ? 'Voice core linked. AI answers and spoken replies are on.' + (isOffline() ? ' No internet, so cloud answers may fail.' : '') + aiLine()
     : 'Voice core offline. Basic commands run on this screen. Start AI answers with python3 animus.py' + (location.protocol === 'file:' ? ', then open http://localhost:8000 instead of this file.' : '.');
 }
 
@@ -1042,7 +1075,7 @@ const HELP = 'Try: show the hand model, offline mode, show mode, record, make a 
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const words = t.split(' ').length;
-  if (new RegExp(`\\b(hide|close|remove|dismiss)\\b.*\\b${MODEL_W}\\b`).test(t)) { setGhost(false); return 'Hiding the 2D hand.'; }
+  if (new RegExp(`\\b(hide|close|remove|dismiss)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (showMode) return 'Both hands stay on screen in show mode. Exit show mode first.'; setGhost(false); return 'Hiding the 2D hand.'; }
   if (new RegExp(`\\b(show|display|open|bring up|turn on)\\b.*\\b${MODEL_W}\\b`).test(t)) { setGhost(true); return 'Showing the 2D hand.'; }
   if (/\boffline\b/.test(t)) { const off = /\b(off|exit|leave|disable|stop|end)\b/.test(t); setOffline(!off); return off ? 'Offline mode off.' : 'Offline mode on. The 3D hand is live.'; }
   if (/\b(show ?mode|pose runner|sequence runner)\b/.test(t)) {
@@ -1187,6 +1220,7 @@ function onCore(m) {
     coreState = m.state;
     if (m.state !== 'idle') { touch(); if (!locked && !awake) setAwake(true, false); }
     renderState();
+  } else if (m.type === 'hello' || m.type === 'ai_status') { aiStatus = m.ai || aiStatus; renderConn(); syncPhoneUI();
   } else if (m.type === 'transcript') { touch(); if (performance.now() - coreSentAt > 3000) lastCoreTranscriptAt = performance.now(); setTranscript('“' + m.text + '”', true); $('reply').hidden = true; $('rp2').hidden = true; }
   else if (m.type === 'reply') setReply(m.text, 'core');
   else if (m.type === 'estop') setEstop(true, false);
@@ -1282,9 +1316,9 @@ function applyCommandPose(angles) {
 function playSleepAnimation(onComplete) {
   if (animating) return;                          // one animation at a time
   runStop(); animating = true;
-  const start = {...smooth}, begin = performance.now(), dur = 800;
+  const start = {...smooth}, begin = performance.now(), dur = 900;
   const step = now => {
-    const p = Math.max(0, Math.min((now - begin) / dur, 1)), e = 1 - Math.pow(1 - p, 3);   // ease-out
+    const p = Math.max(0, Math.min((now - begin) / dur, 1)), e = easeIO(p);   // ease in and out
     NAMES.forEach(n => smooth[n] = start[n] + (SLEEP_POSE - start[n]) * e);
     paintJoints();
     if (SLEEP_MOVES_ARM) emit(smooth, SEND_MS);
@@ -1298,7 +1332,7 @@ function playSleepAnimation(onComplete) {
 
 /* ---------- Modes: e-stop, lock, mirror, awake ---------- */
 function setMirror(on) {
-  if (on && (locked || estop)) return;
+  if (on && (locked || estop)) { toast(locked ? 'Locked. Show ✌ to unlock first.' : 'Emergency stop is active. Press Resume first.'); return; }
   if (on && !awake) setAwake(true, false);
   mirror = on;
   $('mirror').setAttribute('aria-pressed', on);
@@ -1307,6 +1341,7 @@ function setMirror(on) {
 function setEstop(on, notify = true) {
   if (estop === on) return;
   estop = on; store.set('estop', on ? '1' : '0');
+  if (!on) dispEaseUntil = performance.now() + 450;
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
@@ -1328,7 +1363,7 @@ function setLocked(on, notify = true) {
   locked = on;
   store.set('locked', on ? '1' : '0');
   if (on) { runStop(); recCancel(); setMirror(false); setAwake(false, false); }
-  ['cmd', 'send', 'cmd2', 'send2', 'mirror', 'showmode', 'p-cmd', 'p-send', 'p-mic'].forEach(id => $(id).disabled = on);
+  ['cmd', 'send', 'cmd2', 'send2', 'p-cmd', 'p-send', 'p-mic'].forEach(id => $(id).disabled = on);
   setTranscript(on ? 'Locked. Show ✌ to unlock.' : IDLE_HINT);
   renderState();
   if (notify) wsSend({type: 'lock', on});
@@ -1375,7 +1410,7 @@ function runPlay(segs, label, opts = {}) {
   if (!awake && !opts.noWake) setAwake(true, false);
   run.once = label !== 'Sequence' || !!opts.once; run.onEnd = opts.onEnd || null;
   run.segs = segs; run.i = 0; run.playing = true; run.label = label; run.from = {...smooth}; run.t0 = performance.now();
-  $('play-seq').textContent = 'Stop'; touch(); requestAnimationFrame(runTick); renderSeq(label === 'Sequence' ? 0 : -1);
+  $('play-seq').textContent = label === 'Sequence' ? 'Stop' : 'Play'; touch(); requestAnimationFrame(runTick); renderSeq(label === 'Sequence' ? 0 : -1);
   return true;
 }
 function runStop() {
@@ -1388,8 +1423,8 @@ function runTick(now) {
   if (!run.playing) return;
   if (estop || locked) { runStop(); return; }
   const seg = run.segs[run.i], t = now - run.t0; let a;
-  if (seg.type === 'pose') { const k = Math.min(1, t / Math.min(450, seg.dur * 0.6)); a = mixAngles(run.from, seg.angles, 1 - Math.pow(1 - k, 3)); }
-  else if (seg.type === 'gen') { a = seg.fn(t / 1000); const k = Math.min(1, t / 350); if (k < 1) a = mixAngles(run.from, a, k); }   // ease in from the current pose
+  if (seg.type === 'pose') { const k = Math.min(1, t / Math.min(600, seg.dur * 0.6)); a = mixAngles(run.from, seg.angles, easeIO(k)); }
+  else if (seg.type === 'gen') { a = seg.fn(t / 1000); const k = Math.min(1, t / 450); if (k < 1) a = mixAngles(run.from, a, easeIO(k)); }   // ease in from the current pose
   else a = sampleClip(seg.samples, t);
   NAMES.forEach(n => { smooth[n] = raw[n] = a[n]; });
   paintJoints(); emit(smooth, SEND_MS); touch();
@@ -1432,7 +1467,7 @@ POSE_NAMES.forEach(name => {
   p.onclick = () => { seq.push({kind: 'pose', name}); renderSeq(); };
   c.append(a, p); $('poses').append(c);
 });
-$('play-seq').onclick = () => { if (run.playing) runStop(); else if (!playSeq()) toast('Add some poses to the sequence first.'); };
+$('play-seq').onclick = () => { if (run.playing && run.label === 'Sequence') runStop(); else if (!playSeq()) toast('Add some poses to the sequence first.'); };
 $('loop').onclick = () => { run.loop = !run.loop; $('loop').setAttribute('aria-pressed', run.loop); };
 $('clear-seq').onclick = () => { seq = []; renderSeq(); };
 $('step-ms').oninput = e => { stepMs = +e.target.value; $('step-v').textContent = (stepMs / 1000).toFixed(1) + ' s'; };
@@ -1687,11 +1722,11 @@ POSE_NAMES.forEach(name => {
   b.onclick = () => { if (pmAdd) { seq.push({kind: 'pose', name}); renderSeq(); toast(name + ' added to the sequence.', 1500); } else applyPose(name); };
   $('pm-poses').append(b);
 });
-$('pm-play').onclick = () => { if (run.playing) runStop(); else if (!playSeq()) toast('The sequence is empty. Turn on Add mode and tap poses.'); };
+$('pm-play').onclick = () => { if (run.playing && run.label === 'Sequence') runStop(); else if (!playSeq()) toast('The sequence is empty. Turn on Add mode and tap poses.'); };
 $('pm-rec').onclick = () => rec.phase === 'idle' ? recStart() : recCancel();
 $('pm-add').onclick = () => { pmAdd = !pmAdd; $('pm-add').setAttribute('aria-pressed', pmAdd); };
 $('pm-clear').onclick = () => { seq = []; renderSeq(); toast('Sequence cleared.', 1500); };
-function paintPm() { NAMES.forEach(n => { $('pm-b-' + n).style.height = (smooth[n] / 180 * 100) + '%'; $('pm-v-' + n).textContent = Math.round(smooth[n]) + '°'; }); }
+function paintPm() { syncDisp(); NAMES.forEach(n => { $('pm-b-' + n).style.height = (disp[n] / 180 * 100) + '%'; $('pm-v-' + n).textContent = Math.round(disp[n]) + '°'; }); }
 function updatePm() {                     // current gesture, hold progress and run state
   if (!document.body.classList.contains('pm')) return;
   let name = 'Show a gesture', hint = '', prog = 0;
@@ -1716,6 +1751,8 @@ function reconnectCore() {
   connectWS(); toast('Reconnecting to the voice core…');
 }
 $('h-reconnect').onclick = reconnectCore;
+const testAi = () => { if (!wsOpen()) { toast('The voice core is offline, so there is nothing to test. Start python3 animus.py.'); return; } wsSend({type: 'ai_check'}); toast('Testing the AI keys…', 2500); };
+$('h-aicheck').onclick = testAi; $('ai-test').onclick = testAi;
 const QUICK = ['status', 'what time is it', 'help', 'show the hand model', 'peace', 'show mode'];
 QUICK.forEach(q => { const b = el('button', q); b.type = 'button'; b.onclick = () => { closeHub(); runCommand(q, 'typed'); }; $('quick').append(b); });
 const HUB_ACTS = [
@@ -1759,6 +1796,7 @@ function syncPhoneUI() {
   $('hr-core').textContent = wsOpen() ? 'Linked' : 'Offline';
   $('hr-arm').textContent = bleChar ? 'Linked' + (btBatt ? ' ' + btBatt : '') : 'Not connected';
   $('hr-net').textContent = isOffline() ? 'Offline' : 'Online';
+  $('hr-ai').textContent = !wsOpen() ? 'Core offline' : aiStatus ? Object.values(aiStatus).map(p => p.label + (p.ok ? ' ok' : ' ' + (p.key ? 'failing' : 'no key'))).join(', ') : 'Unknown';
   $('hr-wake').textContent = $('wake-txt').textContent.replace(/^Wake word ?/, '') || 'Off';
   ['full', 'balanced', 'low'].forEach(p => $('perf-' + p).setAttribute('aria-pressed', perf === p));
   ['auto', 'phone', 'desktop'].forEach(l => $('lay-' + l).setAttribute('aria-pressed', layoutPref === l));
@@ -1846,7 +1884,7 @@ $('start').onclick = async () => {
   $('home').style.display = 'none';
   $('hud').style.display = 'flex';
   connectWS();
-  if (locked) setLocked(true, false);
+  if (locked) { setLocked(true, false); toast('Locked from your last session. Show ✌ to unlock.', 5000); }
   srAsked = true; srSync();               // starts the wake word (the Launch click is the user gesture)
   probe();
   if (typeof Hands === 'undefined') {
@@ -1917,7 +1955,7 @@ $('start').onclick = async () => {
       const now = performance.now();
       const open = n => smooth[n] > 120, closed = n => smooth[n] < 60;
       const peace = open('index') && open('middle') && closed('ring') && closed('pinky');
-      const shaka = smooth.thumb > 110 && open('pinky') && closed('index') && closed('middle') && closed('ring');
+      const shaka = smooth.thumb > 100 && smooth.pinky > 110 && ['index', 'middle', 'ring'].every(n => smooth[n] < 70);
       const palm = NAMES.every(open);
 
       // Peace sign = instant wake or unlock: 3 stable frames, must be released before it can fire again, then a short cooldown
