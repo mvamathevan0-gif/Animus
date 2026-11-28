@@ -368,6 +368,22 @@ body.phone #hub{display:flex}
 .mini{padding:5px 12px!important;font-size:12px!important;margin-top:8px}
 #show-note{color:var(--warn);font-size:13px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ===== AR ghost twin / phantom audio / operator handshake (theme: #050505, #4285F4, #FF3344) ===== */
+body.nomirror #twin,body.nomirror #phantom-fx{transform:none}
+.video.hide-cam #twin,.video.hide-cam #phantom-fx,body.pm .video.twin-on #twin,body.pm #phantom-fx{opacity:0!important;visibility:hidden!important}
+body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left:12px}
+.shelf-mods{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:4px;padding-top:18px;border-top:1px solid var(--line);background:linear-gradient(180deg,rgba(5,5,5,.55),transparent)}
+#hub-hw .shelf-mods{grid-template-columns:1fr;gap:22px}
+@media(max-width:900px){.shelf-mods{grid-template-columns:1fr}}
+.modbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.modbtns .ghostbtn{padding:6px 12px;font-size:12px}
+#hs-key{color:#4285F4;font-family:var(--mono)}
+#op-badge{cursor:pointer;font-family:var(--mono);font-size:12px;letter-spacing:.05em;background:rgba(5,5,5,.85)}
+#op-badge.op{color:#4285F4;border-color:rgba(66,133,244,.6)}#op-badge.op::before{background:#4285F4;box-shadow:0 0 8px #4285F4}
+#op-badge.guest{color:#FF3344;border-color:rgba(255,51,68,.6)}#op-badge.guest::before{background:#FF3344;box-shadow:0 0 8px #FF3344}
+#op-badge.cal{color:var(--warn);border-color:var(--warn)}#op-badge.cal::before{background:var(--warn)}
+@media(min-width:901px){#shelf.open{max-height:640px}}
 </style>
 </head>
 <body>
@@ -415,6 +431,28 @@ body.phone #hub{display:flex}
         <button class="switch" id="whip-toggle" type="button" aria-pressed="true" title="Flash green and wave slowly when the hand moves up and down very fast"><span class="track"></span><span>Hand-whip guard</span></button>
         <p class="note">A very fast up and down hand motion flashes the screen green and runs a slow wave for 3 seconds.</p>
       </div>
+      <div class="shelf-mods">
+        <div>
+          <h2>AR ghost twin</h2>
+          <div id="twin-mount"></div>
+          <p class="note">Camera behind the target skeleton (blue) and a ghost hand (crimson) driven by the servo output. Off by default.</p>
+        </div>
+        <div>
+          <h2>Phantom audio</h2>
+          <div id="audio-mount"></div>
+          <p class="note">Hum follows finger speed, click and ring on pinch, low pulse and red glow near max grip.</p>
+        </div>
+        <div>
+          <h2>Operator handshake</h2>
+          <dl class="kv"><dt>Mode</dt><dd id="hs-mode">OPERATOR</dd><dt>Torque</dt><dd id="hs-torque">100%</dd><dt>Match</dt><dd id="hs-sim">--</dd></dl>
+          <div class="modbtns">
+            <button class="ghostbtn" id="hs-cal" type="button">Calibrate</button>
+            <button class="ghostbtn" id="hs-clear" type="button">Clear</button>
+            <button class="ghostbtn" id="hs-ovr" type="button" aria-pressed="false">Override</button>
+          </div>
+          <p class="note" id="hs-note">No profile saved, so everyone is Operator. <span id="hs-key">Ctrl+Shift+O</span> forces Operator any time.</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -423,7 +461,7 @@ body.phone #hub{display:flex}
       <div class="video" id="video">
         <video id="webcam" playsinline muted></video>
         <canvas id="out" width="1280" height="720"></canvas>
-        <div class="pills"><div class="state" id="state">Asleep</div><div class="state warn" id="netchip" hidden>Offline mode</div></div>
+        <div class="pills"><div class="state" id="state">Asleep</div><div class="state warn" id="netchip" hidden>Offline mode</div><button class="state" id="op-badge" type="button" hidden title="Click to toggle Operator override (Ctrl+Shift+O)"></button></div>
         <div id="notice" hidden></div>
         <div id="gesture-bar" hidden><span id="gesture-txt"></span><i><b id="gesture-fill"></b></i></div>
         <canvas id="ghost" width="600" height="680" data-open="0" aria-hidden="true" aria-label="2D hand showing the filtered servo output"></canvas>
@@ -584,6 +622,579 @@ body.phone #hub{display:flex}
   <div id="aura" aria-hidden="true"></div>
 </div>
 
+<script>
+/* =====================================================================
+   Three standalone modules. None of them touch app globals: everything
+   they need comes in through init() hooks, so they can be lifted out.
+     GhostTwin          AR overlay: live video + target skeleton + ghost skeleton
+     PhantomAudio       Web Audio hum, pinch click + shockwave, grip pulse
+     OperatorHandshake  bone-ratio biometric -> mode / torqueScale
+   Theme: #050505 background, #4285F4 blue (target), #FF3344 crimson (ghost / load).
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. GHOST TWIN
+   Draws the webcam <video> on its own canvas, then the MediaPipe target
+   skeleton (blue) on the live landmarks, then a ghost skeleton (crimson)
+   built from servo / joint angles and anchored to the same palm.
+   Default OFF. Wire-in: GhostTwin.init({...}); toggle with its button
+   or GhostTwin.setEnabled(true).
+   --------------------------------------------------------------------- */
+const GhostTwin = (() => {
+  'use strict';
+  const CFG = {
+    BLUE: '#4285F4', CRIMSON: '#FF3344', BG: '#050505',
+    FPS: 30,                      // overlay redraw rate
+    VIDEO_DIM: 0.35,              // dark wash over the video so skeletons read clearly
+    TARGET_LINE: 3, TARGET_DOT: 4.5,
+    GHOST_LINE: 3.5, GHOST_DOT: 3.5, GHOST_DASH: [10, 7], GHOST_GLOW: 12,
+    TIP_LINKS: true,              // faint line from each live fingertip to its ghost fingertip
+    ECHO_TTL_MS: 600,             // setEchoAngles() beats getAngles() for this long
+    TOGGLE_LABEL: 'Ghost twin', TOGGLE_CLASS: 'switch',
+    // Ghost kinematics. Angle 180 = open, 0 = closed. Finger flexion is measured from the finger
+    // axis and projected onto the image plane (palm facing the camera), so closing shortens it.
+    FLEX_CUM_DEG: [85, 185, 255], // cumulative flexion after MCP, PIP, DIP at a fully closed servo
+    LEN: {index: [.42, .23, .18], middle: [.46, .27, .18], ring: [.43, .27, .18], pinky: [.35, .19, .16]}, // bone / palm length
+    THUMB_LEN: [.38, .29, .23], THUMB_OPEN_DEG: [50, 40, 35], THUMB_SWEEP_DEG: [75, 95, 115],
+    TEMPLATE: {cx: .5, cy: .8, palm: .3}   // no live hand: ghost is drawn here (palm length = fraction of height)
+  };
+  const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  const CHAIN = {thumb: [1, 2, 3, 4], index: [5, 6, 7, 8], middle: [9, 10, 11, 12], ring: [13, 14, 15, 16], pinky: [17, 18, 19, 20]};
+  const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+  // template palm anchors in palm lengths: x right, y up, wrist at origin
+  const TPL = {0: [0, 0], 1: [-.30, .20], 5: [-.30, .96], 9: [0, 1], 13: [.28, .95], 17: [.54, .82]};
+
+  let hooks = {}, host = null, video = null, cv = null, ctx = null, btn = null, legend = null;
+  let on = false, raf = 0, lastDraw = 0, echo = null, echoT = 0;
+
+  const rot = (u, t) => [u[0] * Math.cos(t) - u[1] * Math.sin(t), u[0] * Math.sin(t) + u[1] * Math.cos(t)];
+  const rad = d => d * Math.PI / 180;
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+
+  // B = px anchors {0,1,5,9,13,17}; returns 21 px points for the ghost hand
+  function buildGhost(B, angles) {
+    const P = new Array(21), w = B[0];
+    const ux = B[9][0] - w[0], uy = B[9][1] - w[1], S = Math.hypot(ux, uy) || 1, u = [ux / S, uy / S];
+    const sigma = (u[0] * (B[5][1] - w[1]) - u[1] * (B[5][0] - w[0])) >= 0 ? 1 : -1;   // which side the index finger is on
+    P[0] = w.slice();
+    FINGERS.forEach(n => {
+      const c = clamp01(1 - (typeof angles[n] === 'number' ? angles[n] : 180) / 180), ch = CHAIN[n];
+      if (n === 'thumb') {
+        let p = B[1].slice(); P[1] = p.slice();
+        for (let k = 0; k < 3; k++) {
+          const d = rot(u, sigma * rad(CFG.THUMB_OPEN_DEG[k] - c * CFG.THUMB_SWEEP_DEG[k]));
+          p = [p[0] + d[0] * S * CFG.THUMB_LEN[k], p[1] + d[1] * S * CFG.THUMB_LEN[k]];
+          P[ch[k + 1]] = p.slice();
+        }
+        return;
+      }
+      const m = B[ch[0]], ax = [m[0] - w[0], m[1] - w[1]], al = Math.hypot(ax[0], ax[1]) || 1, a = [ax[0] / al, ax[1] / al];
+      let p = m.slice(); P[ch[0]] = p.slice();
+      for (let k = 0; k < 3; k++) {
+        const L = S * CFG.LEN[n][k] * Math.cos(c * rad(CFG.FLEX_CUM_DEG[k]));
+        p = [p[0] + a[0] * L, p[1] + a[1] * L];
+        P[ch[k + 1]] = p.slice();
+      }
+    });
+    return P;
+  }
+
+  function templateAnchors(W, H) {
+    const S = CFG.TEMPLATE.palm * H, ox = CFG.TEMPLATE.cx * W, oy = CFG.TEMPLATE.cy * H, B = {};
+    Object.keys(TPL).forEach(k => { B[k] = [ox + TPL[k][0] * S, oy - TPL[k][1] * S]; });
+    return B;
+  }
+
+  function skeleton(g, pts, color, line, dot, dash, glow) {
+    g.save();
+    g.lineWidth = line; g.strokeStyle = color; g.lineCap = g.lineJoin = 'round'; g.setLineDash(dash || []);
+    if (glow) { g.shadowColor = color; g.shadowBlur = glow; }
+    g.beginPath();
+    CONN.forEach(([a, b]) => { g.moveTo(pts[a][0], pts[a][1]); g.lineTo(pts[b][0], pts[b][1]); });
+    g.stroke();
+    g.setLineDash([]); g.fillStyle = color;
+    pts.forEach(p => { g.beginPath(); g.arc(p[0], p[1], dot, 0, 7); g.fill(); });
+    g.restore();
+  }
+
+  function draw() {
+    if (hooks.isHidden && hooks.isHidden()) return;
+    const src = hooks.sizeFrom;
+    if (src && (cv.width !== src.width || cv.height !== src.height)) { cv.width = src.width; cv.height = src.height; }
+    const W = cv.width, H = cv.height, k = W / 1280, g = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = CFG.BG; g.fillRect(0, 0, W, H);
+    if (video && video.readyState >= 2) g.drawImage(video, 0, 0, W, H);
+    g.fillStyle = 'rgba(5,5,5,' + CFG.VIDEO_DIM + ')'; g.fillRect(0, 0, W, H);
+
+    const lm = hooks.getLandmarks ? hooks.getLandmarks() : null;
+    const A = (echo && performance.now() - echoT < CFG.ECHO_TTL_MS) ? echo : (hooks.getAngles ? hooks.getAngles() : null) || {};
+    let target = null, B;
+    if (lm && lm.length >= 21) {
+      target = lm.map(p => [p.x * W, p.y * H]);
+      B = {}; [0, 1, 5, 9, 13, 17].forEach(i => { B[i] = target[i]; });
+    } else B = templateAnchors(W, H);
+    const ghost = buildGhost(B, A);
+
+    if (target && CFG.TIP_LINKS) {
+      g.save(); g.strokeStyle = 'rgba(255,51,68,.35)'; g.lineWidth = 1.5 * k; g.beginPath();
+      [4, 8, 12, 16, 20].forEach(i => { g.moveTo(target[i][0], target[i][1]); g.lineTo(ghost[i][0], ghost[i][1]); });
+      g.stroke(); g.restore();
+    }
+    skeleton(g, ghost, CFG.CRIMSON, CFG.GHOST_LINE * k, CFG.GHOST_DOT * k, CFG.GHOST_DASH.map(d => d * k), CFG.GHOST_GLOW * k);
+    if (target) skeleton(g, target, CFG.BLUE, CFG.TARGET_LINE * k, CFG.TARGET_DOT * k, null, 6 * k);
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    if (t - lastDraw < 1000 / CFG.FPS) return;
+    lastDraw = t; draw();
+  }
+
+  function setEnabled(v) {
+    v = !!v; if (v === on || !cv) return;
+    on = v;
+    host.classList.toggle('twin-on', on);
+    if (btn) btn.setAttribute('aria-pressed', on);
+    if (on) { lastDraw = 0; raf = requestAnimationFrame(frame); }
+    else { cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); }
+    if (hooks.onToggle) hooks.onToggle(on);
+  }
+
+  function injectCss() {
+    if (document.getElementById('gt-css')) return;
+    const s = document.createElement('style'); s.id = 'gt-css';
+    s.textContent =
+      '#twin{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none;z-index:1;opacity:0;visibility:hidden;background:#050505}' +
+      '.video.twin-on #twin{opacity:1;visibility:visible}' +
+      '.gt-legend{position:absolute;top:16px;right:16px;z-index:8;display:none;gap:14px;padding:7px 13px;border-radius:999px;background:rgba(5,5,5,.86);border:1px solid rgba(66,133,244,.35);font:600 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.07em;color:#e4edfb;pointer-events:none}' +
+      '.video.twin-on .gt-legend{display:flex}' +
+      '.gt-legend span{display:flex;align-items:center;gap:7px}.gt-legend i{width:16px;height:3px;border-radius:2px;display:block}';
+    document.head.appendChild(s);
+  }
+
+  function init(o) {
+    hooks = o || {}; host = o.host; video = o.video;
+    injectCss();
+    cv = document.createElement('canvas'); cv.id = 'twin'; cv.width = 1280; cv.height = 720; cv.setAttribute('aria-hidden', 'true');
+    (o.after && o.after.parentNode === host) ? o.after.after(cv) : host.appendChild(cv);
+    ctx = cv.getContext('2d');
+    legend = document.createElement('div'); legend.className = 'gt-legend';
+    legend.innerHTML = '<span><i style="background:' + CFG.BLUE + '"></i>TARGET</span><span><i style="background:' + CFG.CRIMSON + '"></i>GHOST</span>';
+    host.appendChild(legend);
+    if (o.mount) {
+      btn = document.createElement('button'); btn.type = 'button'; btn.id = 'twin-toggle'; btn.className = CFG.TOGGLE_CLASS;
+      btn.setAttribute('aria-pressed', 'false'); btn.title = 'Camera + target skeleton + ghost hand';
+      btn.innerHTML = '<span class="track"></span><span></span>'; btn.lastChild.textContent = CFG.TOGGLE_LABEL;
+      btn.onclick = () => setEnabled(!on);
+      o.mount.appendChild(btn);
+    }
+    on = false;     // always starts OFF so the schematic HUD stays clean
+  }
+
+  return {
+    CFG, init, setEnabled, isOn: () => on,
+    setEchoAngles(a) { echo = a; echoT = performance.now(); },     // optional: real servo feedback from the arm
+    _buildGhost: buildGhost
+  };
+})();
+
+
+/* ---------------------------------------------------------------------
+   2. PHANTOM AUDIO
+   Hum: mean finger angular velocity -> pitch + low-pass cutoff + level.
+   Pinch (thumb tip to index tip, hysteresis): click + shockwave ring.
+   Grip near max / load (hysteresis): low pulse + crimson highlight.
+   Audio starts on the first click / key press (browser rule): call
+   PhantomAudio.unlock() from any user gesture, or just click the page.
+   --------------------------------------------------------------------- */
+const PhantomAudio = (() => {
+  'use strict';
+  const CFG = {
+    ENABLED_DEFAULT: true,
+    MASTER_GAIN: 0.22,
+    // hum
+    HUM_BASE_HZ: 92, HUM_MAX_HZ: 340,
+    FILTER_MIN_HZ: 260, FILTER_MAX_HZ: 3600, FILTER_Q: 5,
+    HUM_IDLE_GAIN: 0.0, HUM_MAX_GAIN: 0.55,
+    VEL_FULL_DEG_S: 420,          // mean deg/s across the five fingers that counts as "full speed"
+    VEL_DEADBAND_DEG_S: 18,       // ignore tracking jitter below this
+    VEL_TAU_S: 0.12,              // smoothing of the velocity estimate
+    GLIDE_S: 0.07,                // pitch / filter / level glide time
+    // pinch: thumb-tip to index-tip distance divided by palm length
+    PINCH_ON: 0.28, PINCH_OFF: 0.46, PINCH_MIN_GAP_MS: 160,
+    CLICK_HZ: 2100, CLICK_MS: 40, CLICK_GAIN: 0.7,
+    SHOCK_MS: 520, SHOCK_MAX: 0.2,   // ring grows to this fraction of canvas height
+    // grip / load: 0 = open, 1 = fully closed (or external load 0..1)
+    GRIP_ON: 0.88, GRIP_OFF: 0.76,
+    LOAD_REPEAT_MS: 750, PULSE_HZ: 52, PULSE_MS: 420, PULSE_GAIN: 0.9,
+    OPEN_ANGLE: 180, STALE_MS: 250,
+    BLUE: '#4285F4', CRIMSON: '#FF3344',
+    TOGGLE_LABEL: 'Phantom audio', TOGGLE_CLASS: 'switch'
+  };
+  const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+  // Schmitt trigger. dir 'below': on when v < on, off when v > off.  dir 'above': on when v > on, off when v < off.
+  function Hysteresis(onT, offT, dir) {
+    let s = false;
+    return {
+      get state() { return s; },
+      reset() { const was = s; s = false; return was ? 'off' : null; },
+      update(v) {
+        if (!s && (dir === 'below' ? v < onT : v > onT)) { s = true; return 'on'; }
+        if (s && (dir === 'below' ? v > offT : v < offT)) { s = false; return 'off'; }
+        return null;
+      }
+    };
+  }
+
+  let hooks = {}, host = null, fx = null, fxg = null, btn = null;
+  let ac = null, master = null, osc1 = null, osc2 = null, lp = null, humGain = null, noise = null;
+  let enabled = CFG.ENABLED_DEFAULT, raf = 0, store = null;
+  let prev = null, prevT = 0, lastChangeT = 0, velInst = 0, velSm = 0, lastStepT = 0, ext = 0;
+  const pinchH = Hysteresis(CFG.PINCH_ON, CFG.PINCH_OFF, 'below'), gripH = Hysteresis(CFG.GRIP_ON, CFG.GRIP_OFF, 'above');
+  let lastPinchT = -1e9, lastPulseT = -1e9, shocks = [], fxDirty = false, pinchPt = null, state = {vel: 0, pinch: false, grip: false, load: 0};
+
+  /* ---- audio graph ---- */
+  function build() {
+    master = ac.createGain(); master.gain.value = enabled ? CFG.MASTER_GAIN : 0; master.connect(ac.destination);
+    osc1 = ac.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = CFG.HUM_BASE_HZ;
+    osc2 = ac.createOscillator(); osc2.type = 'sine'; osc2.frequency.value = CFG.HUM_BASE_HZ / 2;
+    const mix = ac.createGain(), g2 = ac.createGain(); mix.gain.value = 0.5; g2.gain.value = 0.9;
+    lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = CFG.FILTER_Q; lp.frequency.value = CFG.FILTER_MIN_HZ;
+    humGain = ac.createGain(); humGain.gain.value = 0;
+    osc1.connect(mix); osc2.connect(g2); g2.connect(mix); mix.connect(lp); lp.connect(humGain); humGain.connect(master);
+    osc1.start(); osc2.start();
+    const len = Math.floor(ac.sampleRate * 0.06); noise = ac.createBuffer(1, len, ac.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  function unlock() {
+    try {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+        ac = new AC(); build();
+      }
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      return true;
+    } catch (e) { console.warn('PhantomAudio unlock failed', e); return false; }
+  }
+  const live = () => ac && ac.state === 'running';
+
+  function click() {
+    if (!live() || !enabled) return;
+    const t = ac.currentTime, ms = CFG.CLICK_MS / 1000;
+    const s = ac.createBufferSource(); s.buffer = noise;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+    const g = ac.createGain(); g.gain.setValueAtTime(CFG.CLICK_GAIN, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms);
+    s.connect(hp); hp.connect(g); g.connect(master); s.start(t); s.stop(t + 0.06);
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(CFG.CLICK_HZ, t); o.frequency.exponentialRampToValueAtTime(CFG.CLICK_HZ * 0.45, t + ms);
+    const og = ac.createGain(); og.gain.setValueAtTime(CFG.CLICK_GAIN * 0.6, t); og.gain.exponentialRampToValueAtTime(0.001, t + ms);
+    o.connect(og); og.connect(master); o.start(t); o.stop(t + ms + 0.01);
+  }
+  function pulse() {
+    if (!live() || !enabled) return;
+    const t = ac.currentTime, d = CFG.PULSE_MS / 1000;
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(CFG.PULSE_HZ, t); o.frequency.exponentialRampToValueAtTime(CFG.PULSE_HZ * 0.7, t + d);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(CFG.PULSE_GAIN, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+  }
+
+  /* ---- one analysis step (called every animation frame) ---- */
+  function step(now) {
+    const dtS = Math.max(0.001, (now - lastStepT) / 1000); lastStepT = now;
+    const halted = !!(hooks.isHalted && hooks.isHalted());
+    const A = hooks.getAngles ? hooks.getAngles() : null;
+    let closure = 0;
+
+    if (A) {
+      const ks = FINGERS.filter(k => typeof A[k] === 'number');
+      if (ks.length) {
+        closure = 1 - ks.reduce((s, k) => s + A[k], 0) / ks.length / CFG.OPEN_ANGLE;
+        if (!prev) { prev = {...A}; prevT = now; lastChangeT = now; }
+        else if (ks.some(k => Math.abs(A[k] - prev[k]) > 0.01)) {       // angles only change once per tracker frame
+          const dt = (now - prevT) / 1000;
+          if (dt > 0.004) velInst = ks.reduce((s, k) => s + Math.abs(A[k] - prev[k]), 0) / ks.length / dt;
+          prev = {...A}; prevT = now; lastChangeT = now;
+        } else if (now - lastChangeT > 110) velInst = 0;
+      }
+    }
+    const v = Math.max(0, velInst - CFG.VEL_DEADBAND_DEG_S);
+    velSm += (v - velSm) * (1 - Math.exp(-dtS / CFG.VEL_TAU_S));
+    const norm = Math.pow(clamp(velSm / CFG.VEL_FULL_DEG_S, 0, 1), 0.7);
+    state.vel = velSm;
+
+    if (live()) {
+      const t = ac.currentTime, f = CFG.HUM_BASE_HZ * Math.pow(CFG.HUM_MAX_HZ / CFG.HUM_BASE_HZ, norm);
+      osc1.frequency.setTargetAtTime(f, t, CFG.GLIDE_S); osc2.frequency.setTargetAtTime(f / 2, t, CFG.GLIDE_S);
+      lp.frequency.setTargetAtTime(CFG.FILTER_MIN_HZ * Math.pow(CFG.FILTER_MAX_HZ / CFG.FILTER_MIN_HZ, norm), t, CFG.GLIDE_S);
+      humGain.gain.setTargetAtTime(halted || !enabled || document.hidden ? 0 : CFG.HUM_IDLE_GAIN + (CFG.HUM_MAX_GAIN - CFG.HUM_IDLE_GAIN) * norm, t, CFG.GLIDE_S);
+    }
+
+    // pinch + palm geometry from live landmarks
+    const lm = hooks.getLandmarks ? hooks.getLandmarks() : null, asp = hooks.getAspect ? hooks.getAspect() : 9 / 16;
+    let palm = null;
+    if (lm && lm.length >= 21 && enabled) {
+      const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * asp);
+      const ratio = dist(lm[4], lm[8]) / Math.max(dist(lm[0], lm[9]), 1e-4);
+      pinchPt = {x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2};
+      palm = {x: (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5, y: (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5, r: dist(lm[0], lm[9])};
+      const e = pinchH.update(ratio);
+      if (e === 'on' && now - lastPinchT >= CFG.PINCH_MIN_GAP_MS) { lastPinchT = now; click(); shocks.push({x: pinchPt.x, y: pinchPt.y, t0: now}); }
+      state.pinch = pinchH.state;
+    } else { pinchH.reset(); state.pinch = false; }
+
+    // grip / load
+    const load = Math.max(closure, ext); state.load = load;
+    if (halted || !enabled) { gripH.reset(); }
+    else {
+      const e = gripH.update(load);
+      if (e === 'on') { lastPulseT = now; pulse(); }
+      else if (gripH.state && now - lastPulseT >= CFG.LOAD_REPEAT_MS) { lastPulseT = now; pulse(); }
+    }
+    state.grip = gripH.state;
+    if (host) host.classList.toggle('load-hot', state.grip);
+
+    drawFx(now, lm, palm);
+  }
+
+  /* ---- HUD effects on an overlay canvas (same size / CSS as the camera canvas, so coordinates line up) ---- */
+  function drawFx(now, lm, palm) {
+    if (!fx) return;
+    const src = hooks.sizeFrom;
+    if (src && (fx.width !== src.width || fx.height !== src.height)) { fx.width = src.width; fx.height = src.height; }
+    const hidden = (hooks.isHidden && hooks.isHidden()) || !enabled;
+    shocks = shocks.filter(s => now - s.t0 < CFG.SHOCK_MS);
+    if (hidden || (!shocks.length && !state.grip && !state.pinch)) { if (fxDirty) { fxg.clearRect(0, 0, fx.width, fx.height); fxDirty = false; } return; }
+    const W = fx.width, H = fx.height, k = W / 1280, g = fxg;
+    g.clearRect(0, 0, W, H); fxDirty = true;
+    shocks.forEach(s => {
+      const p = (now - s.t0) / CFG.SHOCK_MS, e = 1 - Math.pow(1 - p, 3), a = Math.pow(1 - p, 1.5), r = e * CFG.SHOCK_MAX * H;
+      g.save(); g.strokeStyle = CFG.BLUE; g.globalAlpha = a; g.lineWidth = (4 - 2.5 * p) * k; g.shadowColor = CFG.BLUE; g.shadowBlur = 16 * k;
+      g.beginPath(); g.arc(s.x * W, s.y * H, r, 0, 7); g.stroke();
+      g.globalAlpha = a * 0.6; g.lineWidth = 1.5 * k; g.beginPath(); g.arc(s.x * W, s.y * H, r * 0.62, 0, 7); g.stroke();
+      g.restore();
+    });
+    if (state.pinch && pinchPt) {                                   // held pinch: small steady ring
+      g.save(); g.strokeStyle = CFG.BLUE; g.globalAlpha = 0.9; g.lineWidth = 2.5 * k;
+      g.beginPath(); g.arc(pinchPt.x * W, pinchPt.y * H, 14 * k, 0, 7); g.stroke(); g.restore();
+    }
+    if (state.grip && palm) {                                       // near max grip: crimson glow on the palm + fingertips
+      const beat = 0.5 + 0.5 * Math.sin(now / 110), R = (palm.r * W) * (1.0 + 0.18 * beat);
+      const gr = g.createRadialGradient(palm.x * W, palm.y * H, 0, palm.x * W, palm.y * H, R);
+      gr.addColorStop(0, 'rgba(255,51,68,' + (0.38 + 0.2 * beat) + ')'); gr.addColorStop(1, 'rgba(255,51,68,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(palm.x * W, palm.y * H, R, 0, 7); g.fill();
+      g.save(); g.fillStyle = CFG.CRIMSON; g.shadowColor = CFG.CRIMSON; g.shadowBlur = 14 * k;
+      [4, 8, 12, 16, 20].forEach(i => { g.beginPath(); g.arc(lm[i].x * W, lm[i].y * H, (6 + 3 * beat) * k, 0, 7); g.fill(); });
+      g.restore();
+    }
+  }
+
+  function loop() { raf = requestAnimationFrame(loop); step(performance.now()); }
+
+  function setEnabled(v) {
+    enabled = !!v;
+    if (btn) btn.setAttribute('aria-pressed', enabled);
+    try { if (store) localStorage.setItem(store, enabled ? '1' : '0'); } catch {}
+    if (master && live()) master.gain.setTargetAtTime(enabled ? CFG.MASTER_GAIN : 0, ac.currentTime, 0.03);
+    if (enabled) unlock();
+  }
+
+  function injectCss() {
+    if (document.getElementById('pa-css')) return;
+    const s = document.createElement('style'); s.id = 'pa-css';
+    s.textContent =
+      '#phantom-fx{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none;z-index:2}' +
+      '.video.load-hot{border-color:#FF3344!important;box-shadow:0 0 0 1px rgba(255,51,68,.55),0 0 44px rgba(255,51,68,.38)!important}';
+    document.head.appendChild(s);
+  }
+
+  function init(o) {
+    hooks = o || {}; host = o.host; store = o.storageKey || null;
+    try { if (store) { const v = localStorage.getItem(store); if (v !== null) enabled = v === '1'; } } catch {}
+    injectCss();
+    if (host) {
+      fx = document.createElement('canvas'); fx.id = 'phantom-fx'; fx.width = 1280; fx.height = 720; fx.setAttribute('aria-hidden', 'true');
+      (o.after && o.after.parentNode === host) ? o.after.after(fx) : host.appendChild(fx);
+      fxg = fx.getContext('2d');
+    }
+    if (o.mount) {
+      btn = document.createElement('button'); btn.type = 'button'; btn.id = 'phantom-toggle'; btn.className = CFG.TOGGLE_CLASS;
+      btn.setAttribute('aria-pressed', enabled); btn.title = 'Hum, pinch click, grip pulse';
+      btn.innerHTML = '<span class="track"></span><span></span>'; btn.lastChild.textContent = CFG.TOGGLE_LABEL;
+      btn.onclick = () => setEnabled(!enabled);
+      o.mount.appendChild(btn);
+    }
+    // browsers only allow audio after a user gesture: start / resume on the first click or key press
+    const gesture = () => { if (!live()) unlock(); };
+    addEventListener('pointerdown', gesture, true); addEventListener('keydown', gesture, true);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state === 'suspended') ac.resume().catch(() => {}); });
+    lastStepT = performance.now();
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+
+  return {
+    CFG, init, unlock, setEnabled, isEnabled: () => enabled,
+    setLoad(x) { ext = clamp(+x || 0, 0, 1); },        // optional: real servo load / current, 0..1
+    getState: () => ({...state}),
+    _Hysteresis: Hysteresis, _step: step
+  };
+})();
+
+
+/* ---------------------------------------------------------------------
+   3. OPERATOR HANDSHAKE
+   Scale-invariant bone-length ratios from 21 3D landmarks (each bone /
+   wrist-to-middle-MCP). Calibrate once to save an operator profile; live
+   frames are compared to it. N consecutive matching frames -> OPERATOR,
+   M consecutive mismatching frames -> GUEST (hysteresis between the two
+   thresholds). Output: mode "OPERATOR" | "GUEST", torqueScale 1.0 | 0.5.
+   Ctrl+Shift+O toggles a latched OPERATOR override at any time.
+   --------------------------------------------------------------------- */
+const OperatorHandshake = (() => {
+  'use strict';
+  const CFG = {
+    STORAGE_KEY: 'operatorProfile.v1',
+    OVERRIDE: {code: 'KeyO', shift: true, ctrl: true},   // Ctrl (or Cmd) + Shift + O
+    CAL_FRAMES: 45, CAL_TIMEOUT_MS: 10000, CAL_MAX_SPREAD: 0.12,   // spread = mean per-bone variation while calibrating
+    SIM_GAIN: 5,                    // similarity = 1 - meanRelativeError * SIM_GAIN
+    MATCH_SIM: 0.82, MATCH_FRAMES: 12,   // this many consecutive frames at/above -> OPERATOR
+    LOSE_SIM: 0.72, LOSE_FRAMES: 20,     // this many consecutive frames below -> GUEST
+    SIM_EMA: 0.25,                  // smoothing of the displayed similarity
+    TORQUE_OPERATOR: 1.0, TORQUE_GUEST: 0.5,
+    UNCALIBRATED_MODE: 'OPERATOR',  // no profile saved: never restrict anyone
+    CALIBRATED_START_MODE: 'GUEST', // profile saved: start as GUEST until the operator's hand is seen
+    OPEN_ANGLE: 180
+  };
+  // 22 bones; reference length is wrist (0) to middle MCP (9)
+  const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+  function ratios(P) {
+    if (!P || P.length < 21) return null;
+    const ref = dist(P[0], P[9]);
+    if (!(ref > 1e-6)) return null;
+    const r = BONES.map(([a, b]) => dist(P[a], P[b]) / ref);
+    return r.every(Number.isFinite) ? r : null;
+  }
+  function similarity(r, p) {
+    let e = 0; for (let i = 0; i < p.length; i++) e += Math.abs(r[i] - p[i]) / Math.max(p[i], 1e-6);
+    return Math.max(0, Math.min(1, 1 - (e / p.length) * CFG.SIM_GAIN));
+  }
+  function trimmedMean(a) {
+    const s = a.slice().sort((x, y) => x - y), cut = Math.floor(s.length * 0.1), m = s.slice(cut, s.length - cut);
+    return m.reduce((t, v) => t + v, 0) / m.length;
+  }
+
+  let hooks = {}, profile = null, mode = CFG.UNCALIBRATED_MODE, override = false;
+  let sim = 0, simRaw = 0, matchRun = 0, missRun = 0, hand = false;
+  let cal = {active: false, samples: [], t0: 0, last: 0};
+  let lastKey = '';
+
+  const effMode = () => override ? 'OPERATOR' : mode;
+  function snapshot() {
+    const m = effMode();
+    return {
+      mode: m, torqueScale: m === 'OPERATOR' ? CFG.TORQUE_OPERATOR : CFG.TORQUE_GUEST,
+      calibrated: !!profile, override, calibrating: cal.active, progress: cal.active ? cal.samples.length / CFG.CAL_FRAMES : 0,
+      similarity: sim, hand
+    };
+  }
+  function changed(reason) {
+    const s = snapshot(), key = [s.mode, s.calibrated, s.override, s.calibrating].join('|');
+    if (key !== lastKey || reason) { lastKey = key; if (hooks.onChange) hooks.onChange(s, reason || 'state'); }
+  }
+
+  function load() {
+    try { const j = JSON.parse(localStorage.getItem(CFG.STORAGE_KEY) || 'null'); if (j && Array.isArray(j.ratios) && j.ratios.length === BONES.length) return j; } catch {}
+    return null;
+  }
+  function save() { try { profile ? localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(profile)) : localStorage.removeItem(CFG.STORAGE_KEY); } catch {} }
+
+  function finishCalibration() {
+    const n = cal.samples.length, cols = BONES.map((_, i) => cal.samples.map(s => s[i]));
+    const mean = cols.map(trimmedMean);
+    const spread = cols.reduce((t, c, i) => t + Math.sqrt(c.reduce((q, v) => q + (v - mean[i]) ** 2, 0) / n) / mean[i], 0) / cols.length;
+    cal.active = false; cal.samples = [];
+    if (spread > CFG.CAL_MAX_SPREAD) { changed('cal-failed:unstable'); return; }
+    profile = {v: 1, ratios: mean, n, ts: Date.now()}; save();
+    mode = 'OPERATOR'; matchRun = CFG.MATCH_FRAMES; missRun = 0; sim = 1;
+    changed('cal-done');
+  }
+
+  function feed(P) {
+    const r = P ? ratios(P) : null;
+    if (!r) { hand = false; matchRun = missRun = 0; if (cal.active && performance.now() - cal.t0 > CFG.CAL_TIMEOUT_MS) cancelCalibration('timeout'); return; }
+    hand = true;
+    const now = performance.now();
+    if (cal.active) {
+      if (now - cal.t0 > CFG.CAL_TIMEOUT_MS) { cancelCalibration('timeout'); return; }
+      if (now - cal.last >= 25) {
+        cal.last = now; cal.samples.push(r);
+        if (hooks.onProgress) hooks.onProgress(cal.samples.length / CFG.CAL_FRAMES);
+        if (cal.samples.length >= CFG.CAL_FRAMES) finishCalibration();
+      }
+      return;
+    }
+    if (!profile) { mode = CFG.UNCALIBRATED_MODE; return; }
+    simRaw = similarity(r, profile.ratios);
+    sim += (simRaw - sim) * CFG.SIM_EMA;
+    matchRun = simRaw >= CFG.MATCH_SIM ? matchRun + 1 : 0;
+    missRun = simRaw < CFG.LOSE_SIM ? missRun + 1 : 0;
+    if (mode !== 'OPERATOR' && matchRun >= CFG.MATCH_FRAMES) mode = 'OPERATOR';
+    else if (mode !== 'GUEST' && missRun >= CFG.LOSE_FRAMES) mode = 'GUEST';
+    changed();
+  }
+
+  function startCalibration() {
+    cal = {active: true, samples: [], t0: performance.now(), last: 0};
+    changed('cal-start');
+  }
+  function cancelCalibration(why) {
+    if (!cal.active) return;
+    cal = {active: false, samples: [], t0: 0, last: 0};
+    changed('cal-failed:' + (why || 'cancelled'));
+  }
+  function clearProfile() {
+    profile = null; save(); mode = CFG.UNCALIBRATED_MODE; sim = 0; matchRun = missRun = 0; changed('cleared');
+  }
+  function setOverride(v) {
+    override = v === undefined ? !override : !!v;
+    changed(override ? 'override-on' : 'override-off');
+    return override;
+  }
+  function scaleAngles(a) {          // closure scaled toward fully open: 180 - (180 - a) * torqueScale
+    const k = snapshot().torqueScale;
+    if (k >= 1) return a;
+    const o = {}, open = CFG.OPEN_ANGLE;
+    Object.keys(a).forEach(n => { o[n] = open - (open - a[n]) * k; });
+    return o;
+  }
+
+  function init(o) {
+    hooks = o || {};
+    if (o && o.storageKey) CFG.STORAGE_KEY = o.storageKey;
+    profile = load();
+    mode = profile ? CFG.CALIBRATED_START_MODE : CFG.UNCALIBRATED_MODE;
+    addEventListener('keydown', e => {
+      const k = CFG.OVERRIDE;
+      if (e.repeat || e.code !== k.code || !!e.shiftKey !== k.shift || !!(e.ctrlKey || e.metaKey) !== k.ctrl) return;
+      e.preventDefault(); e.stopPropagation(); setOverride();
+    }, true);
+    lastKey = ''; changed('init');
+  }
+
+  return {
+    CFG, init, feed, startCalibration, cancelCalibration, clearProfile, setOverride, scaleAngles,
+    getState: snapshot,
+    _ratios: ratios, _similarity: similarity, _BONES: BONES
+  };
+})();
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -1298,6 +1909,7 @@ let lastSent = null, lastSentAt = 0, overrideUntil = 0;
 function emit(angles, minMs = SEND_MS, frameT0) {
   const now = performance.now();
   if (estop || locked || !bleChar || now - lastSentAt < minMs) return;
+  angles = OperatorHandshake.scaleAngles(angles);     // GUEST = half torque: closure is halved before it reaches the arm
   const changed = !lastSent || NAMES.some(n => Math.abs(angles[n] - lastSent[n]) > 1);
   if (!changed && now - lastSentAt < KEEPALIVE_MS) return;
   if (bleBusy) { pushLink(false); return; }
@@ -1880,7 +2492,44 @@ if (store.get('estop', '0') === '1') { setEstop(true, false); toast('Emergency s
 applyPhone(); applyViewMirror(); setInterval(syncPhoneUI, 600);
 setWake(SR ? 'off' : 'unsupported');
 
+/* ---------- wiring: ghost twin, phantom audio, operator handshake ---------- */
+const HandFeed = {lm: null, t: 0};                                   // latest MediaPipe landmarks, shared by the three modules
+const liveLm = () => performance.now() - HandFeed.t < 250 ? HandFeed.lm : null;
+const outAngles = () => OperatorHandshake.scaleAngles(disp);         // what the arm is told, after the torque scale (frozen during e-stop)
+const vidAspect = () => { const v = $('webcam'); return v.videoWidth ? v.videoHeight / v.videoWidth : 9 / 16; };
+const modHidden = () => $('video').classList.contains('hide-cam') || document.body.classList.contains('pm');
+
+GhostTwin.init({host: $('video'), after: $('out'), video: $('webcam'), mount: $('twin-mount'), sizeFrom: $('out'),
+  getLandmarks: liveLm, getAngles: outAngles, isHidden: modHidden});
+PhantomAudio.init({host: $('video'), after: $('out'), mount: $('audio-mount'), sizeFrom: $('out'), storageKey: 'animus.phantom',
+  getLandmarks: liveLm, getAngles: outAngles, getAspect: vidAspect, isHalted: () => estop || locked, isHidden: modHidden});
+
+const HS_MSG = {'cal-start': 'Calibrating: hold your hand in view and move the fingers a little.', 'cal-done': 'Operator profile saved.',
+  'cal-failed:timeout': 'Calibration timed out. Keep your hand in view and try again.', 'cal-failed:unstable': 'Hand was too unsteady. Try calibrating again.',
+  'cal-failed:cancelled': 'Calibration cancelled.', 'cleared': 'Operator profile cleared. Everyone is Operator.',
+  'override-on': 'Operator override ON (Ctrl+Shift+O to release).', 'override-off': 'Operator override released.'};
+function paintHs() {
+  const s = OperatorHandshake.getState(), b = $('op-badge');
+  $('hs-mode').textContent = s.calibrating ? 'CALIBRATING' : s.mode + (s.override ? ' (override)' : '') + (!s.calibrated && !s.override ? ' (no profile)' : '');
+  $('hs-torque').textContent = Math.round(s.torqueScale * 100) + '%';
+  $('hs-sim').textContent = s.calibrated ? (s.hand ? Math.round(s.similarity * 100) + '%' : 'no hand') : '--';
+  $('hs-cal').textContent = s.calibrating ? 'Cancel ' + Math.round(s.progress * 100) + '%' : s.calibrated ? 'Recalibrate' : 'Calibrate';
+  $('hs-clear').disabled = !s.calibrated; $('hs-ovr').setAttribute('aria-pressed', s.override);
+  b.hidden = !(s.calibrated || s.override || s.calibrating);
+  b.className = 'state ' + (s.calibrating ? 'cal' : s.mode === 'OPERATOR' ? 'op' : 'guest');
+  b.textContent = s.calibrating ? 'CALIBRATING ' + Math.round(s.progress * 100) + '%' : s.mode + (s.override ? ' · OVERRIDE' : s.mode === 'GUEST' ? ' · 50% TORQUE' : '');
+}
+OperatorHandshake.init({storageKey: 'animus.operator',
+  onChange: (s, why) => { paintHs(); if (HS_MSG[why]) toast(HS_MSG[why]);
+    if (why === 'state') toast(s.mode === 'GUEST' ? 'Guest hand: torque limited to 50%.' : 'Operator recognised: full torque.'); },
+  onProgress: paintHs});
+$('hs-cal').onclick = () => OperatorHandshake.getState().calibrating ? OperatorHandshake.cancelCalibration() : OperatorHandshake.startCalibration();
+$('hs-clear').onclick = () => OperatorHandshake.clearProfile();
+$('hs-ovr').onclick = $('op-badge').onclick = () => OperatorHandshake.setOverride();
+setInterval(paintHs, 250); paintHs();
+
 $('start').onclick = async () => {
+  PhantomAudio.unlock();                  // the Launch click is the user gesture that lets audio start
   $('home').style.display = 'none';
   $('hud').style.display = 'flex';
   connectWS();
@@ -1907,14 +2556,15 @@ $('start').onclick = async () => {
       const visLat = performance.now() - sendStart;
       frames++; latSum += visLat;
       if (!bleChar) pushLat(visLat, 'VISION');
-      const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam');   // skip drawing while the camera is hidden
+      const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam') && !GhostTwin.isOn();   // skip drawing while the camera is hidden
       if (showCam) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         if (res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
       }
       const lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
-      if (!lm) { resetGestures(); return; }
+      if (!lm) { OperatorHandshake.feed(null); resetGestures(); return; }
       lastHandAt = performance.now();
+      HandFeed.lm = lm; HandFeed.t = lastHandAt;
       touch();
       if (showCam) {
         drawConnectors(ctx, lm, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3});
@@ -1926,6 +2576,7 @@ $('start').onclick = async () => {
       const asp = video.videoHeight / video.videoWidth || 9 / 16;
       const P = wl || lm.map(p => ({x: p.x, y: p.y * asp, z: p.z}));
       if (wl) track3D(wl);
+      OperatorHandshake.feed(P);              // bone-ratio handshake on the metric 3D landmarks
 
       const target = {};
       NAMES.forEach(n => {
