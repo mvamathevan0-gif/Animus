@@ -384,6 +384,10 @@ body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left
 #op-badge.guest{color:#FF3344;border-color:rgba(255,51,68,.6)}#op-badge.guest::before{background:#FF3344;box-shadow:0 0 8px #FF3344}
 #op-badge.cal{color:var(--warn);border-color:var(--warn)}#op-badge.cal::before{background:var(--warn)}
 @media(min-width:901px){#shelf.open{max-height:640px}}
+/* offline mode on phones: the 3D hand replaces the 2D hand (show mode keeps the 2D hand) */
+body.pm.p3d #ghost{opacity:0!important;visibility:hidden!important}
+body.pm.p3d #s3d{opacity:1;visibility:visible;right:auto;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(72vw,300px);height:min(36vh,300px)}
+body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
 </style>
 </head>
 <body>
@@ -444,13 +448,13 @@ body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left
         </div>
         <div>
           <h2>Operator handshake</h2>
-          <dl class="kv"><dt>Mode</dt><dd id="hs-mode">OPERATOR</dd><dt>Torque</dt><dd id="hs-torque">100%</dd><dt>Match</dt><dd id="hs-sim">--</dd></dl>
+          <dl class="kv"><dt>Mode</dt><dd id="hs-mode">OPERATOR</dd><dt>Torque</dt><dd id="hs-torque">100%</dd><dt>Match</dt><dd id="hs-sim">--</dd><dt>Palm</dt><dd id="hs-palm">--</dd><dt>Hand</dt><dd id="hs-track">No hand</dd></dl>
           <div class="modbtns">
             <button class="ghostbtn" id="hs-cal" type="button">Calibrate</button>
             <button class="ghostbtn" id="hs-clear" type="button">Clear</button>
             <button class="ghostbtn" id="hs-ovr" type="button" aria-pressed="false">Override</button>
           </div>
-          <p class="note" id="hs-note">No profile saved, so everyone is Operator. <span id="hs-key">Ctrl+Shift+O</span> forces Operator any time.</p>
+          <p class="note"><span id="hs-state">No profile saved, so everyone is Operator.</span> <span id="hs-key">Ctrl+Shift+O</span> forces Operator any time.</p>
         </div>
       </div>
     </div>
@@ -874,7 +878,8 @@ const PhantomAudio = (() => {
     try {
       if (!ac) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-        ac = new AC(); build();
+        ac = new AC();
+        try { build(); } catch (e) { try { ac.close(); } catch {} ac = null; throw e; }   // never keep a half-built graph
       }
       if (ac.state === 'suspended') ac.resume().catch(() => {});
       return true;
@@ -1049,22 +1054,37 @@ const PhantomAudio = (() => {
 /* ---------------------------------------------------------------------
    3. OPERATOR HANDSHAKE
    Scale-invariant bone-length ratios from 21 3D landmarks (each bone /
-   wrist-to-middle-MCP). Calibrate once to save an operator profile; live
-   frames are compared to it. N consecutive matching frames -> OPERATOR,
-   M consecutive mismatching frames -> GUEST (hysteresis between the two
+   wrist-to-middle-MCP), plus a palm / wrist geometry signature (finger
+   lengths, knuckle span, fingertip spans) taken from an open flat hand at the
+   distance it was enrolled at. Calibrate once to save an operator profile; live
+   frames are compared to it. N consecutive matching comparisons -> OPERATOR,
+   M consecutive mismatching ones -> GUEST (hysteresis between the two
    thresholds). Output: mode "OPERATOR" | "GUEST", torqueScale 1.0 | 0.5.
    Ctrl+Shift+O toggles a latched OPERATOR override at any time.
+   CPU: nothing runs without a profile; otherwise about 15 comparisons a second.
    --------------------------------------------------------------------- */
 const OperatorHandshake = (() => {
   'use strict';
   const CFG = {
     STORAGE_KEY: 'operatorProfile.v1',
     OVERRIDE: {code: 'KeyO', shift: true, ctrl: true},   // Ctrl (or Cmd) + Shift + O
-    CAL_FRAMES: 45, CAL_TIMEOUT_MS: 10000, CAL_MAX_SPREAD: 0.12,   // spread = mean per-bone variation while calibrating
-    SIM_GAIN: 5,                    // similarity = 1 - meanRelativeError * SIM_GAIN
-    MATCH_SIM: 0.82, MATCH_FRAMES: 12,   // this many consecutive frames at/above -> OPERATOR
-    LOSE_SIM: 0.72, LOSE_FRAMES: 20,     // this many consecutive frames below -> GUEST
-    SIM_EMA: 0.25,                  // smoothing of the displayed similarity
+    // matching
+    SIM_GAIN: 5,                    // similarity = 1 - weightedMeanRelativeError * SIM_GAIN
+    MATCH_SIM: 0.82, MATCH_SAMPLES: 8,    // this many consecutive comparisons at/above -> OPERATOR
+    LOSE_SIM: 0.72, LOSE_SAMPLES: 12,     // this many consecutive comparisons below -> GUEST
+    SIM_EMA: 0.3,                   // smoothing of the displayed similarity
+    // CPU budget: with no profile and no calibration feed() does nothing; otherwise it compares at most this often
+    MIN_GAP_MS: 66,                 // about 15 comparisons per second, however fast the camera runs
+    PALM_GAP_MS: 100,               // the palm signature is computed at most 10 times per second
+    // palm / wrist geometry signature (open flat hand at a fixed distance)
+    PALM_WEIGHT: 0.5,               // share of the palm signature in the combined similarity when it is usable
+    STRAIGHT: 0.92,                 // each finger must be at least this straight (knuckle-to-tip / sum of bones)
+    MAX_TILT: 0.35,                 // knuckle depth difference / palm length: the palm must face the camera
+    ABS_BAND: [0.14, 0.26],         // enrolment: palm length (wrist to middle knuckle) as a fraction of frame width
+    DIST_TOL: 0.25,                 // matching: palm length within +/-25% of the enrolled one
+    PALM_FRESH_MS: 500,             // a palm comparison stays valid for this long
+    // calibration
+    CAL_FRAMES: 45, PALM_CAL_MIN: 20, CAL_TIMEOUT_MS: 12000, CAL_MAX_SPREAD: 0.12,
     TORQUE_OPERATOR: 1.0, TORQUE_GUEST: 0.5,
     UNCALIBRATED_MODE: 'OPERATOR',  // no profile saved: never restrict anyone
     CALIBRATED_START_MODE: 'GUEST', // profile saved: start as GUEST until the operator's hand is seen
@@ -1072,6 +1092,10 @@ const OperatorHandshake = (() => {
   };
   // 22 bones; reference length is wrist (0) to middle MCP (9)
   const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+  // palm signature: straight finger lengths, knuckle span, thumb length, fingertip spans
+  const PALM_PAIRS = [[5,8],[9,12],[13,16],[17,20],[5,17],[1,4],[8,12],[12,16],[16,20],[4,20]];
+  const PALM_W = [1, 1, 1, 1, 1, 1, .5, .5, .5, .5];            // spans depend on how wide the fingers are spread, so they count half
+  const FING = [[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
   function ratios(P) {
@@ -1081,18 +1105,33 @@ const OperatorHandshake = (() => {
     const r = BONES.map(([a, b]) => dist(P[a], P[b]) / ref);
     return r.every(Number.isFinite) ? r : null;
   }
-  function similarity(r, p) {
-    let e = 0; for (let i = 0; i < p.length; i++) e += Math.abs(r[i] - p[i]) / Math.max(p[i], 1e-6);
-    return Math.max(0, Math.min(1, 1 - (e / p.length) * CFG.SIM_GAIN));
+  function palmFeatures(P) {          // null unless the hand is open, flat and facing the camera
+    const ref = dist(P[0], P[9]);
+    if (!(ref > 1e-6)) return null;
+    for (const [m, p, d, t] of FING) {
+      const run = dist(P[m], P[p]) + dist(P[p], P[d]) + dist(P[d], P[t]);
+      if (!(dist(P[m], P[t]) >= CFG.STRAIGHT * run)) return null;
+    }
+    if (Math.abs((P[5].z || 0) - (P[17].z || 0)) / ref > CFG.MAX_TILT) return null;
+    const f = PALM_PAIRS.map(([a, b]) => dist(P[a], P[b]) / ref);
+    return f.every(Number.isFinite) ? f : null;
+  }
+  function similarity(r, p, w) {
+    let e = 0, ws = 0;
+    for (let i = 0; i < p.length; i++) { const k = w ? w[i] : 1; e += k * Math.abs(r[i] - p[i]) / Math.max(p[i], 1e-6); ws += k; }
+    return Math.max(0, Math.min(1, 1 - (e / ws) * CFG.SIM_GAIN));
   }
   function trimmedMean(a) {
     const s = a.slice().sort((x, y) => x - y), cut = Math.floor(s.length * 0.1), m = s.slice(cut, s.length - cut);
     return m.reduce((t, v) => t + v, 0) / m.length;
   }
+  const median = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  const spreadOf = (cols, mean) => cols.reduce((t, c, i) => t + Math.sqrt(c.reduce((q, v) => q + (v - mean[i]) ** 2, 0) / c.length) / mean[i], 0) / cols.length;
 
   let hooks = {}, profile = null, mode = CFG.UNCALIBRATED_MODE, override = false;
-  let sim = 0, simRaw = 0, matchRun = 0, missRun = 0, hand = false;
-  let cal = {active: false, samples: [], t0: 0, last: 0};
+  let sim = 0, simBones = 0, simPalm = null, palmAt = -1e9, matchRun = 0, missRun = 0, hand = false;
+  let distance = null, calHint = '', lastWork = -1e9, lastPalmT = -1e9, lastCalT = 0;
+  let cal = {active: false, bones: [], palm: [], scales: [], t0: 0};
   let lastKey = '';
 
   const effMode = () => override ? 'OPERATOR' : mode;
@@ -1100,67 +1139,109 @@ const OperatorHandshake = (() => {
     const m = effMode();
     return {
       mode: m, torqueScale: m === 'OPERATOR' ? CFG.TORQUE_OPERATOR : CFG.TORQUE_GUEST,
-      calibrated: !!profile, override, calibrating: cal.active, progress: cal.active ? cal.samples.length / CFG.CAL_FRAMES : 0,
-      similarity: sim, hand
+      calibrated: !!profile, palm: !!(profile && profile.palm), override, calibrating: cal.active,
+      progress: cal.active ? Math.min(cal.bones.length / CFG.CAL_FRAMES, cal.palm.length / CFG.PALM_CAL_MIN, 1) : 0,
+      similarity: sim, palmSimilarity: simPalm, distance, hint: calHint, hand
     };
   }
   function changed(reason) {
-    const s = snapshot(), key = [s.mode, s.calibrated, s.override, s.calibrating].join('|');
+    const s = snapshot(), key = [s.mode, s.calibrated, s.palm, s.override, s.calibrating].join('|');
     if (key !== lastKey || reason) { lastKey = key; if (hooks.onChange) hooks.onChange(s, reason || 'state'); }
   }
 
   function load() {
-    try { const j = JSON.parse(localStorage.getItem(CFG.STORAGE_KEY) || 'null'); if (j && Array.isArray(j.ratios) && j.ratios.length === BONES.length) return j; } catch {}
+    try {
+      const j = JSON.parse(localStorage.getItem(CFG.STORAGE_KEY) || 'null');
+      if (j && Array.isArray(j.ratios) && j.ratios.length === BONES.length) {
+        if (!(Array.isArray(j.palm) && j.palm.length === PALM_PAIRS.length && j.palmScale > 0)) { j.palm = null; j.palmScale = null; }   // older profiles have no palm part
+        return j;
+      }
+    } catch {}
     return null;
   }
   function save() { try { profile ? localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify(profile)) : localStorage.removeItem(CFG.STORAGE_KEY); } catch {} }
 
-  function finishCalibration() {
-    const n = cal.samples.length, cols = BONES.map((_, i) => cal.samples.map(s => s[i]));
+  function finishCalibration(partial) {
+    const n = cal.bones.length, cols = BONES.map((_, i) => cal.bones.map(s => s[i]));
     const mean = cols.map(trimmedMean);
-    const spread = cols.reduce((t, c, i) => t + Math.sqrt(c.reduce((q, v) => q + (v - mean[i]) ** 2, 0) / n) / mean[i], 0) / cols.length;
-    cal.active = false; cal.samples = [];
+    let palm = null, palmScale = null;
+    if (cal.palm.length >= CFG.PALM_CAL_MIN) {
+      const pc = PALM_PAIRS.map((_, i) => cal.palm.map(s => s[i])), pm = pc.map(trimmedMean);
+      if (spreadOf(pc, pm) <= CFG.CAL_MAX_SPREAD) { palm = pm; palmScale = median(cal.scales); }
+    }
+    const spread = spreadOf(cols, mean);
+    cal = {active: false, bones: [], palm: [], scales: [], t0: 0}; calHint = '';
     if (spread > CFG.CAL_MAX_SPREAD) { changed('cal-failed:unstable'); return; }
-    profile = {v: 1, ratios: mean, n, ts: Date.now()}; save();
-    mode = 'OPERATOR'; matchRun = CFG.MATCH_FRAMES; missRun = 0; sim = 1;
+    profile = {v: 2, ratios: mean, palm, palmScale, n, ts: Date.now()}; save();
+    mode = 'OPERATOR'; matchRun = CFG.MATCH_SAMPLES; missRun = 0; sim = 1; simPalm = null;
     changed('cal-done');
   }
 
-  function feed(P) {
-    const r = P ? ratios(P) : null;
-    if (!r) { hand = false; matchRun = missRun = 0; if (cal.active && performance.now() - cal.t0 > CFG.CAL_TIMEOUT_MS) cancelCalibration('timeout'); return; }
-    hand = true;
+  function bandHint(frac, lo, hi) { return frac < lo ? 'closer' : frac > hi ? 'farther' : 'ok'; }
+
+  function feed(P, palmFrac) {
     const now = performance.now();
-    if (cal.active) {
-      if (now - cal.t0 > CFG.CAL_TIMEOUT_MS) { cancelCalibration('timeout'); return; }
-      if (now - cal.last >= 25) {
-        cal.last = now; cal.samples.push(r);
-        if (hooks.onProgress) hooks.onProgress(cal.samples.length / CFG.CAL_FRAMES);
-        if (cal.samples.length >= CFG.CAL_FRAMES) finishCalibration();
-      }
+    if (!P) {
+      hand = false; matchRun = missRun = 0; distance = null;
+      if (cal.active && now - cal.t0 > CFG.CAL_TIMEOUT_MS) timeoutCalibration();
       return;
     }
-    if (!profile) { mode = CFG.UNCALIBRATED_MODE; return; }
-    simRaw = similarity(r, profile.ratios);
-    sim += (simRaw - sim) * CFG.SIM_EMA;
-    matchRun = simRaw >= CFG.MATCH_SIM ? matchRun + 1 : 0;
-    missRun = simRaw < CFG.LOSE_SIM ? missRun + 1 : 0;
-    if (mode !== 'OPERATOR' && matchRun >= CFG.MATCH_FRAMES) mode = 'OPERATOR';
-    else if (mode !== 'GUEST' && missRun >= CFG.LOSE_FRAMES) mode = 'GUEST';
+    hand = true;
+    if (!cal.active && !profile) { mode = CFG.UNCALIBRATED_MODE; return; }       // nothing to compare against: no work at all
+    if (!cal.active && now - lastWork < CFG.MIN_GAP_MS) return;                  // CPU throttle
+    lastWork = now;
+    const r = ratios(P);
+    if (!r) return;
+
+    if (cal.active) {
+      if (now - cal.t0 > CFG.CAL_TIMEOUT_MS) { timeoutCalibration(); return; }
+      if (now - lastCalT >= 25) { lastCalT = now; cal.bones.push(r); }
+      const abs = palmFrac > 0 ? bandHint(palmFrac, CFG.ABS_BAND[0], CFG.ABS_BAND[1]) : 'ok';
+      if (now - lastPalmT >= CFG.PALM_GAP_MS) {
+        lastPalmT = now;
+        const f = abs === 'ok' ? palmFeatures(P) : null;
+        calHint = abs !== 'ok' ? abs : f ? 'ok' : 'flat';
+        if (f) { cal.palm.push(f); cal.scales.push(palmFrac); }
+      }
+      if (hooks.onProgress) hooks.onProgress(snapshot().progress);
+      if (cal.bones.length >= CFG.CAL_FRAMES && cal.palm.length >= CFG.PALM_CAL_MIN) finishCalibration();
+      return;
+    }
+
+    simBones = similarity(r, profile.ratios);
+    let combined = simBones;
+    if (profile.palm && palmFrac > 0) {
+      distance = bandHint(palmFrac / profile.palmScale, 1 - CFG.DIST_TOL, 1 + CFG.DIST_TOL);
+      if (distance === 'ok' && now - lastPalmT >= CFG.PALM_GAP_MS) {            // palm geometry only at the enrolled distance, only when flat
+        lastPalmT = now;
+        const f = palmFeatures(P);
+        if (f) { simPalm = similarity(f, profile.palm, PALM_W); palmAt = now; }
+      }
+      if (distance === 'ok' && now - palmAt < CFG.PALM_FRESH_MS && simPalm !== null) combined = (1 - CFG.PALM_WEIGHT) * simBones + CFG.PALM_WEIGHT * simPalm;
+    } else distance = null;
+    sim += (combined - sim) * CFG.SIM_EMA;
+    matchRun = combined >= CFG.MATCH_SIM ? matchRun + 1 : 0;
+    missRun = combined < CFG.LOSE_SIM ? missRun + 1 : 0;
+    if (mode !== 'OPERATOR' && matchRun >= CFG.MATCH_SAMPLES) mode = 'OPERATOR';
+    else if (mode !== 'GUEST' && missRun >= CFG.LOSE_SAMPLES) mode = 'GUEST';
     changed();
   }
 
+  function timeoutCalibration() {            // enough hand-shape samples but no usable palm pose: save the hand shape only
+    if (cal.bones.length >= CFG.CAL_FRAMES) finishCalibration(true);
+    else cancelCalibration('timeout');
+  }
   function startCalibration() {
-    cal = {active: true, samples: [], t0: performance.now(), last: 0};
+    cal = {active: true, bones: [], palm: [], scales: [], t0: performance.now()}; calHint = 'flat'; lastCalT = 0;
     changed('cal-start');
   }
   function cancelCalibration(why) {
     if (!cal.active) return;
-    cal = {active: false, samples: [], t0: 0, last: 0};
+    cal = {active: false, bones: [], palm: [], scales: [], t0: 0}; calHint = '';
     changed('cal-failed:' + (why || 'cancelled'));
   }
   function clearProfile() {
-    profile = null; save(); mode = CFG.UNCALIBRATED_MODE; sim = 0; matchRun = missRun = 0; changed('cleared');
+    profile = null; save(); mode = CFG.UNCALIBRATED_MODE; sim = 0; simPalm = null; matchRun = missRun = 0; distance = null; changed('cleared');
   }
   function setOverride(v) {
     override = v === undefined ? !override : !!v;
@@ -1191,9 +1272,84 @@ const OperatorHandshake = (() => {
   return {
     CFG, init, feed, startCalibration, cancelCalibration, clearProfile, setOverride, scaleAngles,
     getState: snapshot,
-    _ratios: ratios, _similarity: similarity, _BONES: BONES
+    _ratios: ratios, _palm: palmFeatures, _similarity: similarity, _BONES: BONES
   };
 })();
+
+
+/* ---------------------------------------------------------------------
+   4. HAND GATE
+   Sits between MediaPipe and the app. Decides which detection is "the hand":
+   rejects low-confidence and non-hand-shaped detections, sticks to the hand it
+   was already following (so a second hand or a bystander cannot steal the
+   arm), needs a couple of clean frames before accepting a new hand, and
+   bridges one-frame dropouts instead of reporting "no hand".
+   select() returns null (no hand), {hold:true,...} (bridging a dropout, skip
+   this frame) or {lm, wl, score, label} (a hand to use).
+   --------------------------------------------------------------------- */
+const HandGate = (() => {
+  'use strict';
+  const CFG = {
+    MIN_SCORE: 0.70,                 // handedness confidence below this is ignored
+    MIN_PALM: 0.035, MAX_PALM: 0.65, // wrist to middle knuckle, as a fraction of frame width
+    RATIO_MIN: 0.08, RATIO_MAX: 1.4, // anatomy check on bone / palm ratios (needs world landmarks)
+    STICKY_DIST: 0.25,               // a candidate this close to the last wrist is the same hand
+    ACCEPT_FRAMES: 2,                // clean frames in a row before a new hand counts
+    LOST_GRACE_MS: 180               // dropouts shorter than this are bridged
+  };
+  const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+  const d2 = (a, b, asp) => Math.hypot(a.x - b.x, (a.y - b.y) * asp);
+  let active = null, cand = {x: 0, y: 0, n: 0}, info = {state: 'searching', hands: 0, score: 0, why: ''};
+
+  function check(lm, wl, score, asp) {
+    if (score < CFG.MIN_SCORE) return 'low confidence';
+    const palm = d2(lm[0], lm[9], asp);
+    if (!(palm >= CFG.MIN_PALM)) return 'too small';
+    if (palm > CFG.MAX_PALM) return 'too close';
+    if (wl && wl.length >= 21) {
+      const ref = Math.hypot(wl[0].x - wl[9].x, wl[0].y - wl[9].y, wl[0].z - wl[9].z);
+      if (!(ref > 1e-6)) return 'not hand-shaped';
+      for (const [a, b] of BONES) {
+        const r = Math.hypot(wl[a].x - wl[b].x, wl[a].y - wl[b].y, wl[a].z - wl[b].z) / ref;
+        if (!(r >= CFG.RATIO_MIN && r <= CFG.RATIO_MAX)) return 'not hand-shaped';
+      }
+    }
+    return '';
+  }
+  function lose(now) {
+    if (active && now - active.t < CFG.LOST_GRACE_MS) { info.state = 'bridging'; return {hold: true, lm: active.lm, wl: active.wl, score: active.score}; }
+    active = null; cand.n = 0; info.state = 'searching'; info.score = 0; return null;
+  }
+  function select(res, asp, now) {
+    const L = res.multiHandLandmarks || [], W = res.multiHandWorldLandmarks || [], H = res.multiHandedness || [];
+    info.hands = L.length; info.why = '';
+    const cands = [];
+    L.forEach((lm, i) => {
+      const score = H[i] && typeof H[i].score === 'number' ? H[i].score : 1, why = check(lm, W[i], score, asp);
+      if (why) { info.why = why; return; }
+      cands.push({lm, wl: W[i] || null, score, label: H[i] && H[i].label, palm: d2(lm[0], lm[9], asp)});
+    });
+    if (!cands.length) return lose(now);
+    let pick = null;
+    const ref = active ? active.lm[0] : (cand.n ? {x: cand.x, y: cand.y} : null);
+    if (ref) {
+      const near = cands.map(c => ({c, d: d2(c.lm[0], ref, asp)})).filter(o => o.d <= CFG.STICKY_DIST).sort((a, b) => a.d - b.d)[0];
+      if (near) pick = near.c;
+      else if (active) { if (now - active.t < CFG.LOST_GRACE_MS) return lose(now); active = null; cand.n = 0; }
+    }
+    if (!pick) pick = cands.sort((a, b) => b.score * b.palm - a.score * a.palm)[0];
+    if (!active) {
+      const same = cand.n && d2(pick.lm[0], {x: cand.x, y: cand.y}, asp) <= CFG.STICKY_DIST;
+      cand.n = same ? cand.n + 1 : 1; cand.x = pick.lm[0].x; cand.y = pick.lm[0].y;
+      if (cand.n < CFG.ACCEPT_FRAMES) { info.state = 'acquiring'; return null; }
+    }
+    active = {lm: pick.lm, wl: pick.wl, score: pick.score, t: now};
+    info.state = 'tracking'; info.score = pick.score;
+    return {lm: pick.lm, wl: pick.wl, score: pick.score, label: pick.label};
+  }
+  return {CFG, select, reset() { active = null; cand.n = 0; info.state = 'searching'; }, getInfo: () => ({...info})};
+})();
+
 </script>
 <script>
 const $ = id => document.getElementById(id);
@@ -1211,6 +1367,8 @@ const SLEEP_MOVES_ARM = true;      // false = animation only moves the on-screen
 const GHOST_ON_REQUEST = true;     // false = the 2D hand is always visible
 const PEACE_FRAMES = 3, PEACE_COOLDOWN_MS = 1500, GESTURE_BLOCK_MS = 1200;
 const LAT_TARGET_MS = 100, HIST = 60;
+const TOUCH_MIN_SCORE = 0.75;      // a hand frame resets the idle timer / leaves the idle demo only above this handedness confidence
+const BLE_WRITE_TIMEOUT_MS = 1500; // a Bluetooth write that has not settled by now is treated as failed so bleBusy cannot stick
 const CORE_TIMEOUT_MS = 25000, ARMED_MS = 8000;
 const PROBE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/package.json';
 const STATE_TXT = {idle:'Ready', listening:'Listening', thinking:'Thinking', speaking:'Speaking'};
@@ -1244,16 +1402,18 @@ let whipOn = store.get('whip', '1') === '1', guardActive = false, guardTimer = n
 const whip = {y: null, t: 0, frames: 0, cool: 0};
 let hist = []; try { const h = JSON.parse(store.get('history', '[]')); if (Array.isArray(h)) hist = h.filter(x => typeof x === 'string').slice(0, 5); } catch {}
 let histIdx = -1, histDraft = '';
-const PERF = {full: {fps: 30, w: 1280, h: 720, max: 1280}, balanced: {fps: 20, w: 960, h: 540, max: 960}, low: {fps: 12, w: 640, h: 360, max: 640}};
+const PERF = {full: {fps: 30, w: 1280, h: 720, max: 1280, mc: 1}, balanced: {fps: 20, w: 960, h: 540, max: 960, mc: 0}, low: {fps: 12, w: 640, h: 360, max: 640, mc: 0}};   // mc = MediaPipe model complexity
 const mqPhone = matchMedia('(max-width:900px)');
 let layoutPref = store.get('layout', 'auto');
 { const q = new URLSearchParams(location.search).get('phone'); if (q === '1') layoutPref = 'phone'; if (q === '0') layoutPref = 'desktop'; }
 let perf = store.get('perf', mqPhone.matches ? 'balanced' : 'full'); if (!PERF[perf]) perf = 'full';
+let handsRef = null;
+const handOptions = () => ({maxNumHands: 2, modelComplexity: PERF[perf].mc, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5});   // two hands so HandGate can choose; it keeps following the one it had
 let camFacing = 'user', camStream = null, torchOK = false, torchOn = false, viewMirror = true;
 let keepOn = store.get('keepon', '1') === '1', wakeLock = null, wsRetryT = null;
 const phoneActive = () => layoutPref === 'phone' || (layoutPref === 'auto' && mqPhone.matches);
 let ghostAuto = false, ghostAutoT = null, ghostBeforeShow = false;
-let bleWanted = false, battWarned = false, lastFrameAt = 0, camRetryAt = 0;
+let bleWanted = false, battWarned = false, lastFrameAt = 0, camRetryAt = -1e9;   // -1e9: the first stall may be retried straight away
 const stats = {fps: 0, lat: 0, msgs: 0};
 const latHist = [], linkHist = [];
 let latSrc = 'VISION', lastHandAt = 0;
@@ -1261,6 +1421,7 @@ const t0 = performance.now();
 let lastActive = performance.now();
 const sparkCtx = $('spark').getContext('2d'), ghostCtx = $('ghost').getContext('2d');
 const isOffline = () => offlineForced || netDown;
+const phone3D = () => phoneActive() && isOffline() && !showMode;      // phone offline mode: the 3D hand replaces the 2D hand
 
 function applySliders() {
   gain = Math.pow(2, (sens - 5) / 4);     // 1..10 -> 0.5x..2.4x, 5 = 1.0x
@@ -1371,20 +1532,27 @@ function drawHandShape(g, vals, color, dashed) {
   });
 }
 function revealHand() {                   // a typed sign shows the 2D hand so you can watch it copy the sign
+  if (isOffline() && !showMode) return;     // offline mode is 3D only: the 3D hand already shows it
   if (!ghostOpen) setGhost(true, true);
   clearTimeout(ghostAutoT);
   ghostAutoT = setTimeout(() => { if (ghostAuto && !showMode) setGhost(false); }, SIGN_HOLD_MS + 4000);
 }
-function setGhost(on, auto = false) {
-  ghostOpen = on; ghostAuto = on && auto;
+const ghostWanted = () => ghostOpen && !(isOffline() && !showMode);     // offline mode is 3D only
+function syncGhostOpen() {
+  const on = ghostWanted();
   $('ghost').dataset.open = on ? '1' : '0';
   $('ghost').setAttribute('aria-hidden', on ? 'false' : 'true');
+}
+function setGhost(on, auto = false) {
+  ghostOpen = on; ghostAuto = on && auto;
+  syncGhostOpen();
   updateLayout();
   if (on) drawGhost();
 }
 function drawGhost() {
   updatePm();
-  if (!ghostOpen && !document.body.classList.contains('pm') && !document.body.classList.contains('show')) return;
+  if (document.body.classList.contains('p3d')) return;                 // phone offline mode draws the 3D hand instead
+  if (!ghostWanted() && !document.body.classList.contains('pm') && !document.body.classList.contains('show')) return;
   const g = ghostCtx;
   g.setTransform(4, 0, 0, 4, 0, 0); g.clearRect(0, 0, 150, 170);
   const col = estop ? '#FF3344' : locked ? '#FFB020' : '#38bdf8';
@@ -1514,12 +1682,12 @@ function render3D(c) {
   if (halted) { g.fillStyle = '#ff4d5e'; g.font = `${13 * dpr}px Courier New`; g.textAlign = 'left'; g.fillText('HALTED', 14 * dpr, 24 * dpr); }
   if ($('h3d-src')) $('h3d-src').textContent = halted ? 'Halted' : live ? 'Tracking live' : 'Servo output';
 }
-const need3D = () => !phoneActive() && (!$('hand3d').classList.contains('out') || $('video').classList.contains('s2d'));
+const need3D = () => (!phoneActive() && (!$('hand3d').classList.contains('out') || $('video').classList.contains('s2d'))) || phone3D();
 let loop3On = false;
 function loop3() {
   if (!need3D()) { loop3On = false; return; }
-  if (!$('hand3d').classList.contains('out')) render3D($('h3d'));
-  if ($('video').classList.contains('s2d')) render3D($('s3d'));
+  if (!phoneActive() && !$('hand3d').classList.contains('out')) render3D($('h3d'));
+  if ($('video').classList.contains('s2d') || phone3D()) render3D($('s3d'));
   requestAnimationFrame(loop3);
 }
 function ensure3D() { if (need3D() && !loop3On) { loop3On = true; requestAnimationFrame(loop3); } }
@@ -1535,7 +1703,9 @@ const ro = new ResizeObserver(es => es.forEach(e => { const d = devicePixelRatio
 /* ---------- layout: offline, show mode ---------- */
 function updateLayout() {
   const off = isOffline(), v = $('video'), ph = phoneActive();
+  syncGhostOpen();
   document.body.classList.toggle('offline', off);
+  document.body.classList.toggle('p3d', phone3D());
   document.body.classList.toggle('show', showMode);
   document.body.classList.toggle('pm', ph && (off || showMode));      // phone: 2D hand on top, gestures below
   $('side').classList.toggle('out', off && !showMode);
@@ -1682,12 +1852,16 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const words = t.split(' ').length;
+  if (/\b(rock[ -]?paper[ -]?scissors?|rps|ro[ -]?sham[ -]?bo)\b/.test(t)) {       // before the typed-sign list, which would read "rock" as the horns sign
+    if (/\b(stop|cancel|quit|end|exit)\b/.test(t)) return rpsCancel() ? 'Game cancelled.' : 'No game is running.';
+    return rpsStart();
+  }
   if (new RegExp(`\\b(hide|close|remove|dismiss)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (showMode) return 'Both hands stay on screen in show mode. Exit show mode first.'; setGhost(false); return 'Hiding the 2D hand.'; }
-  if (new RegExp(`\\b(show|display|open|bring up|turn on)\\b.*\\b${MODEL_W}\\b`).test(t)) { setGhost(true); return 'Showing the 2D hand.'; }
+  if (new RegExp(`\\b(show|display|open|bring up|turn on)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (isOffline() && !showMode) return 'Offline mode shows the 3D hand only.'; setGhost(true); return 'Showing the 2D hand.'; }
   if (/\boffline\b/.test(t)) { const off = /\b(off|exit|leave|disable|stop|end)\b/.test(t); setOffline(!off); return off ? 'Offline mode off.' : 'Offline mode on. The 3D hand is live.'; }
   if (/\b(show ?mode|pose runner|sequence runner)\b/.test(t)) {
     const off = /\b(off|exit|leave|disable|stop|end|close)\b/.test(t); setShowMode(!off);
@@ -1706,7 +1880,7 @@ function localIntent(t) {                 // commands the screen can run itself;
     if (hit) {
       if (estop) return 'Emergency stop is active. Resume first.';
       applyPose(hit[1], true);
-      return `${hit[1]}. Copying it on the 2D hand${bleChar ? ' and the arm' : ''}.`;
+      return `${hit[1]}. Copying it on the ${isOffline() && !showMode ? '3D' : '2D'} hand${bleChar ? ' and the arm' : ''}.`;
     }
   }
   if (/\b(whip|hand whip|guard)\b/.test(t)) {
@@ -1736,7 +1910,7 @@ function runCommand(raw, source = 'typed') {
     if (prev) runCommand(prev, source); else toast('Nothing to repeat yet.');
     return;
   }
-  touch(); if (!awake) setAwake(true, false);
+  cmdSource = source; touch(); if (!awake) setAwake(true, false);
   setTranscript('“' + raw.trim() + '”');
   $('reply').hidden = true; $('rp2').hidden = true; $('reply-src').hidden = true;
   pushHistory(raw.trim());
@@ -1756,7 +1930,11 @@ function runCommand(raw, source = 'typed') {
 }
 function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value = ''; histIdx = -1; runCommand(q, 'typed'); }
 $('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2'));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { setGhost(false); } });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (rps.phase !== 'idle') { rpsCancel(); toast('Game cancelled.'); return; }
+  if (!$('hub').classList.contains('open')) setGhost(false);     // with the hub open, Escape only closes the hub and leaves the 2D hand alone
+});
 
 /* ---------- command history: last 5 unique commands, chips and arrow recall ---------- */
 function pushHistory(text) {
@@ -1846,10 +2024,14 @@ let bleDev = null, bleChar = null, bleBusy = false;
 const enc = new TextEncoder();
 async function bleWrite(str) {            // payload must stay <= 20 bytes; resolves true if handed to the BLE stack
   if (!bleChar || bleBusy) return false;
-  bleBusy = true;
-  try { await bleChar.writeValueWithoutResponse(enc.encode(str)); pushLink(true); return true; }
+  bleBusy = true; let timer;
+  try {
+    await Promise.race([bleChar.writeValueWithoutResponse(enc.encode(str)),
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('BLE write timed out')), BLE_WRITE_TIMEOUT_MS); })]);
+    pushLink(true); return true;
+  }
   catch (e) { console.warn('BLE write', e); pushLink(false); return false; }
-  finally { bleBusy = false; }
+  finally { clearTimeout(timer); bleBusy = false; }
 }
 function renderArm() {
   const ok = !!bleChar, batt = btBatt || '--';
@@ -1905,7 +2087,7 @@ $('bt-btn').onclick = async () => {
 };
 
 /* ---------- Arm output: smoothing, rate limit, keepalive ---------- */
-let lastSent = null, lastSentAt = 0, overrideUntil = 0;
+let lastSent = null, lastSentAt = 0, overrideUntil = 0;   // overrideUntil: camera mirroring is held off until this time (the rock paper scissors throw sets it)
 function emit(angles, minMs = SEND_MS, frameT0) {
   const now = performance.now();
   if (estop || locked || !bleChar || now - lastSentAt < minMs) return;
@@ -1957,7 +2139,7 @@ function setEstop(on, notify = true) {
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
-  if (on) { runStop(); recCancel(); setMirror(false); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
+  if (on) { runStop(); recCancel(); rpsCancel(); setMirror(false); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
   renderState();
   if (notify) wsSend({type: 'estop', on});
 }
@@ -1974,7 +2156,7 @@ function setAwake(on, notify = true) {
 function setLocked(on, notify = true) {
   locked = on;
   store.set('locked', on ? '1' : '0');
-  if (on) { runStop(); recCancel(); setMirror(false); setAwake(false, false); }
+  if (on) { runStop(); recCancel(); rpsCancel(); setMirror(false); setAwake(false, false); }
   ['cmd', 'send', 'cmd2', 'send2', 'p-cmd', 'p-send', 'p-mic'].forEach(id => $(id).disabled = on);
   setTranscript(on ? 'Locked. Show ✌ to unlock.' : IDLE_HINT);
   renderState();
@@ -1998,6 +2180,8 @@ let seq = []; try { const sv = JSON.parse(store.get('seq', 'null')); seq = Array
 const run = {playing: false, segs: [], i: 0, t0: 0, from: null, loop: false, label: ''};
 const busy = () => animating || run.playing;
 const rec = {phase: 'idle', start: 0, end: 0, dur: 5000, samples: [], timer: null};
+const rps = {phase: 'idle', timer: null, zero: 0, end: 0, robot: '', samples: [], speak: false, threw: false, score: {you: 0, me: 0, draw: 0}};   // rock paper scissors: idle | count | read | result
+let cmdSource = 'typed';
 
 function mixAngles(a, b, e) { const o = {}; NAMES.forEach(n => o[n] = a[n] + (b[n] - a[n]) * e); return o; }
 function sampleClip(samples, t) {
@@ -2090,6 +2274,7 @@ function recStart() {
   if (rec.phase !== 'idle') return;
   if (trackingOff) { toast('Hand tracking is unavailable, so there is nothing to record.'); return; }
   if (locked || estop) { toast(estop ? 'Emergency stop is active.' : 'Locked.'); return; }
+  if (rps.phase !== 'idle') { toast('Finish the rock paper scissors game first.'); return; }
   runStop(); rec.dur = +$('rec-dur').value * 1000; rec.samples = []; rec.phase = 'count'; rec.end = performance.now() + 3000;
   $('rec-overlay').hidden = false; $('rec-btn').textContent = 'Cancel'; renderState();
   clearInterval(rec.timer); rec.timer = setInterval(recTick, 50); recTick();
@@ -2124,6 +2309,81 @@ function recFinish() {
 $('rec-btn').onclick = () => rec.phase === 'idle' ? recStart() : recCancel();
 $('rec-play').onclick = () => { if (run.playing) runStop(); else playClip(); };
 $('rec-add').onclick = () => { if (recClip) { seq.push({kind: 'clip'}); renderSeq(); toast('Recording added to the sequence.'); } };
+
+/* ---------- Rock Paper Scissors: 3-2-1 on the capture overlay, the hand throws at zero, your tracked pose is read at zero ---------- */
+const RPS_COUNT_MS = 3000, RPS_HOLD_MS = 2600, RPS_READ_BEFORE_MS = 300, RPS_READ_AFTER_MS = 100, RPS_SHOW_MS = 2600, RPS_MIN_FRAMES = 3;
+const RPS = {Rock: {pose: 'Fist', beats: 'Scissors'}, Paper: {pose: 'Open', beats: 'Rock'}, Scissors: {pose: 'Peace', beats: 'Paper'}};   // the typed "rock" pose is the horns sign, so Rock uses Fist
+function classifyRps(a) {                  // raw tracking angles, 0 closed .. 180 open; the thumb is ignored on purpose
+  const open = n => a[n] > 110, shut = n => a[n] < 70;
+  if (shut('index') && shut('middle') && shut('ring') && shut('pinky')) return 'Rock';
+  if (open('index') && open('middle') && shut('ring') && shut('pinky')) return 'Scissors';
+  if (open('index') && open('middle') && open('ring') && open('pinky')) return 'Paper';
+  return null;
+}
+function rpsSample(a) {                    // called on every tracked frame
+  if (rps.phase !== 'count' && rps.phase !== 'read') return;
+  const now = performance.now();
+  rps.samples.push({t: now, g: classifyRps(a)});
+  while (rps.samples.length && now - rps.samples[0].t > 1500) rps.samples.shift();
+}
+function rpsOverlay(big, label, prog) {
+  $('rec-overlay').hidden = false; $('rec-big').textContent = big; $('rec-label').textContent = label; $('rec-bar').style.width = (clamp(prog, 0, 1) * 100) + '%';
+}
+function rpsStart() {
+  if (rps.phase !== 'idle') return 'The game is already running. Say cancel rock paper scissors to stop it.';
+  if (estop) return 'Emergency stop is active. Resume first.';
+  if (trackingOff) return 'I need hand tracking to read your throw, and it is not running.';
+  if (rec.phase !== 'idle') return 'Finish the recording first.';
+  runStop();
+  rps.robot = Object.keys(RPS)[Math.floor(Math.random() * 3)];   // chosen now, shown at zero, never looks at your hand
+  rps.speak = cmdSource === 'voice'; rps.samples = []; rps.threw = false;
+  rps.phase = 'count'; rps.zero = performance.now() + RPS_COUNT_MS;
+  rpsOverlay('3', 'Rock, paper, scissors. Throw on GO.', 0);
+  clearInterval(rps.timer); rps.timer = setInterval(rpsTick, 40); rpsTick();
+  return 'Rock paper scissors. Throw when the count hits zero.';
+}
+function rpsThrow() {
+  const ok = runPlay([{type: 'pose', angles: POSES[RPS[rps.robot].pose], dur: RPS_HOLD_MS, name: rps.robot}], 'Pose');
+  if (!ok) { rpsCancel(); return; }
+  rps.threw = true; revealHand();
+  overrideUntil = performance.now() + RPS_HOLD_MS + 400;       // keep the arm on the throw instead of snapping back to your hand
+}
+function rpsJudge() {
+  const win = rps.samples.filter(s => s.t >= rps.zero - RPS_READ_BEFORE_MS && s.t <= rps.zero + RPS_READ_AFTER_MS);
+  const tally = {}; win.forEach(s => { if (s.g) tally[s.g] = (tally[s.g] || 0) + 1; });
+  const best = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
+  const you = best && tally[best] >= RPS_MIN_FRAMES && tally[best] >= win.length * 0.5 ? best : null;
+  const me = rps.robot, sc = rps.score; let big, text;
+  if (!you) { big = '?'; text = `I threw ${me}, but I could not read your throw. Say play rock paper scissors to go again.`; }
+  else {
+    if (you === me) { sc.draw++; big = 'DRAW'; text = `You threw ${you}, I threw ${me}. Draw.`; }
+    else if (RPS[you].beats === me) { sc.you++; big = 'YOU WIN'; text = `You threw ${you}, I threw ${me}. You win.`; }
+    else { sc.me++; big = 'I WIN'; text = `You threw ${you}, I threw ${me}. I win.`; }
+    text += ` Score: you ${sc.you}, me ${sc.me}${sc.draw ? ', draws ' + sc.draw : ''}.`;
+  }
+  rps.phase = 'result'; rps.end = performance.now() + RPS_SHOW_MS; rps.shown = performance.now();
+  rpsOverlay(big, `You: ${you || 'unclear'} · Me: ${me}`, 0);
+  setReply(text, 'local'); if (rps.speak) speakLocal(text);
+}
+function rpsTick() {
+  const now = performance.now();
+  if (rps.phase === 'count') {
+    const left = rps.zero - now;
+    if (left > 0) { rpsOverlay(String(Math.ceil(left / 1000)), 'Rock, paper, scissors. Throw on GO.', 1 - left / RPS_COUNT_MS); return; }
+    rps.phase = 'read'; rpsOverlay('GO', 'Show your throw', 1); rpsThrow();
+  }
+  if (rps.phase === 'read' && now >= rps.zero + RPS_READ_AFTER_MS) rpsJudge();
+  if (rps.phase === 'result') { $('rec-bar').style.width = (clamp((now - rps.shown) / RPS_SHOW_MS, 0, 1) * 100) + '%'; if (now >= rps.end) rpsEnd(); }
+}
+function rpsEnd() {
+  clearInterval(rps.timer); rps.phase = 'idle'; rps.samples = [];
+  if (rec.phase === 'idle') $('rec-overlay').hidden = true;
+}
+function rpsCancel() {
+  if (rps.phase === 'idle') return false;
+  const threw = rps.threw; rpsEnd(); if (threw) runStop();
+  return true;
+}
 
 /* ---------- Wake word: continuous, restart-safe speech recognition ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2258,6 +2518,7 @@ function sizeCanvas() {
 }
 async function openCamera() {
   const video = $('webcam'), res = PERF[perf], portrait = phoneActive() && innerHeight > innerWidth;
+  HandGate.reset();
   if (camStream) camStream.getTracks().forEach(t => t.stop());   // some phones cannot open two cameras at once
   const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: camFacing, width: {ideal: portrait ? res.h : res.w}, height: {ideal: portrait ? res.w : res.h}, frameRate: {ideal: res.fps}}, audio: false});
   camStream = stream; video.srcObject = stream;
@@ -2281,6 +2542,7 @@ async function setTorch(on) {
 function setPerf(p) {
   if (!PERF[p] || p === perf) return;
   perf = p; store.set('perf', p);
+  if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }
   if (camStream) openCamera().catch(() => toast('The camera could not restart.'));
   syncPhoneUI(); toast({full: 'Full performance', balanced: 'Balanced', low: 'Low power'}[p], 1800);
 }
@@ -2365,7 +2627,7 @@ function reconnectCore() {
 $('h-reconnect').onclick = reconnectCore;
 const testAi = () => { if (!wsOpen()) { toast('The voice core is offline, so there is nothing to test. Start python3 animus.py.'); return; } wsSend({type: 'ai_check'}); toast('Testing the AI keys…', 2500); };
 $('h-aicheck').onclick = testAi; $('ai-test').onclick = testAi;
-const QUICK = ['status', 'what time is it', 'help', 'show the hand model', 'peace', 'show mode'];
+const QUICK = ['play rock paper scissors', 'status', 'what time is it', 'help', 'show the hand model', 'peace', 'show mode'];
 QUICK.forEach(q => { const b = el('button', q); b.type = 'button'; b.onclick = () => { closeHub(); runCommand(q, 'typed'); }; $('quick').append(b); });
 const HUB_ACTS = [
   {id: 'lock', label: () => locked ? 'Hold to unlock' : 'Lock', sub: () => locked ? 'Locked' : 'Pause everything', on: () => locked, hold: true,
@@ -2377,7 +2639,7 @@ const HUB_ACTS = [
   {id: 'mview', label: () => 'Mirror view', sub: () => viewMirror ? 'On' : 'Off', on: () => viewMirror, fn: () => { viewMirror = !viewMirror; applyViewMirror(); }},
   {id: 'torch', label: () => 'Torch', sub: () => torchOn ? 'On' : 'Off', on: () => torchOn, show: () => torchOK, fn: () => setTorch(!torchOn)},
   {id: 'offline', label: () => 'Offline mode', sub: () => isOffline() ? 'On' : 'Off', on: () => isOffline(), fn: () => setOffline(!offlineForced)},
-  {id: 'ghost', label: () => '2D hand', sub: () => ghostOpen || document.body.classList.contains('pm') ? 'Showing' : 'Hidden', on: () => ghostOpen, fn: () => setGhost(!ghostOpen)},
+  {id: 'ghost', label: () => '2D hand', sub: () => ghostWanted() || document.body.classList.contains('pm') ? 'Showing' : 'Hidden', on: () => ghostWanted(), show: () => !(isOffline() && !showMode), fn: () => setGhost(!ghostOpen)},
 ];
 const hubBtns = {};
 HUB_ACTS.forEach(a => {
@@ -2504,7 +2766,7 @@ GhostTwin.init({host: $('video'), after: $('out'), video: $('webcam'), mount: $(
 PhantomAudio.init({host: $('video'), after: $('out'), mount: $('audio-mount'), sizeFrom: $('out'), storageKey: 'animus.phantom',
   getLandmarks: liveLm, getAngles: outAngles, getAspect: vidAspect, isHalted: () => estop || locked, isHidden: modHidden});
 
-const HS_MSG = {'cal-start': 'Calibrating: hold your hand in view and move the fingers a little.', 'cal-done': 'Operator profile saved.',
+const HS_MSG = {'cal-start': 'Calibrating: hold your hand open and flat, about an arm\'s length from the camera.',
   'cal-failed:timeout': 'Calibration timed out. Keep your hand in view and try again.', 'cal-failed:unstable': 'Hand was too unsteady. Try calibrating again.',
   'cal-failed:cancelled': 'Calibration cancelled.', 'cleared': 'Operator profile cleared. Everyone is Operator.',
   'override-on': 'Operator override ON (Ctrl+Shift+O to release).', 'override-off': 'Operator override released.'};
@@ -2514,13 +2776,21 @@ function paintHs() {
   $('hs-torque').textContent = Math.round(s.torqueScale * 100) + '%';
   $('hs-sim').textContent = s.calibrated ? (s.hand ? Math.round(s.similarity * 100) + '%' : 'no hand') : '--';
   $('hs-cal').textContent = s.calibrating ? 'Cancel ' + Math.round(s.progress * 100) + '%' : s.calibrated ? 'Recalibrate' : 'Calibrate';
+  $('hs-state').textContent = s.calibrated ? 'Profile saved. Other hands run at 50% torque.' : 'No profile saved, so everyone is Operator.';
+  const gi = HandGate.getInfo();
+  $('hs-track').textContent = gi.state === 'tracking' ? 'Tracking ' + Math.round(gi.score * 100) + '%' : gi.state === 'bridging' ? 'Re-finding…' : gi.state === 'acquiring' ? 'Locking on…' : gi.hands && gi.why ? 'Ignored: ' + gi.why : 'No hand';
   $('hs-clear').disabled = !s.calibrated; $('hs-ovr').setAttribute('aria-pressed', s.override);
+  $('hs-palm').textContent = s.calibrating ? ({flat: 'Open hand flat', closer: 'Move closer', farther: 'Move farther', ok: 'Hold still'}[s.hint] || '')
+    : !s.calibrated ? '--' : !s.palm ? 'Hand shape only' : !s.hand ? '--'
+    : s.distance === 'ok' ? (s.palmSimilarity !== null ? Math.round(s.palmSimilarity * 100) + '%' : 'Open hand flat')
+    : s.distance === 'closer' ? 'Move closer' : s.distance === 'farther' ? 'Move farther' : '--';
   b.hidden = !(s.calibrated || s.override || s.calibrating);
   b.className = 'state ' + (s.calibrating ? 'cal' : s.mode === 'OPERATOR' ? 'op' : 'guest');
   b.textContent = s.calibrating ? 'CALIBRATING ' + Math.round(s.progress * 100) + '%' : s.mode + (s.override ? ' · OVERRIDE' : s.mode === 'GUEST' ? ' · 50% TORQUE' : '');
 }
 OperatorHandshake.init({storageKey: 'animus.operator',
   onChange: (s, why) => { paintHs(); if (HS_MSG[why]) toast(HS_MSG[why]);
+    if (why === 'cal-done') toast(s.palm ? 'Operator profile saved, with palm signature.' : 'Operator profile saved (hand shape only). Hold your palm open and flat to add the palm signature.', 4500);
     if (why === 'state') toast(s.mode === 'GUEST' ? 'Guest hand: torque limited to 50%.' : 'Operator recognised: full torque.'); },
   onProgress: paintHs});
 $('hs-cal').onclick = () => OperatorHandshake.getState().calibrating ? OperatorHandshake.cancelCalibration() : OperatorHandshake.startCalibration();
@@ -2545,13 +2815,12 @@ $('start').onclick = async () => {
     const video = $('webcam'), canvas = $('out'), ctx = canvas.getContext('2d');
     await openCamera(); applyViewMirror(); syncWakeLock();
 
-    const hands = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
-    hands.setOptions({maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+    let hands = null;
 
     let frames = 0, latSum = 0, sendStart = 0;
     setInterval(() => { stats.fps = frames; stats.lat = frames ? Math.round(latSum / frames) : 0; frames = 0; latSum = 0; }, 1000);
 
-    hands.onResults(res => {
+    const onHands = res => {
       lastFrameAt = performance.now();
       const visLat = performance.now() - sendStart;
       frames++; latSum += visLat;
@@ -2561,22 +2830,21 @@ $('start').onclick = async () => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         if (res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
       }
-      const lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
-      if (!lm) { OperatorHandshake.feed(null); resetGestures(); return; }
+      const asp = video.videoHeight / video.videoWidth || 9 / 16;
+      const drawHand = l => { if (!showCam) return; drawConnectors(ctx, l, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3}); drawLandmarks(ctx, l, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4}); };
+      const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
+      if (pick && pick.hold) { drawHand(pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
+      if (!pick) { OperatorHandshake.feed(null); resetGestures(); return; }
+      const lm = pick.lm, wl = pick.wl;
       lastHandAt = performance.now();
       HandFeed.lm = lm; HandFeed.t = lastHandAt;
-      touch();
-      if (showCam) {
-        drawConnectors(ctx, lm, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3});
-        drawLandmarks(ctx, lm, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4});
-      }
+      if (pick.score >= TOUCH_MIN_SCORE) touch();           // a shaky, low-confidence detection does not wake the idle timer
+      drawHand(lm);
 
       // metric 3D landmarks avoid the 16:9 distortion; fall back to image landmarks scaled by aspect
-      const wl = res.multiHandWorldLandmarks && res.multiHandWorldLandmarks[0];
-      const asp = video.videoHeight / video.videoWidth || 9 / 16;
       const P = wl || lm.map(p => ({x: p.x, y: p.y * asp, z: p.z}));
       if (wl) track3D(wl);
-      OperatorHandshake.feed(P);              // bone-ratio handshake on the metric 3D landmarks
+      OperatorHandshake.feed(P, Math.hypot(lm[0].x - lm[9].x, (lm[0].y - lm[9].y) * asp));   // hand shape + palm signature (palm length in the frame gates the distance)
 
       const target = {};
       NAMES.forEach(n => {
@@ -2586,10 +2854,12 @@ $('start').onclick = async () => {
         raw[n] = target[n];
       });
 
+      rpsSample(raw);
+
       // Fist = instant e-stop (raw values, ~3 frames of debounce). Works in every mode, even while a pose runs.
       const fistNow = NAMES.every(n => target[n] < 55);
       fistFrames = fistNow ? fistFrames + 1 : 0;
-      if (fistFrames >= 3 && !estop && (FIST_ESTOP_IN_MIRROR || !mirror)) setEstop(true);
+      if (fistFrames >= 3 && !estop && (FIST_ESTOP_IN_MIRROR || !mirror) && rps.phase === 'idle') setEstop(true);   // a game of rock paper scissors needs a fist; the button, voice and Escape still stop it
 
       // Hand-whip guard: wrist height changing very fast for a few frames in a row
       const nowW = performance.now(), dtw = (nowW - whip.t) / 1000;
@@ -2616,7 +2886,7 @@ $('start').onclick = async () => {
       if (peaceFrames >= PEACE_FRAMES && peaceArmed && now >= peaceCool && (!awake || locked) && rec.phase === 'idle') {
         peaceArmed = false; peaceCool = now + PEACE_COOLDOWN_MS; gestureBlockUntil = now + GESTURE_BLOCK_MS; wakeByPeace();
       }
-      const blocked = now < gestureBlockUntil || rec.phase !== 'idle';      // no lock, show-mode or mirror gestures while recording
+      const blocked = now < gestureBlockUntil || rec.phase !== 'idle' || rps.phase !== 'idle' || OperatorHandshake.getState().calibrating;   // an open palm is also what calibration asks for      // no lock, show-mode or mirror gestures while recording
 
       const thumbDir = (() => { const a = lm[2], b = lm[4], dy = (b.y - a.y) * asp, dx = b.x - a.x; return dy / (Math.hypot(dx, dy) || 1); })();
       const thumbOnly = smooth.thumb > 100 && ['index','middle','ring','pinky'].every(n => smooth[n] < 70);
@@ -2639,24 +2909,42 @@ $('start').onclick = async () => {
       drawGhost();
 
       if (mirror && !locked && !estop && performance.now() > overrideUntil) emit(smooth, SEND_MS, sendStart);
-    });
+    };
+    const makeHands = () => {
+      const h = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+      h.setOptions(handOptions()); h.onResults(onHands); handsRef = h; HandGate.reset(); return h;
+    };
+    hands = makeHands();
+    let sendFails = 0, rebuilding = false;
+    const rebuild = async () => {            // e.g. the WebGL context was lost: build a fresh tracker instead of failing forever
+      rebuilding = true;
+      try { await hands.close(); } catch {}
+      try { hands = makeHands(); sendFails = 0; toast('Hand tracker restarted.'); } catch (e) { console.warn(e); }
+      rebuilding = false;
+    };
 
     let last = 0;
     const loop = async t => {
-      if (!document.hidden && t - last >= 1000 / PERF[perf].fps && video.readyState >= 2) {
+      if (!document.hidden && !rebuilding && t - last >= 1000 / PERF[perf].fps && video.readyState >= 2) {
         last = t; sendStart = performance.now();
-        try { await hands.send({image: video}); } catch (e) { console.warn(e); }
+        try { await hands.send({image: video}); sendFails = 0; } catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
       }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
     lastFrameAt = performance.now();
-    setInterval(() => {                   // watchdog: no frames for a while means the camera or tracker stalled
-      if (!camStream || document.hidden || trackingOff) return;
-      const now = performance.now();
-      if (now - lastFrameAt > 6000 && now - camRetryAt > 15000) {
+    let lastVideoAt = performance.now();                      // last time the video actually presented a new frame
+    const markVideo = () => { lastVideoAt = performance.now(); };
+    const hasVFC = 'requestVideoFrameCallback' in video;
+    if (hasVFC) { const vf = () => { markVideo(); video.requestVideoFrameCallback(vf); }; video.requestVideoFrameCallback(vf); }
+    setInterval(() => {                   // watchdog: no tracker results, or a video that stopped presenting frames, means the camera or tracker stalled
+      if (!camStream || document.hidden || trackingOff) { markVideo(); return; }
+      const now = performance.now(), tr = camStream.getVideoTracks()[0];
+      if (!hasVFC && tr && tr.readyState === 'live' && !tr.muted) markVideo();      // no frame callbacks here: trust a live, unmuted track
+      // video.currentTime keeps ticking on a dead camera, and the tracker keeps returning results for the same frozen frame, so neither shows a stall
+      if ((now - lastFrameAt > 6000 || now - lastVideoAt > 5000) && now - camRetryAt > 15000) {
         camRetryAt = now; toast('The camera stalled. Restarting it…');
-        openCamera().then(() => { lastFrameAt = performance.now(); notice(''); }).catch(() => toast('The camera could not restart.'));
+        openCamera().then(() => { lastFrameAt = performance.now(); markVideo(); notice(''); }).catch(() => toast('The camera could not restart.'));
       }
     }, 2000);
   } catch (err) {
