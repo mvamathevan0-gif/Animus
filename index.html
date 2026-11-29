@@ -125,8 +125,18 @@ body:not(.phone) .video.s2d #ghost{transform:translate(calc(222px - 100cqw),calc
 #rec-overlay .thin b{background:var(--danger)}
 
 /* telemetry */
-.metrics{flex:none;display:flex;align-items:center;gap:28px;padding:0 4px;flex-wrap:wrap}
-#spark{width:160px;height:40px;flex:none}
+.metrics{flex:none;display:flex;align-items:center;padding:0 4px}
+.m-head{display:flex;align-items:center;gap:12px;background:none;border:1px solid transparent;border-radius:10px;padding:5px 10px 5px 6px;color:inherit;font:inherit;cursor:pointer;transition:background .2s,border-color .2s}
+.m-head:hover,.m-head:focus-visible{background:var(--raise);border-color:var(--line);outline:none}
+#spark{width:96px;height:24px;flex:none;transition:width .35s var(--ease),height .35s var(--ease)}
+.metrics.open #spark{width:160px;height:40px}
+.m-mini{font-family:var(--mono);font-size:13px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.m-mini b{color:var(--text);font-weight:600}
+.metrics.open .m-mini{display:none}
+.m-chev{width:10px;height:10px;opacity:.6;transition:transform .3s var(--ease)}
+.metrics.open .m-chev{transform:rotate(180deg)}
+.m-more{display:flex;gap:28px;max-width:0;margin-left:0;opacity:0;overflow:hidden;white-space:nowrap;visibility:hidden;transition:max-width .4s var(--ease),margin .3s var(--ease),opacity .3s var(--ease),visibility 0s linear .4s}
+.metrics.open .m-more{max-width:640px;margin-left:16px;opacity:1;visibility:visible;transition-delay:0s}
 .stat b{display:block;font-family:var(--mono);font-size:19px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--dim)}
 
@@ -383,7 +393,7 @@ body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left
 #op-badge.op{color:#4285F4;border-color:rgba(66,133,244,.6)}#op-badge.op::before{background:#4285F4;box-shadow:0 0 8px #4285F4}
 #op-badge.guest{color:#FF3344;border-color:rgba(255,51,68,.6)}#op-badge.guest::before{background:#FF3344;box-shadow:0 0 8px #FF3344}
 #op-badge.cal{color:var(--warn);border-color:var(--warn)}#op-badge.cal::before{background:var(--warn)}
-@media(min-width:901px){#shelf.open{max-height:640px}}
+@media(min-width:901px){#shelf.open{max-height:780px}}
 /* offline mode on phones: the 3D hand replaces the 2D hand (show mode keeps the 2D hand) */
 body.pm.p3d #ghost{opacity:0!important;visibility:hidden!important}
 body.pm.p3d #s3d{opacity:1;visibility:visible;right:auto;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(72vw,300px);height:min(36vh,300px)}
@@ -456,6 +466,15 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
           </div>
           <p class="note"><span id="hs-state">No profile saved, so everyone is Operator.</span> <span id="hs-key">Ctrl+Shift+O</span> forces Operator any time.</p>
         </div>
+        <div>
+          <h2>Finger angles</h2>
+          <dl class="kv"><dt>Range</dt><dd id="fa-state">Default ranges</dd></dl>
+          <div class="modbtns">
+            <button class="ghostbtn" id="fa-cal" type="button">Calibrate</button>
+            <button class="ghostbtn" id="fa-reset" type="button">Reset</button>
+          </div>
+          <p class="note">Each finger is read from all three joints. Calibrate once: open your hand wide, then make a fist. The fist e-stop is paused while you do.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -473,12 +492,18 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
         <div id="show-overlay"><div id="show-title">Live hand</div><div id="show-sub">Move your hand, or run a pose.</div><div class="thin"><b id="show-bar"></b></div></div>
         <div id="rec-overlay" hidden><div id="rec-big">3</div><div id="rec-label">Get ready</div><div class="thin"><b id="rec-bar"></b></div></div>
       </div>
-      <div class="metrics">
-        <canvas id="spark" width="320" height="80" aria-label="Latency over the last 60 samples"></canvas>
-        <div class="stat"><b id="m-fps">0</b><span>frames per second</span></div>
-        <div class="stat"><b id="m-lat">0</b><span>ms latency, <i id="m-src" style="font-style:normal">vision only</i></span></div>
-        <div class="stat"><b id="m-p95">0</b><span>ms, 95th percentile</span></div>
-        <div class="stat"><b id="m-drop">n/a</b><span>writes dropped</span></div>
+      <div class="metrics" id="metrics">
+        <button class="m-head" id="m-toggle" type="button" aria-expanded="false" aria-controls="m-more" title="Show details">
+          <canvas id="spark" width="320" height="80" aria-label="Latency over the last 60 samples"></canvas>
+          <span class="m-mini"><b id="m-fps-mini">0</b> fps · <b id="m-lat-mini">0</b> ms</span>
+          <svg class="m-chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3.5 5 7.5 9 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="m-more" id="m-more">
+          <div class="stat"><b id="m-fps">0</b><span>frames per second</span></div>
+          <div class="stat"><b id="m-lat">0</b><span>ms latency, <i id="m-src" style="font-style:normal">vision only</i></span></div>
+          <div class="stat"><b id="m-p95">0</b><span>ms, 95th percentile</span></div>
+          <div class="stat"><b id="m-drop">n/a</b><span>writes dropped</span></div>
+        </div>
       </div>
     </section>
 
@@ -816,22 +841,27 @@ const PhantomAudio = (() => {
   'use strict';
   const CFG = {
     ENABLED_DEFAULT: true,
-    MASTER_GAIN: 0.22,
-    // hum
-    HUM_BASE_HZ: 92, HUM_MAX_HZ: 340,
-    FILTER_MIN_HZ: 260, FILTER_MAX_HZ: 3600, FILTER_Q: 5,
-    HUM_IDLE_GAIN: 0.0, HUM_MAX_GAIN: 0.55,
+    MASTER_GAIN: 0.32,
+    // hum: a soft pad (two slightly detuned voices plus a quiet octave below) that glides between notes of a pentatonic scale
+    SCALE_HZ: [130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25],   // C3 D3 E3 G3 A3 C4 D4 E4 G4 A4 C5
+    NOTE_HYST: 0.2,               // how far past the halfway point the motion must go before the note changes (stops flutter)
+    PITCH_GLIDE_S: 0.05, DETUNE: 1.004,      // short glide: notes settle quickly but still slide, not step
+    VIBRATO_HZ: 5.2, VIBRATO_CENTS: 14,     // vibrato depth grows with finger speed
+    FILTER_MIN_HZ: 500, FILTER_MAX_HZ: 3200, FILTER_Q: 0.6,
+    HUM_MAX_GAIN: 0.38,
     VEL_FULL_DEG_S: 420,          // mean deg/s across the five fingers that counts as "full speed"
     VEL_DEADBAND_DEG_S: 18,       // ignore tracking jitter below this
     VEL_TAU_S: 0.12,              // smoothing of the velocity estimate
-    GLIDE_S: 0.07,                // pitch / filter / level glide time
+    GLIDE_S: 0.08,                // filter / level glide time
+    REVERB_S: 1.5, REVERB_WET: 0.26,
     // pinch: thumb-tip to index-tip distance divided by palm length
     PINCH_ON: 0.28, PINCH_OFF: 0.46, PINCH_MIN_GAP_MS: 160,
-    CLICK_HZ: 2100, CLICK_MS: 40, CLICK_GAIN: 0.7,
+    CLICK_NOTES: [1046.5, 1174.7, 1318.5, 1568.0, 1760.0],   // C6 D6 E6 G6 A6: where on the screen you pinch picks the note
+    CLICK_MS: 260, CLICK_GAIN: 0.34,
     SHOCK_MS: 520, SHOCK_MAX: 0.2,   // ring grows to this fraction of canvas height
     // grip / load: 0 = open, 1 = fully closed (or external load 0..1)
     GRIP_ON: 0.88, GRIP_OFF: 0.76,
-    LOAD_REPEAT_MS: 750, PULSE_HZ: 52, PULSE_MS: 420, PULSE_GAIN: 0.9,
+    LOAD_REPEAT_MS: 750, PULSE_GAIN: 0.55,
     OPEN_ANGLE: 180, STALE_MS: 250,
     BLUE: '#4285F4', CRIMSON: '#FF3344',
     TOGGLE_LABEL: 'Phantom audio', TOGGLE_CLASS: 'switch'
@@ -854,24 +884,41 @@ const PhantomAudio = (() => {
   }
 
   let hooks = {}, host = null, fx = null, fxg = null, btn = null;
-  let ac = null, master = null, osc1 = null, osc2 = null, lp = null, humGain = null, noise = null;
+  let ac = null, master = null, bus = null, oscA = null, oscB = null, sub = null, lfoGain = null, lp = null, humGain = null, noteIdx = 0;
   let enabled = CFG.ENABLED_DEFAULT, raf = 0, store = null;
   let prev = null, prevT = 0, lastChangeT = 0, velInst = 0, velSm = 0, lastStepT = 0, ext = 0;
   const pinchH = Hysteresis(CFG.PINCH_ON, CFG.PINCH_OFF, 'below'), gripH = Hysteresis(CFG.GRIP_ON, CFG.GRIP_OFF, 'above');
-  let lastPinchT = -1e9, lastPulseT = -1e9, shocks = [], fxDirty = false, pinchPt = null, state = {vel: 0, pinch: false, grip: false, load: 0};
+  let lastPinchT = -1e9, lastPulseT = -1e9, shocks = [], fxDirty = false, pinchPt = null, state = {vel: 0, pinch: false, grip: false, load: 0, note: 0};
 
   /* ---- audio graph ---- */
+  function impulse(sec, decay) {          // a small soft room: low-passed noise that fades out (no hiss)
+    const n = Math.floor(ac.sampleRate * sec), buf = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c); let lp = 0;
+      for (let i = 0; i < n; i++) { lp += (Math.random() * 2 - 1 - lp) * 0.35; d[i] = lp * Math.pow(1 - i / n, decay); }
+    }
+    return buf;
+  }
   function build() {
-    master = ac.createGain(); master.gain.value = enabled ? CFG.MASTER_GAIN : 0; master.connect(ac.destination);
-    osc1 = ac.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = CFG.HUM_BASE_HZ;
-    osc2 = ac.createOscillator(); osc2.type = 'sine'; osc2.frequency.value = CFG.HUM_BASE_HZ / 2;
-    const mix = ac.createGain(), g2 = ac.createGain(); mix.gain.value = 0.5; g2.gain.value = 0.9;
+    master = ac.createGain(); master.gain.value = enabled ? CFG.MASTER_GAIN : 0;
+    const comp = ac.createDynamicsCompressor();       // a gentle limiter so nothing ever clips
+    comp.threshold.value = -20; comp.knee.value = 24; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.25;
+    master.connect(comp); comp.connect(ac.destination);
+    bus = ac.createGain(); bus.connect(master);
+    const verb = ac.createConvolver(), wet = ac.createGain();
+    verb.buffer = impulse(CFG.REVERB_S, 3); wet.gain.value = CFG.REVERB_WET;
+    bus.connect(verb); verb.connect(wet); wet.connect(master);
+    const f0 = CFG.SCALE_HZ[0];
+    oscA = ac.createOscillator(); oscA.type = 'triangle'; oscA.frequency.value = f0;
+    oscB = ac.createOscillator(); oscB.type = 'sine'; oscB.frequency.value = f0 * CFG.DETUNE;
+    sub = ac.createOscillator(); sub.type = 'sine'; sub.frequency.value = f0 / 2;
+    const gA = ac.createGain(), gB = ac.createGain(), gS = ac.createGain(); gA.gain.value = 0.5; gB.gain.value = 0.5; gS.gain.value = 0.35;
     lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = CFG.FILTER_Q; lp.frequency.value = CFG.FILTER_MIN_HZ;
     humGain = ac.createGain(); humGain.gain.value = 0;
-    osc1.connect(mix); osc2.connect(g2); g2.connect(mix); mix.connect(lp); lp.connect(humGain); humGain.connect(master);
-    osc1.start(); osc2.start();
-    const len = Math.floor(ac.sampleRate * 0.06); noise = ac.createBuffer(1, len, ac.sampleRate);
-    const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    oscA.connect(gA); oscB.connect(gB); sub.connect(gS); gA.connect(lp); gB.connect(lp); gS.connect(lp); lp.connect(humGain); humGain.connect(bus);
+    const lfo = ac.createOscillator(); lfo.frequency.value = CFG.VIBRATO_HZ; lfoGain = ac.createGain(); lfoGain.gain.value = 0;
+    lfo.connect(lfoGain); [oscA, oscB, sub].forEach(o => lfoGain.connect(o.detune));
+    oscA.start(); oscB.start(); sub.start(); lfo.start();
   }
 
   function unlock() {
@@ -887,26 +934,27 @@ const PhantomAudio = (() => {
   }
   const live = () => ac && ac.state === 'running';
 
-  function click() {
+  function click(x) {                      // a short glass-bell ping (FM), pitched by where on the screen you pinch
     if (!live() || !enabled) return;
-    const t = ac.currentTime, ms = CFG.CLICK_MS / 1000;
-    const s = ac.createBufferSource(); s.buffer = noise;
-    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
-    const g = ac.createGain(); g.gain.setValueAtTime(CFG.CLICK_GAIN, t); g.gain.exponentialRampToValueAtTime(0.001, t + ms);
-    s.connect(hp); hp.connect(g); g.connect(master); s.start(t); s.stop(t + 0.06);
-    const o = ac.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(CFG.CLICK_HZ, t); o.frequency.exponentialRampToValueAtTime(CFG.CLICK_HZ * 0.45, t + ms);
-    const og = ac.createGain(); og.gain.setValueAtTime(CFG.CLICK_GAIN * 0.6, t); og.gain.exponentialRampToValueAtTime(0.001, t + ms);
-    o.connect(og); og.connect(master); o.start(t); o.stop(t + ms + 0.01);
+    const t = ac.currentTime + 0.005, d = CFG.CLICK_MS / 1000, N = CFG.CLICK_NOTES;
+    const f = N[clamp(Math.floor((typeof x === 'number' ? x : 0.5) * N.length), 0, N.length - 1)];
+    const car = ac.createOscillator(), mod = ac.createOscillator(), mg = ac.createGain(), g = ac.createGain();
+    car.frequency.value = f; mod.frequency.value = f * 2;
+    mg.gain.setValueAtTime(f * 0.5, t); mg.gain.exponentialRampToValueAtTime(1, t + d * 0.6);     // the brightness fades faster than the note
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(CFG.CLICK_GAIN, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + d);
+    mod.connect(mg); mg.connect(car.frequency); car.connect(g); g.connect(bus);
+    car.start(t); mod.start(t); car.stop(t + d + 0.05); mod.stop(t + d + 0.05);
   }
-  function pulse() {
+  function thump(t, gain) {                // one soft low drum hit: a sine that drops in pitch
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(68, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.18);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.34);
+  }
+  function pulse() {                       // heartbeat: lub-dub
     if (!live() || !enabled) return;
-    const t = ac.currentTime, d = CFG.PULSE_MS / 1000;
-    const o = ac.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(CFG.PULSE_HZ, t); o.frequency.exponentialRampToValueAtTime(CFG.PULSE_HZ * 0.7, t + d);
-    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(CFG.PULSE_GAIN, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+    const t = ac.currentTime + 0.005;
+    thump(t, CFG.PULSE_GAIN); thump(t + 0.19, CFG.PULSE_GAIN * 0.65);
   }
 
   /* ---- one analysis step (called every animation frame) ---- */
@@ -934,11 +982,15 @@ const PhantomAudio = (() => {
     state.vel = velSm;
 
     if (live()) {
-      const t = ac.currentTime, f = CFG.HUM_BASE_HZ * Math.pow(CFG.HUM_MAX_HZ / CFG.HUM_BASE_HZ, norm);
-      osc1.frequency.setTargetAtTime(f, t, CFG.GLIDE_S); osc2.frequency.setTargetAtTime(f / 2, t, CFG.GLIDE_S);
+      const t = ac.currentTime, pos = norm * (CFG.SCALE_HZ.length - 1);
+      if (Math.abs(pos - noteIdx) > 0.5 + CFG.NOTE_HYST) noteIdx = Math.round(pos);    // hysteresis: no flutter between two notes
+      const f = CFG.SCALE_HZ[noteIdx];
+      oscA.frequency.setTargetAtTime(f, t, CFG.PITCH_GLIDE_S); oscB.frequency.setTargetAtTime(f * CFG.DETUNE, t, CFG.PITCH_GLIDE_S); sub.frequency.setTargetAtTime(f / 2, t, CFG.PITCH_GLIDE_S);
       lp.frequency.setTargetAtTime(CFG.FILTER_MIN_HZ * Math.pow(CFG.FILTER_MAX_HZ / CFG.FILTER_MIN_HZ, norm), t, CFG.GLIDE_S);
-      humGain.gain.setTargetAtTime(halted || !enabled || document.hidden ? 0 : CFG.HUM_IDLE_GAIN + (CFG.HUM_MAX_GAIN - CFG.HUM_IDLE_GAIN) * norm, t, CFG.GLIDE_S);
+      lfoGain.gain.setTargetAtTime(norm * CFG.VIBRATO_CENTS, t, 0.2);
+      humGain.gain.setTargetAtTime(halted || !enabled || document.hidden ? 0 : CFG.HUM_MAX_GAIN * Math.pow(norm, 0.9), t, CFG.GLIDE_S);
     }
+    state.note = noteIdx;
 
     // pinch + palm geometry from live landmarks
     const lm = hooks.getLandmarks ? hooks.getLandmarks() : null, asp = hooks.getAspect ? hooks.getAspect() : 9 / 16;
@@ -949,7 +1001,7 @@ const PhantomAudio = (() => {
       pinchPt = {x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2};
       palm = {x: (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5, y: (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5, r: dist(lm[0], lm[9])};
       const e = pinchH.update(ratio);
-      if (e === 'on' && now - lastPinchT >= CFG.PINCH_MIN_GAP_MS) { lastPinchT = now; click(); shocks.push({x: pinchPt.x, y: pinchPt.y, t0: now}); }
+      if (e === 'on' && now - lastPinchT >= CFG.PINCH_MIN_GAP_MS) { lastPinchT = now; click(pinchPt.x); shocks.push({x: pinchPt.x, y: pinchPt.y, t0: now}); }
       state.pinch = pinchH.state;
     } else { pinchH.reset(); state.pinch = false; }
 
@@ -1350,14 +1402,148 @@ const HandGate = (() => {
   return {CFG, select, reset() { active = null; cand.n = 0; info.state = 'searching'; }, getInfo: () => ({...info})};
 })();
 
+
+
+/* ---------------------------------------------------------------------
+   5. FINGER ANGLES
+   Turns 21 3D landmarks into one 0..180 value per finger (180 open, 0 closed)
+   for the servos.
+   - Fingers: total flexion of all three joints (knuckle, middle, tip), each
+     measured in the plane the finger bends in (perpendicular to the knuckle
+     line), so spreading the fingers sideways does not read as bending.
+     The old single-joint reading could not see a finger folded only at the
+     knuckle.
+   - Thumb: flexion of its two joints; after calibration also how close its tip
+     is to the palm centre, whichever shows more closing.
+   - Ranges: sensible defaults, or yours after "Calibrate fingers" (open hand,
+     then fist). The calibration is saved in this browser.
+   --------------------------------------------------------------------- */
+const FingerAngles = (() => {
+  'use strict';
+  const CFG = {
+    STORAGE_KEY: 'fingerRange.v1',
+    DEFAULT: {index: [20, 215], middle: [20, 215], ring: [20, 215], pinky: [20, 215],   // total flexion in degrees: [open hand, fist]
+              thumb: [10, 85]},                                                          // thumb: flexion of its two joints
+    MIN_SPAN: 40, MIN_SPAN_NEAR: 0.25,   // a calibrated open-to-fist difference smaller than this is rejected
+    STEP_READY_MS: 2000, STEP_CAPTURE_MS: 1500, MIN_SAMPLES: 8
+  };
+  const FING = {index: [5, 6, 7, 8], middle: [9, 10, 11, 12], ring: [13, 14, 15, 16], pinky: [17, 18, 19, 20]};
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const sub = (a, b) => [a.x - b.x, a.y - b.y, a.z - b.z];
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const len = u => Math.hypot(u[0], u[1], u[2]);
+
+  // angle between two bone directions, after removing their component along the unit axis s (the flexion axis)
+  function angle(u, v, s) {
+    if (s) {
+      const du = dot(u, s), dv = dot(v, s);
+      u = [u[0] - du * s[0], u[1] - du * s[1], u[2] - du * s[2]];
+      v = [v[0] - dv * s[0], v[1] - dv * s[1], v[2] - dv * s[2]];
+    }
+    const m = len(u) * len(v);
+    return m < 1e-12 ? 0 : Math.acos(clamp(dot(u, v) / m, -1, 1)) * 180 / Math.PI;
+  }
+  function measure(P) {                    // raw features in degrees (and one ratio); no calibration applied
+    const k = sub(P[17], P[5]), kl = len(k), s = kl > 1e-9 ? [k[0] / kl, k[1] / kl, k[2] / kl] : null;   // knuckle line: the axis the fingers flex around
+    const f = {};
+    for (const n in FING) {
+      const [m, p, d, t] = FING[n];
+      f[n] = angle(sub(P[m], P[0]), sub(P[p], P[m]), s) + angle(sub(P[p], P[m]), sub(P[d], P[p]), s) + angle(sub(P[d], P[p]), sub(P[t], P[d]), s);
+    }
+    const ref = len(sub(P[9], P[0]));
+    f.thumb = angle(sub(P[2], P[1]), sub(P[3], P[2])) + angle(sub(P[3], P[2]), sub(P[4], P[3]));
+    f.thumbNear = ref > 1e-9 ? len(sub(P[4], P[9])) / ref : 1;
+    return f;
+  }
+
+  let ranges = null, savedAt = 0, hooks = {}, cal = null, timer = 0;
+  const rng = n => (ranges && ranges[n]) || CFG.DEFAULT[n];
+  const norm = (v, r) => clamp((v - r[0]) / (r[1] - r[0]), 0, 1);       // 0 open .. 1 closed (works when the closed value is the smaller one too)
+  function toAngles(f) {
+    const o = {};
+    for (const n in FING) o[n] = 180 * (1 - norm(f[n], rng(n)));
+    const nf = norm(f.thumb, rng('thumb'));
+    const nn = ranges && ranges.thumbNear ? norm(f.thumbNear, ranges.thumbNear) : 0;   // the tip-to-palm feature is only used once it was measured on your hand
+    o.thumb = 180 * (1 - Math.max(nf, nn));       // whichever shows more closing: the tip can pass the palm centre and move away again
+    return o;
+  }
+
+  /* ---- calibration: open hand, then fist ---- */
+  const now = () => performance.now();
+  const median = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  function notify(extra) {
+    if (!hooks.onStep) return;
+    const t = cal ? now() - cal.t0 : 0;
+    hooks.onStep(Object.assign({phase: cal ? cal.phase : 'idle', stage: cal ? cal.stage : 'idle',
+      left: cal && cal.stage === 'ready' ? Math.max(1, Math.ceil((CFG.STEP_READY_MS - t) / 1000)) : 0,
+      progress: cal ? clamp(t / (cal.stage === 'ready' ? CFG.STEP_READY_MS : CFG.STEP_CAPTURE_MS), 0, 1) : 0}, extra || {}));
+  }
+  function build(s) {
+    if (s.open.length < CFG.MIN_SAMPLES || s.fist.length < CFG.MIN_SAMPLES) return {ok: false, reason: 'no hand'};
+    const r = {}, done = [], kept = [];
+    const take = (key, ok) => {
+      const o = median(s.open.map(f => f[key])), c = median(s.fist.map(f => f[key]));
+      if (ok(o, c)) { r[key] = [o, c]; return true; } return false;
+    };
+    for (const n in FING) (take(n, (o, c) => c - o >= CFG.MIN_SPAN) ? done : kept).push(n);
+    (take('thumb', (o, c) => c - o >= CFG.MIN_SPAN) ? done : kept).push('thumb');
+    take('thumbNear', (o, c) => o - c >= CFG.MIN_SPAN_NEAR);
+    if (!done.length) return {ok: false, reason: 'too little difference between open and fist'};
+    return {ok: true, ranges: r, done, kept};
+  }
+  function finish() {
+    const s = cal.s; clearInterval(timer); timer = 0; cal = null;
+    const res = build(s);
+    if (res.ok) {
+      ranges = res.ranges; savedAt = Date.now();
+      try { localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify({v: 1, ranges, ts: savedAt})); } catch {}
+    }
+    notify({done: true, result: res});
+  }
+  function tick() {
+    if (!cal) return;
+    const t = now() - cal.t0;
+    if (cal.stage === 'ready' && t >= CFG.STEP_READY_MS) { cal.stage = 'capture'; cal.t0 = now(); }
+    else if (cal.stage === 'capture' && t >= CFG.STEP_CAPTURE_MS) {
+      if (cal.phase === 'open') { cal.phase = 'fist'; cal.stage = 'ready'; cal.t0 = now(); }
+      else { finish(); return; }
+    }
+    notify();
+  }
+  function startCalibration() {
+    if (cal) return false;
+    cal = {phase: 'open', stage: 'ready', t0: now(), s: {open: [], fist: []}};
+    timer = setInterval(tick, 50); notify(); return true;
+  }
+  function cancel() {
+    if (!cal) return false;
+    clearInterval(timer); timer = 0; cal = null; notify({cancelled: true}); return true;
+  }
+  function sample(f) { if (cal && cal.stage === 'capture') cal.s[cal.phase].push(f); }
+  function reset() { ranges = null; savedAt = 0; try { localStorage.removeItem(CFG.STORAGE_KEY); } catch {} }
+
+  function init(o) {
+    hooks = o || {};
+    if (o && o.storageKey) CFG.STORAGE_KEY = o.storageKey;
+    try {
+      const j = JSON.parse(localStorage.getItem(CFG.STORAGE_KEY) || 'null');
+      if (j && j.ranges) { ranges = j.ranges; savedAt = j.ts || 0; }
+    } catch {}
+  }
+  return {
+    CFG, init, measure, toAngles, sample, startCalibration, cancel, reset,
+    isCalibrating: () => !!cal,
+    getState: () => ({calibrated: !!ranges, ts: savedAt, calibrating: !!cal, phase: cal ? cal.phase : 'idle', stage: cal ? cal.stage : 'idle'}),
+    _build: build
+  };
+})();
 </script>
 <script>
 const $ = id => document.getElementById(id);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const NAMES = ['thumb','index','middle','ring','pinky'];
-const JOINTS = {thumb:[2,3,4], index:[5,6,8], middle:[9,10,12], ring:[13,14,16], pinky:[17,18,20]};
-const RANGE = {thumb:[125,172], index:[70,170], middle:[70,170], ring:[70,170], pinky:[70,170]}; // tune on your hand
+// finger angles come from FingerAngles (three joints per finger, optional per-user calibration)
 const SEND_MS = 50, KEEPALIVE_MS = 250;
 const ATTRACT_MS = 30000;          // no hand + asleep this long -> idle demo
 const AUTO_SLEEP_MS = 60000;       // awake but idle this long -> sleep (0 disables)
@@ -1501,13 +1687,20 @@ function updateMetrics() {
   const n = latHist.length, last = n ? latHist[n - 1] : 0;
   const p95 = n ? [...latHist].sort((a, b) => a - b)[Math.floor(0.95 * (n - 1))] : 0;
   const drops = linkHist.length - linkHist.reduce((a, b) => a + b, 0);
-  $('m-fps').textContent = stats.fps;
+  $('m-fps').textContent = stats.fps; $('m-fps-mini').textContent = stats.fps; $('m-lat-mini').textContent = Math.round(last);
   $('m-lat').textContent = Math.round(last);
   $('m-p95').textContent = Math.round(p95);
   $('m-src').textContent = latSrc === 'VISION' ? 'vision only' : 'vision to Bluetooth';
   $('m-drop').textContent = bleChar ? (linkHist.length ? Math.round(drops / linkHist.length * 100) + '%' : '0%') : 'n/a';
 }
 setInterval(() => { drawSpark(); updateMetrics(); }, 200);
+function setMetricsOpen(on) {            // the small bar expands to show every number when pressed
+  $('metrics').classList.toggle('open', on);
+  $('m-toggle').setAttribute('aria-expanded', on); $('m-toggle').title = on ? 'Hide details' : 'Show details';
+  store.set('metricsOpen', on ? '1' : '0');
+}
+$('m-toggle').onclick = () => setMetricsOpen(!$('metrics').classList.contains('open'));
+setMetricsOpen(store.get('metricsOpen', '0') === '1');
 
 /* ---------- 2D hand (wireframe): filtered output solid, raw tracking dashed ---------- */
 const GH = {
@@ -1932,6 +2125,7 @@ function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value
 $('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2'));
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if (FingerAngles.isCalibrating()) { FingerAngles.cancel(); toast('Calibration cancelled.'); return; }
   if (rps.phase !== 'idle') { rpsCancel(); toast('Game cancelled.'); return; }
   if (!$('hub').classList.contains('open')) setGhost(false);     // with the hub open, Escape only closes the hub and leaves the 2D hand alone
 });
@@ -2139,7 +2333,7 @@ function setEstop(on, notify = true) {
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
-  if (on) { runStop(); recCancel(); rpsCancel(); setMirror(false); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
+  if (on) { runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
   renderState();
   if (notify) wsSend({type: 'estop', on});
 }
@@ -2156,7 +2350,7 @@ function setAwake(on, notify = true) {
 function setLocked(on, notify = true) {
   locked = on;
   store.set('locked', on ? '1' : '0');
-  if (on) { runStop(); recCancel(); rpsCancel(); setMirror(false); setAwake(false, false); }
+  if (on) { runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); setAwake(false, false); }
   ['cmd', 'send', 'cmd2', 'send2', 'p-cmd', 'p-send', 'p-mic'].forEach(id => $(id).disabled = on);
   setTranscript(on ? 'Locked. Show ✌ to unlock.' : IDLE_HINT);
   renderState();
@@ -2275,6 +2469,7 @@ function recStart() {
   if (trackingOff) { toast('Hand tracking is unavailable, so there is nothing to record.'); return; }
   if (locked || estop) { toast(estop ? 'Emergency stop is active.' : 'Locked.'); return; }
   if (rps.phase !== 'idle') { toast('Finish the rock paper scissors game first.'); return; }
+  if (FingerAngles.isCalibrating()) { toast('Finish calibrating your fingers first.'); return; }
   runStop(); rec.dur = +$('rec-dur').value * 1000; rec.samples = []; rec.phase = 'count'; rec.end = performance.now() + 3000;
   $('rec-overlay').hidden = false; $('rec-btn').textContent = 'Cancel'; renderState();
   clearInterval(rec.timer); rec.timer = setInterval(recTick, 50); recTick();
@@ -2330,6 +2525,7 @@ function rpsOverlay(big, label, prog) {
   $('rec-overlay').hidden = false; $('rec-big').textContent = big; $('rec-label').textContent = label; $('rec-bar').style.width = (clamp(prog, 0, 1) * 100) + '%';
 }
 function rpsStart() {
+  if (FingerAngles.isCalibrating()) return 'Finish calibrating your fingers first.';
   if (rps.phase !== 'idle') return 'The game is already running. Say cancel rock paper scissors to stop it.';
   if (estop) return 'Emergency stop is active. Resume first.';
   if (trackingOff) return 'I need hand tracking to read your throw, and it is not running.';
@@ -2796,7 +2992,35 @@ OperatorHandshake.init({storageKey: 'animus.operator',
 $('hs-cal').onclick = () => OperatorHandshake.getState().calibrating ? OperatorHandshake.cancelCalibration() : OperatorHandshake.startCalibration();
 $('hs-clear').onclick = () => OperatorHandshake.clearProfile();
 $('hs-ovr').onclick = $('op-badge').onclick = () => OperatorHandshake.setOverride();
-setInterval(paintHs, 250); paintHs();
+
+/* ---------- finger angles: calibration screen and shelf controls ---------- */
+function overlayHide() { if (rec.phase === 'idle' && rps.phase === 'idle') $('rec-overlay').hidden = true; }
+function paintFa() {
+  const s = FingerAngles.getState();
+  $('fa-state').textContent = s.calibrating ? (s.phase === 'open' ? 'Open your hand wide' : 'Make a fist') : s.calibrated ? 'Calibrated to your hand' : 'Default ranges';
+  $('fa-cal').textContent = s.calibrating ? 'Cancel' : s.calibrated ? 'Recalibrate' : 'Calibrate';
+  $('fa-reset').disabled = !s.calibrated;
+}
+FingerAngles.init({storageKey: 'animus.fingers', onStep: s => {
+  if (s.done) {
+    overlayHide(); const r = s.result;
+    toast(r.ok ? 'Finger ranges saved.' + (r.kept.length ? ' Kept the defaults for: ' + r.kept.join(', ') + '.' : '')
+      : r.reason === 'no hand' ? 'I could not see your hand. Show it to the camera and try again.' : 'Open hand and fist looked too alike. Open wide, then close fully.', 5000);
+    paintFa(); return;
+  }
+  if (s.cancelled || s.phase === 'idle') { overlayHide(); paintFa(); return; }
+  rpsOverlay(s.stage === 'ready' ? String(s.left) : (s.phase === 'open' ? 'OPEN' : 'FIST'),
+    s.stage === 'ready' ? (s.phase === 'open' ? 'Open your hand wide' : 'Now make a fist') : 'Hold still…', s.progress);
+}});
+$('fa-cal').onclick = () => {
+  if (FingerAngles.isCalibrating()) { FingerAngles.cancel(); return; }
+  if (estop || locked) { toast(estop ? 'Emergency stop is active.' : 'Locked.'); return; }
+  if (rps.phase !== 'idle' || rec.phase !== 'idle') { toast('Finish the current game or recording first.'); return; }
+  if (trackingOff || !liveLm()) { toast('Show your hand to the camera first.'); return; }
+  FingerAngles.startCalibration();
+};
+$('fa-reset').onclick = () => { FingerAngles.reset(); paintFa(); toast('Finger ranges reset to the defaults.'); };
+setInterval(() => { paintHs(); paintFa(); }, 250); paintHs(); paintFa();
 
 $('start').onclick = async () => {
   PhantomAudio.unlock();                  // the Launch click is the user gesture that lets audio start
@@ -2846,10 +3070,12 @@ $('start').onclick = async () => {
       if (wl) track3D(wl);
       OperatorHandshake.feed(P, Math.hypot(lm[0].x - lm[9].x, (lm[0].y - lm[9].y) * asp));   // hand shape + palm signature (palm length in the frame gates the distance)
 
+      const feat = FingerAngles.measure(P);
+      FingerAngles.sample(feat);                     // feeds the finger calibration while one is running
+      const vals = FingerAngles.toAngles(feat);      // 180 open .. 0 closed, from all three joints of each finger
       const target = {};
       NAMES.forEach(n => {
-        const [a, b, c] = JOINTS[n], [lo, hi] = RANGE[n];
-        const t = (ang3(P[a], P[b], P[c]) - lo) / (hi - lo);
+        const t = vals[n] / 180;
         target[n] = clamp(0.5 + (t - 0.5) * gain, 0, 1) * 180;   // sensitivity = gain around mid-range
         raw[n] = target[n];
       });
@@ -2859,7 +3085,7 @@ $('start').onclick = async () => {
       // Fist = instant e-stop (raw values, ~3 frames of debounce). Works in every mode, even while a pose runs.
       const fistNow = NAMES.every(n => target[n] < 55);
       fistFrames = fistNow ? fistFrames + 1 : 0;
-      if (fistFrames >= 3 && !estop && (FIST_ESTOP_IN_MIRROR || !mirror) && rps.phase === 'idle') setEstop(true);   // a game of rock paper scissors needs a fist; the button, voice and Escape still stop it
+      if (fistFrames >= 3 && !estop && (FIST_ESTOP_IN_MIRROR || !mirror) && rps.phase === 'idle' && !FingerAngles.isCalibrating()) setEstop(true);   // a game of rock paper scissors needs a fist; the button, voice and Escape still stop it
 
       // Hand-whip guard: wrist height changing very fast for a few frames in a row
       const nowW = performance.now(), dtw = (nowW - whip.t) / 1000;
@@ -2886,7 +3112,7 @@ $('start').onclick = async () => {
       if (peaceFrames >= PEACE_FRAMES && peaceArmed && now >= peaceCool && (!awake || locked) && rec.phase === 'idle') {
         peaceArmed = false; peaceCool = now + PEACE_COOLDOWN_MS; gestureBlockUntil = now + GESTURE_BLOCK_MS; wakeByPeace();
       }
-      const blocked = now < gestureBlockUntil || rec.phase !== 'idle' || rps.phase !== 'idle' || OperatorHandshake.getState().calibrating;   // an open palm is also what calibration asks for      // no lock, show-mode or mirror gestures while recording
+      const blocked = now < gestureBlockUntil || rec.phase !== 'idle' || rps.phase !== 'idle' || OperatorHandshake.getState().calibrating || FingerAngles.isCalibrating();   // an open palm is also what calibration asks for      // no lock, show-mode or mirror gestures while recording
 
       const thumbDir = (() => { const a = lm[2], b = lm[4], dy = (b.y - a.y) * asp, dx = b.x - a.x; return dy / (Math.hypot(dx, dy) || 1); })();
       const thumbOnly = smooth.thumb > 100 && ['index','middle','ring','pinky'].every(n => smooth[n] < 70);
