@@ -83,9 +83,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minm
 .video::before,.video::after{content:'';position:absolute;width:14px;height:14px;border:0 solid var(--accent);pointer-events:none;z-index:6;opacity:.7}
 .video::before{top:8px;left:8px;border-width:1px 0 0 1px}
 .video::after{bottom:8px;right:8px;border-width:0 1px 1px 0}
-video{display:none}
-#out{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);transition:opacity .5s var(--ease)}
-.video.hide-cam #out{opacity:0}
+#webcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);transition:opacity .5s var(--ease)}   /* the camera itself runs at full camera speed, whatever the tracker manages */
+#out{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);transition:opacity .5s var(--ease)}   /* transparent overlay: skeleton only */
+.video.hide-cam #out,.video.hide-cam #webcam{opacity:0}
 .video.hide-cam{background:radial-gradient(600px 360px at 30% 50%,rgba(56,189,248,.08),transparent 70%),#02050b}
 .pills{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:8}
 .state{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(3,6,14,.8);backdrop-filter:blur(6px);border:1px solid var(--line);font-size:13px;font-weight:600}
@@ -265,7 +265,7 @@ body.awake #vstatus{color:var(--accent)}
 /* ===== phone layout: camera base, wake aura, command pill, centre hub ===== */
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 #phone-ui,#hub,#aura{display:none}
-body.nomirror #out{transform:none}
+body.nomirror #out,body.nomirror #webcam{transform:none}
 body.phone{overflow:hidden;display:block;height:100%}
 body.phone #hud{position:fixed;inset:0;min-height:0}
 body.phone header,body.phone #shelf-tab,body.phone #shelf,body.phone .side,body.phone .hand3d,body.phone .metrics{display:none!important}
@@ -311,7 +311,7 @@ body.awake #pill .mark{box-shadow:0 0 12px var(--glow)}
 .pbtn[aria-pressed="true"]{background:var(--accent);color:#021423;box-shadow:0 0 14px var(--glow)}
 
 /* offline / show mode on phones: 2D hand on top, gestures on the bottom */
-body.pm #out{opacity:0}
+body.pm #out,body.pm #webcam{opacity:0}
 body.pm .video{background:radial-gradient(520px 380px at 50% 26%,rgba(56,189,248,.11),transparent 70%),#02050b}
 body.pm #ghost{opacity:1;visibility:visible;left:50%;right:auto;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(66vw,280px);height:auto}
 body.pm #show-overlay,body.pm #gesture-bar{display:none}
@@ -474,6 +474,13 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
             <button class="ghostbtn" id="fa-reset" type="button">Reset</button>
           </div>
           <p class="note">Each finger is read from all three joints. Calibrate once: open your hand wide, then make a fist. The fist e-stop is paused while you do.</p>
+        </div>
+        <div>
+          <h2>Tracking</h2>
+          <button class="switch" id="trk-auto" type="button" aria-pressed="true"><span class="track"></span><span>Auto speed-up</span></button>
+          <button class="switch" id="trk-acc" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>High accuracy</span></button>
+          <button class="switch" id="trk-crowd" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Ignore bystanders</span></button>
+          <p class="note">Auto speed-up lowers the quality tier if frames per second stay low. High accuracy and Ignore bystanders (tracks two hands) are more precise but slower, so they are off by default.</p>
         </div>
       </div>
     </div>
@@ -1553,6 +1560,7 @@ const SLEEP_MOVES_ARM = true;      // false = animation only moves the on-screen
 const GHOST_ON_REQUEST = true;     // false = the 2D hand is always visible
 const PEACE_FRAMES = 3, PEACE_COOLDOWN_MS = 1500, GESTURE_BLOCK_MS = 1200;
 const LAT_TARGET_MS = 100, HIST = 60;
+const OVERLAY_MAX = 960;           // widest the skeleton overlay canvas gets
 const TOUCH_MIN_SCORE = 0.75;      // a hand frame resets the idle timer / leaves the idle demo only above this handedness confidence
 const BLE_WRITE_TIMEOUT_MS = 1500; // a Bluetooth write that has not settled by now is treated as failed so bleBusy cannot stick
 const CORE_TIMEOUT_MS = 25000, ARMED_MS = 8000;
@@ -1588,13 +1596,14 @@ let whipOn = store.get('whip', '1') === '1', guardActive = false, guardTimer = n
 const whip = {y: null, t: 0, frames: 0, cool: 0};
 let hist = []; try { const h = JSON.parse(store.get('history', '[]')); if (Array.isArray(h)) hist = h.filter(x => typeof x === 'string').slice(0, 5); } catch {}
 let histIdx = -1, histDraft = '';
-const PERF = {full: {fps: 30, w: 1280, h: 720, max: 1280, mc: 1}, balanced: {fps: 20, w: 960, h: 540, max: 960, mc: 0}, low: {fps: 12, w: 640, h: 360, max: 640, mc: 0}};   // mc = MediaPipe model complexity
+const PERF = {full: {fps: 30, w: 1280, h: 720, max: 1280}, balanced: {fps: 20, w: 960, h: 540, max: 960}, low: {fps: 12, w: 640, h: 360, max: 640}};
 const mqPhone = matchMedia('(max-width:900px)');
 let layoutPref = store.get('layout', 'auto');
 { const q = new URLSearchParams(location.search).get('phone'); if (q === '1') layoutPref = 'phone'; if (q === '0') layoutPref = 'desktop'; }
 let perf = store.get('perf', mqPhone.matches ? 'balanced' : 'full'); if (!PERF[perf]) perf = 'full';
 let handsRef = null;
-const handOptions = () => ({maxNumHands: 2, modelComplexity: PERF[perf].mc, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5});   // two hands so HandGate can choose; it keeps following the one it had
+// fast defaults: one hand and the light model. With two hands allowed the detector runs on every frame looking for the second hand, which is slow.
+const handOptions = () => ({maxNumHands: store.get('crowd', '0') === '1' ? 2 : 1, modelComplexity: store.get('hiacc', '0') === '1' ? 1 : 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
 let camFacing = 'user', camStream = null, torchOK = false, torchOn = false, viewMirror = true;
 let keepOn = store.get('keepon', '1') === '1', wakeLock = null, wsRetryT = null;
 const phoneActive = () => layoutPref === 'phone' || (layoutPref === 'auto' && mqPhone.matches);
@@ -1877,11 +1886,14 @@ function render3D(c) {
 }
 const need3D = () => (!phoneActive() && (!$('hand3d').classList.contains('out') || $('video').classList.contains('s2d'))) || phone3D();
 let loop3On = false;
-function loop3() {
+let last3 = 0;
+function loop3(t) {
   if (!need3D()) { loop3On = false; return; }
+  requestAnimationFrame(loop3);
+  if (t - last3 < 30) return;               // about 30 drawings a second is plenty for the 3D hand and halves its cost
+  last3 = t;
   if (!phoneActive() && !$('hand3d').classList.contains('out')) render3D($('h3d'));
   if ($('video').classList.contains('s2d') || phone3D()) render3D($('s3d'));
-  requestAnimationFrame(loop3);
 }
 function ensure3D() { if (need3D() && !loop3On) { loop3On = true; requestAnimationFrame(loop3); } }
 const ro = new ResizeObserver(es => es.forEach(e => { const d = devicePixelRatio || 1, c = e.target; c.width = Math.round(e.contentRect.width * d); c.height = Math.round(e.contentRect.height * d); }));
@@ -2216,11 +2228,27 @@ function onCore(m) {
 const NUS = '6e400001-b5a0-f393-e0a9-e50e24dcca9e', NUS_RX = '6e400002-b5a0-f393-e0a9-e50e24dcca9e';
 let bleDev = null, bleChar = null, bleBusy = false;
 const enc = new TextEncoder();
+const bleModes = new WeakMap();           // characteristic -> 'noresp' (write without response) or 'resp' (normal write)
+function bleSend(ch, data) {              // uses write-without-response when the characteristic allows it, otherwise a normal write
+  let mode = bleModes.get(ch);
+  if (!mode) {
+    const p = ch.properties || {};
+    mode = typeof ch.writeValueWithoutResponse === 'function' && p.writeWithoutResponse !== false ? 'noresp' : 'resp';
+    bleModes.set(ch, mode);
+  }
+  const run = m => m === 'noresp' ? ch.writeValueWithoutResponse(data) : ch.writeValue(data);
+  return Promise.resolve().then(() => run(mode)).catch(e => {
+    if (mode === 'noresp' && typeof ch.writeValue === 'function' && e && (e.name === 'NotSupportedError' || e.name === 'TypeError')) {
+      bleModes.set(ch, 'resp'); return run('resp');      // firmware only supports normal writes: remember that and retry once
+    }
+    throw e;
+  });
+}
 async function bleWrite(str) {            // payload must stay <= 20 bytes; resolves true if handed to the BLE stack
   if (!bleChar || bleBusy) return false;
   bleBusy = true; let timer;
   try {
-    await Promise.race([bleChar.writeValueWithoutResponse(enc.encode(str)),
+    await Promise.race([bleSend(bleChar, enc.encode(str)),
       new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('BLE write timed out')), BLE_WRITE_TIMEOUT_MS); })]);
     pushLink(true); return true;
   }
@@ -2709,7 +2737,7 @@ mqPhone.addEventListener('change', applyPhone);
 
 /* camera: front/back, mirror view, torch, resolution by performance setting */
 function sizeCanvas() {
-  const v = $('webcam'), c = $('out'), vw = v.videoWidth || 1280, vh = v.videoHeight || 720, k = Math.min(1, PERF[perf].max / Math.max(vw, vh));
+  const v = $('webcam'), c = $('out'), vw = v.videoWidth || 1280, vh = v.videoHeight || 720, k = Math.min(1, OVERLAY_MAX / Math.max(vw, vh));   // the overlay only holds lines, so it does not need the camera's resolution
   c.width = Math.round(vw * k); c.height = Math.round(vh * k);
 }
 async function openCamera() {
@@ -2735,12 +2763,14 @@ async function setTorch(on) {
   try { await tr.applyConstraints({advanced: [{torch: on}]}); torchOn = on; } catch { toast('The torch could not be switched.'); }
   syncPhoneUI();
 }
-function setPerf(p) {
+function setPerf(p, auto = false) {
   if (!PERF[p] || p === perf) return;
-  perf = p; store.set('perf', p);
+  perf = p; if (!auto) store.set('perf', p);        // an automatic step down is not remembered as your choice
   if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }
   if (camStream) openCamera().catch(() => toast('The camera could not restart.'));
-  syncPhoneUI(); toast({full: 'Full performance', balanced: 'Balanced', low: 'Low power'}[p], 1800);
+  syncPhoneUI();
+  const label = {full: 'Full performance', balanced: 'Balanced', low: 'Low power'}[p];
+  if (auto) toast('Tracking was slow, so I switched to ' + label + '. You can change this in Hardware and tuning.', 5000); else toast(label, 1800);
 }
 async function syncWakeLock() {           // keep the screen awake during demos
   try {
@@ -3020,6 +3050,14 @@ $('fa-cal').onclick = () => {
   FingerAngles.startCalibration();
 };
 $('fa-reset').onclick = () => { FingerAngles.reset(); paintFa(); toast('Finger ranges reset to the defaults.'); };
+/* ---------- tracking switches ---------- */
+const trkMap = {'trk-auto': ['autoPerf', '1'], 'trk-acc': ['hiacc', '0'], 'trk-crowd': ['crowd', '0']};
+function paintTrk() { for (const id in trkMap) $(id).setAttribute('aria-pressed', store.get(trkMap[id][0], trkMap[id][1]) === '1'); }
+for (const id in trkMap) $(id).onclick = () => {
+  const [k, d] = trkMap[id]; store.set(k, store.get(k, d) === '1' ? '0' : '1'); paintTrk();
+  if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }     // applies straight away
+};
+paintTrk();
 setInterval(() => { paintHs(); paintFa(); }, 250); paintHs(); paintFa();
 
 $('start').onclick = async () => {
@@ -3041,8 +3079,17 @@ $('start').onclick = async () => {
 
     let hands = null;
 
-    let frames = 0, latSum = 0, sendStart = 0;
-    setInterval(() => { stats.fps = frames; stats.lat = frames ? Math.round(latSum / frames) : 0; frames = 0; latSum = 0; }, 1000);
+    let frames = 0, latSum = 0, sendStart = 0, overlayDirty = false, slow = 0;
+    const startedAt = performance.now();
+    setInterval(() => { if (overlayDirty && performance.now() - lastFrameAt > 700) { ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false; } }, 300);   // tracker stalled or hung: do not leave a frozen skeleton
+    setInterval(() => {
+      stats.fps = frames; stats.lat = frames ? Math.round(latSum / frames) : 0; frames = 0; latSum = 0;
+      // auto speed-up: if tracking stays well below the tier's frame rate, step the quality tier down (never back up by itself)
+      if (store.get('autoPerf', '1') === '1' && perf !== 'low' && !document.hidden && !trackingOff && video.readyState >= 2 && performance.now() - startedAt > 8000) {
+        slow = stats.fps > 0 && stats.fps < PERF[perf].fps * 0.65 ? slow + 1 : 0;
+        if (slow >= 5) { slow = 0; setPerf(perf === 'full' ? 'balanced' : 'low', true); }
+      } else slow = 0;
+    }, 1000);
 
     const onHands = res => {
       lastFrameAt = performance.now();
@@ -3050,12 +3097,9 @@ $('start').onclick = async () => {
       frames++; latSum += visLat;
       if (!bleChar) pushLat(visLat, 'VISION');
       const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam') && !GhostTwin.isOn();   // skip drawing while the camera is hidden
-      if (showCam) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        if (res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
-      }
-      const asp = video.videoHeight / video.videoWidth || 9 / 16;
-      const drawHand = l => { if (!showCam) return; drawConnectors(ctx, l, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3}); drawLandmarks(ctx, l, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4}); };
+      ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // the camera picture is the <video> underneath: only the skeleton is drawn here
+      const asp = video.videoHeight / video.videoWidth || 9 / 16, ks = canvas.width / 1280;
+      const drawHand = l => { if (!showCam) return; overlayDirty = true; drawConnectors(ctx, l, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, l, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks}); };
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
       if (pick && pick.hold) { drawHand(pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
       if (!pick) { OperatorHandshake.feed(null); resetGestures(); return; }
