@@ -8,17 +8,19 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 <style>
+@property --accent{syntax:'<color>';inherits:true;initial-value:#38bdf8}
+@property --blue{syntax:'<color>';inherits:true;initial-value:#4285f4}
 :root{
-  --bg:#03060e; --panel:#060d1b; --raise:#0c182f; --line:rgba(70,190,255,.15); --line2:rgba(70,190,255,.34);
-  --text:#e4edfb; --dim:#7f93b5; --accent:#38bdf8; --blue:#4b87ff; --ok:#3ddc97; --warn:#ffb020; --danger:#ff3344;
-  --glow:rgba(56,189,248,.32); --ease:cubic-bezier(.22,.8,.24,1); --ease-io:cubic-bezier(.65,0,.35,1);
+  --bg:#03060e; --panel:#060d1b; --raise:#0c182f; --line:color-mix(in srgb,var(--accent) 15%,transparent); --line2:color-mix(in srgb,var(--accent) 34%,transparent);
+  --text:#e4edfb; --dim:#7f93b5; --accent:#38bdf8; --blue:#4285f4; --theme-ms:.9s; --ok:#3ddc97; --warn:#ffb020; --danger:#ff3344;
+  --glow:color-mix(in srgb,var(--accent) 32%,transparent); --ease:cubic-bezier(.22,.8,.24,1); --ease-io:cubic-bezier(.65,0,.35,1);
   --sans:'Segoe UI Variable Text','Segoe UI',Roboto,'Helvetica Neue',system-ui,sans-serif;
   --mono:ui-monospace,'Cascadia Mono','SF Mono',Consolas,'Roboto Mono',monospace;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{background:radial-gradient(1100px 520px at 72% -12%,rgba(56,189,248,.07),transparent 62%),var(--bg);color:var(--text);font:14px/1.45 var(--sans);overflow:hidden;display:flex;justify-content:center;align-items:center}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);overflow:hidden;display:flex;justify-content:center;align-items:center}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -35,7 +37,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .ghostbtn{background:transparent;border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:8px 14px;font-size:13px}
 .ghostbtn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .ghostbtn:disabled{opacity:.4;cursor:not-allowed}
-.ghostbtn[aria-pressed="true"]{background:rgba(56,189,248,.14);border-color:var(--accent);color:var(--accent)}
+.ghostbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
 
 /* header */
 #hud{display:none;position:absolute;inset:0;flex-direction:column}
@@ -50,7 +52,7 @@ header{min-height:56px;flex:none;display:flex;align-items:center;gap:20px;paddin
 .switch{display:flex;align-items:center;gap:9px;background:none;border:0;font-size:13px;color:var(--text)}
 .track{width:34px;height:19px;border-radius:999px;background:var(--raise);border:1px solid var(--line);position:relative;transition:background .2s}
 .track::after{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--dim);transition:transform .2s,background .2s}
-.switch[aria-pressed="true"] .track{background:rgba(56,189,248,.25);border-color:var(--accent)}
+.switch[aria-pressed="true"] .track{background:color-mix(in srgb,var(--accent) 25%,transparent);border-color:var(--accent)}
 .switch[aria-pressed="true"] .track::after{transform:translateX(15px);background:var(--accent)}
 .switch:disabled{opacity:.4;cursor:not-allowed}
 .stop{background:var(--danger);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:650}
@@ -94,8 +96,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minm
 .state.awake{color:var(--accent);border-color:var(--line2);box-shadow:0 0 18px var(--glow)}.state.awake::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
 .state.warn{color:var(--warn)}.state.warn::before{background:var(--warn)}
 .state.danger{color:var(--danger)}.state.danger::before{background:var(--danger)}
-body.awake .video{border-color:var(--line2);box-shadow:0 0 0 1px rgba(56,189,248,.18),0 0 34px rgba(56,189,248,.14)}
-@media(prefers-reduced-motion:no-preference){.video.flash{animation:flash .9s ease-out}@keyframes flash{0%{box-shadow:0 0 0 2px var(--accent),0 0 70px var(--glow)}100%{box-shadow:0 0 0 1px rgba(56,189,248,.18),0 0 34px rgba(56,189,248,.14)}}}
+body.awake .video{border-color:var(--line2);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent),0 0 34px color-mix(in srgb,var(--accent) 14%,transparent)}
+@media(prefers-reduced-motion:no-preference){.video.flash{animation:flash .9s ease-out}@keyframes flash{0%{box-shadow:0 0 0 2px var(--accent),0 0 70px var(--glow)}100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent),0 0 34px color-mix(in srgb,var(--accent) 14%,transparent)}}}
 #notice{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:9;max-width:min(560px,86%);padding:10px 16px;border-radius:10px;background:rgba(40,12,16,.92);border:1px solid var(--danger);font-size:13px;text-align:center}
 #gesture-bar{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:9;min-width:240px;padding:10px 16px;border-radius:10px;background:rgba(3,6,14,.9);border:1px solid var(--line2);font-size:13px}
 #gesture-bar i{display:block;height:3px;border-radius:2px;background:var(--raise);margin-top:8px;overflow:hidden}
@@ -144,7 +146,7 @@ body:not(.phone) .video.s2d #ghost{transform:translate(calc(222px - 100cqw),calc
 .panel{grid-column:2;grid-row:1;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(120,210,255,.07);transition:transform .6s var(--ease),opacity .45s var(--ease),border-color .5s,box-shadow .5s,visibility 0s linear 0s}
 .panel.out{transform:translateX(calc(100% + 40px));opacity:0;visibility:hidden;pointer-events:none;transition:transform .6s var(--ease),opacity .45s var(--ease),visibility 0s linear .6s}
 .side{display:grid;grid-template-rows:minmax(0,1fr)}
-body.show .side{border-color:var(--line2);box-shadow:inset 0 1px 0 rgba(120,210,255,.1),0 0 40px rgba(56,189,248,.1)}
+body.show .side{border-color:var(--line2);box-shadow:inset 0 1px 0 rgba(120,210,255,.1),0 0 40px color-mix(in srgb,var(--accent) 10%,transparent)}
 .view{grid-area:1/1;display:flex;flex-direction:column;min-height:0;transition:opacity .45s var(--ease),transform .55s var(--ease),visibility 0s linear 0s}
 .view-show{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(16px) scale(.985);overflow-y:auto;transition:opacity .45s var(--ease),transform .55s var(--ease),visibility 0s linear .55s}
 body.show .view-normal{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-16px) scale(.985);transition:opacity .45s var(--ease),transform .55s var(--ease),visibility 0s linear .55s}
@@ -162,14 +164,14 @@ summary:hover{color:var(--text)}
 details ul{list-style:none;padding:12px 20px;border-bottom:1px solid var(--line);line-height:1.95}
 details li b{display:inline-block;width:44px;color:var(--text);font-weight:500}
 .assistant{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 20px;border:0;transition:box-shadow .5s,background .5s}
-body.awake .assistant{background:linear-gradient(180deg,rgba(56,189,248,.06),transparent 55%);box-shadow:inset 2px 0 0 var(--accent)}
+body.awake .assistant{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 6%,transparent),transparent 55%);box-shadow:inset 2px 0 0 var(--accent)}
 .assistant .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .assistant .head h2{margin:0}
 #vstatus{font-size:12px;color:var(--dim)}
 body.awake #vstatus{color:var(--accent)}
 .tbox{font-size:15px;line-height:1.5;word-break:break-word;min-height:44px;padding:4px 8px;margin:0 -8px;border-radius:6px;transition:background .4s}
-.tbox mark{background:rgba(56,189,248,.28);color:#fff;border-radius:3px;padding:0 3px}
-.tbox.hl{background:rgba(56,189,248,.14);box-shadow:inset 2px 0 0 var(--accent)}
+.tbox mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:#fff;border-radius:3px;padding:0 3px}
+.tbox.hl{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
 .assistant.dim .tbox{color:var(--dim)}
 .assistant.locked{opacity:.5}
 #hearing{min-height:18px;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -189,15 +191,15 @@ body.awake #vstatus{color:var(--accent)}
 .chip{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
 .chip button{background:none;border:0;padding:8px 10px;font-size:13px}
 .chip button:first-child{flex:1;text-align:left}
-.chip button:hover{background:rgba(56,189,248,.14);color:var(--accent)}
+.chip button:hover{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 .chip button+button{border-left:1px solid var(--line);color:var(--dim);width:34px}
 #seq{list-style:none;display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 #seq li{display:grid;grid-template-columns:22px 1fr auto auto auto;gap:6px;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}
-#seq li.on{border-color:var(--accent);background:rgba(56,189,248,.12);box-shadow:0 0 14px var(--glow)}
+#seq li.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:0 0 14px var(--glow)}
 #seq li.empty{display:block;color:var(--dim);border-style:dashed}
 #seq .n{font-family:var(--mono);color:var(--dim);font-size:12px}
 #seq button{background:none;border:0;color:var(--dim);width:26px;height:26px;border-radius:6px}
-#seq button:hover{background:rgba(56,189,248,.14);color:var(--accent)}
+#seq button:hover{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 .ctlrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .ctlrow select{background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:7px 8px;font-size:13px}
 .recstat{font-size:12px;color:var(--dim);margin-top:4px;min-height:18px}
@@ -218,7 +220,7 @@ body.awake #vstatus{color:var(--accent)}
 .hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .hist:empty{display:none}
 .hist button{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line2);background:none;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--dim)}
-.hist button:hover{border-color:var(--accent);color:var(--accent);background:rgba(56,189,248,.1)}
+.hist button:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 #sign-list li{display:grid;grid-template-columns:34px 1fr;gap:6px}
 #sign-list li b{width:auto;font-family:var(--mono)}
 #sign-list li span:last-child{color:var(--text)}
@@ -285,7 +287,7 @@ body.phone #phone-ui{display:block;position:fixed;inset:0;z-index:20;pointer-eve
 #phone-ui>*{pointer-events:auto}
 body.phone #aura{display:block}
 
-#hub-orb{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:radial-gradient(circle at 50% 30%,#0b1f45,#010617 72%);display:grid;place-items:center;box-shadow:0 0 16px rgba(56,189,248,.16)}
+#hub-orb{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);background:radial-gradient(circle at 50% 30%,#0b1f45,#010617 72%);display:grid;place-items:center;box-shadow:0 0 16px color-mix(in srgb,var(--accent) 16%,transparent)}
 #hub-orb i{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
 body.awake #hub-orb{box-shadow:0 0 22px var(--glow)}
 #p-stop{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;height:44px;min-width:68px;padding:0 16px;border-radius:22px;border:0;background:var(--danger);color:#fff;font-weight:650}
@@ -293,7 +295,7 @@ body.awake #hub-orb{box-shadow:0 0 22px var(--glow)}
 #p-cluster{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 158px);display:flex;flex-direction:column;gap:10px}
 body.pm #p-cluster{display:none}
 .fab{width:46px;height:46px;border-radius:50%;background:rgba(1,6,23,.78);backdrop-filter:blur(8px);border:1px solid var(--line2);display:grid;place-items:center;color:var(--text)}
-.fab[aria-pressed="true"]{background:rgba(56,189,248,.22);border-color:var(--accent);color:var(--accent)}
+.fab[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--accent)}
 .fab[hidden]{display:none}
 #pdock{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 90px)}
 #ptoast{align-self:center;max-width:100%;padding:8px 14px;border-radius:14px;background:rgba(1,6,23,.9);backdrop-filter:blur(10px);border:1px solid var(--line2);font-size:13px;line-height:1.4;max-height:4.3em;overflow:hidden;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .25s,transform .25s}
@@ -307,7 +309,7 @@ body.pm #p-cluster{display:none}
 body.awake #pill .mark{box-shadow:0 0 12px var(--glow)}
 #pill input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:16px;color:var(--text)}
 #pill input::placeholder{color:#5d7399}
-.pbtn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(56,189,248,.12);color:var(--accent);display:grid;place-items:center;flex:none}
+.pbtn{width:40px;height:40px;border-radius:50%;border:0;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);display:grid;place-items:center;flex:none}
 .pbtn[aria-pressed="true"]{background:var(--accent);color:#021423;box-shadow:0 0 14px var(--glow)}
 
 /* offline / show mode on phones: 2D hand on top, gestures on the bottom */
@@ -330,16 +332,16 @@ body.pm #pm-bottom{display:block}
 .hscroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .hscroll::-webkit-scrollbar{display:none}
 .hscroll button{flex:none;padding:9px 14px;border-radius:999px;border:1px solid var(--line2);background:none;font-size:13px}
-.hscroll button:active{background:rgba(56,189,248,.2)}
+.hscroll button:active{background:color-mix(in srgb,var(--accent) 20%,transparent)}
 .pm-ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .pm-ctl button{padding:10px 4px;font-size:12.5px}
 
 /* wake aura: a travelling cyan to blue ring around the screen edge */
 #aura{position:fixed;inset:0;z-index:120;pointer-events:none;opacity:0;padding:5px;border-radius:34px;
-  background:conic-gradient(from var(--a),#38bdf8,#4b87ff,#b6f0ff,#3ddc97,#38bdf8);
+  background:conic-gradient(from var(--a),var(--accent),var(--blue),#b6f0ff,#3ddc97,var(--accent));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
-  filter:drop-shadow(0 0 12px rgba(56,189,248,.75))}
+  filter:drop-shadow(0 0 12px color-mix(in srgb,var(--accent) 75%,transparent))}
 @keyframes auraspin{to{--a:360deg}}
 @keyframes aurain{0%{opacity:0}14%{opacity:1}62%{opacity:.95}100%{opacity:0}}
 #aura.on{animation:aurain 2.6s ease-out forwards,auraspin 1.8s linear 1}
@@ -351,16 +353,16 @@ body.listening #aura:not(.on){opacity:.5;animation:auraspin 5s linear infinite}
 body.phone #hub{display:flex}
 #hub.open{clip-path:circle(160vmax at 50% 34px);opacity:1;visibility:visible}
 @media(prefers-reduced-motion:no-preference){#hub{transition:clip-path .6s var(--ease),opacity .35s,visibility 0s linear .6s}#hub.open{transition:clip-path .6s var(--ease),opacity .35s,visibility 0s}}
-.hub-bar{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 18px 12px;border-bottom:1px solid rgba(70,190,255,.2);flex:none}
+.hub-bar{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 18px 12px;border-bottom:1px solid color-mix(in srgb,var(--accent) 20%,transparent);flex:none}
 .hub-bar strong{font-size:17px;font-weight:650}
 .hub-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 18px calc(env(safe-area-inset-bottom) + 32px)}
-.hub-sec{padding:22px 0;border-bottom:1px solid rgba(70,190,255,.14)}
+.hub-sec{padding:22px 0;border-bottom:1px solid color-mix(in srgb,var(--accent) 14%,transparent)}
 .hub-sec h3{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:14px}
 #hub-hw .shelf-grid{grid-template-columns:1fr;gap:26px}
 .act-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.act{min-height:60px;border-radius:14px;border:1px solid rgba(70,190,255,.28);background:rgba(8,24,60,.45);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:8px 14px;text-align:left;font-size:14px;font-weight:600;background-repeat:no-repeat;background-size:0 100%;background-image:linear-gradient(90deg,rgba(56,189,248,.4),rgba(56,189,248,.4))}
+.act{min-height:60px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);background:rgba(8,24,60,.45);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:8px 14px;text-align:left;font-size:14px;font-weight:600;background-repeat:no-repeat;background-size:0 100%;background-image:linear-gradient(90deg,color-mix(in srgb,var(--accent) 40%,transparent),color-mix(in srgb,var(--accent) 40%,transparent))}
 .act small{font-weight:400;font-size:12px;color:var(--dim)}
-.act[aria-pressed="true"]{background-color:rgba(56,189,248,.18);border-color:var(--accent);color:var(--accent)}
+.act[aria-pressed="true"]{background-color:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent)}
 .act.danger{border-color:var(--danger);color:#ff8a94}
 .act.danger[aria-pressed="true"]{background-color:var(--danger);color:#fff}
 .act:disabled{opacity:.4}
@@ -369,8 +371,8 @@ body.phone #hub{display:flex}
 .rows{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;font-size:14px;margin-bottom:14px}
 .rows dt{color:var(--dim)}.rows dd{text-align:right;font-family:var(--mono)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-.seg button{padding:12px 6px;border-radius:12px;border:1px solid rgba(70,190,255,.28);background:none;font-size:13px}
-.seg button[aria-pressed="true"]{background:rgba(56,189,248,.18);border-color:var(--accent);color:var(--accent)}
+.seg button{padding:12px 6px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);background:none;font-size:13px}
+.seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent)}
 #hub .hist button{padding:7px 14px;font-size:13px;max-width:220px}
 #hub .switch{padding:6px 0}
 .hub-note{font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px}
@@ -383,24 +385,70 @@ body.phone #hub{display:flex}
 body.nomirror #twin,body.nomirror #phantom-fx{transform:none}
 .video.hide-cam #twin,.video.hide-cam #phantom-fx,body.pm .video.twin-on #twin,body.pm #phantom-fx{opacity:0!important;visibility:hidden!important}
 body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left:12px}
-.shelf-mods{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:4px;padding-top:18px;border-top:1px solid var(--line);background:linear-gradient(180deg,rgba(5,5,5,.55),transparent)}
+.shelf-mods{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:22px 28px;margin-top:0;padding-top:18px;border-top:1px solid var(--line);background:linear-gradient(180deg,rgba(5,5,5,.55),transparent)}
 #hub-hw .shelf-mods{grid-template-columns:1fr;gap:22px}
 @media(max-width:900px){.shelf-mods{grid-template-columns:1fr}}
 .modbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .modbtns .ghostbtn{padding:6px 12px;font-size:12px}
-#hs-key{color:#4285F4;font-family:var(--mono)}
+#hs-key{color:#4285F4;font-weight:600;white-space:nowrap}
+#pill:focus-within{outline:2px solid rgba(66,133,244,.75);outline-offset:2px}
 #op-badge{cursor:pointer;font-family:var(--mono);font-size:12px;letter-spacing:.05em;background:rgba(5,5,5,.85)}
 #op-badge.op{color:#4285F4;border-color:rgba(66,133,244,.6)}#op-badge.op::before{background:#4285F4;box-shadow:0 0 8px #4285F4}
 #op-badge.guest{color:#FF3344;border-color:rgba(255,51,68,.6)}#op-badge.guest::before{background:#FF3344;box-shadow:0 0 8px #FF3344}
 #op-badge.cal{color:var(--warn);border-color:var(--warn)}#op-badge.cal::before{background:var(--warn)}
-@media(min-width:901px){#shelf.open{max-height:780px}}
+@media(min-width:901px){#shelf.open{max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}}   /* never taller than the window: scrolls instead of clipping */
 /* offline mode on phones: the 3D hand replaces the 2D hand (show mode keeps the 2D hand) */
 body.pm.p3d #ghost{opacity:0!important;visibility:hidden!important}
 body.pm.p3d #s3d{opacity:1;visibility:visible;right:auto;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(72vw,300px);height:min(36vh,300px)}
 body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
+
+.bg-glow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bg-glow i{position:absolute;inset:0;transition:opacity var(--theme-ms) ease}
+.bg-glow .gb{background:radial-gradient(1100px 520px at 72% -12%,rgba(56,189,248,.07),transparent 62%)}
+.bg-glow .gg{background:radial-gradient(1100px 520px at 72% -12%,rgba(74,222,128,.07),transparent 62%);opacity:0}
+:root[data-ui="JARVIS"] .bg-glow .gb{opacity:0}
+:root[data-ui="JARVIS"] .bg-glow .gg{opacity:1}
+/* ===== UI modes: LIVE (blue), JARVIS (green, voice first), SLEEP (dimmed standby) =====
+   Only opacity, transform and colour custom properties are animated, so the hand tracking and rendering are not slowed down. */
+:root{--theme-steps:10;transition:--accent var(--theme-ms) steps(var(--theme-steps),end),--blue var(--theme-ms) steps(var(--theme-steps),end)}   /* about 11 repaints a second, not 60: each step changes a colour channel by < 10, so it still reads as smooth */
+:root[data-ui="JARVIS"]{--accent:#4ade80;--blue:#22c55e}
+.sleep-dim{position:fixed;left:0;right:0;bottom:0;top:56px;background:#02050b;opacity:0;pointer-events:none;z-index:15;transition:opacity 1.2s var(--ease)}   /* dims the view without fading the whole live-video group */
+body.phone .sleep-dim{top:0}
+:root[data-ui="SLEEP"] .sleep-dim{opacity:.34}
+.mode-chip{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--raise);color:var(--accent);font:600 11px/1 var(--mono);letter-spacing:.14em;transition:opacity .4s var(--ease)}
+.mode-chip i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+.mode-chip[data-mode="SLEEP"]{color:var(--dim)}
+.mode-chip:hover{border-color:var(--accent)}
+.jarvis-stage{position:absolute;inset:0;z-index:4;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(16px,3cqw,40px);padding:clamp(20px,4cqw,44px);align-items:center;
+  background:radial-gradient(80% 70% at 28% 42%,rgba(74,222,128,.10),transparent 70%),#02050b;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s var(--ease),visibility 0s linear .55s}
+:root[data-ui="JARVIS"]:not(.cam-peek) .jarvis-stage{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+.j-left,.j-right{opacity:0;will-change:transform,opacity;transition:transform .8s var(--ease),opacity .6s var(--ease)}
+.j-left{transform:translateX(-44px)}
+.j-right{transform:translateX(44px)}
+:root[data-ui="JARVIS"]:not(.cam-peek) .j-left,:root[data-ui="JARVIS"]:not(.cam-peek) .j-right{opacity:1;transform:none;transition-delay:.12s}
+.j-kicker{font:600 12px/1 var(--mono);letter-spacing:.24em;color:var(--accent);margin-bottom:16px}
+.j-heard{font-size:clamp(22px,4.2cqw,40px);line-height:1.2;font-weight:600;word-break:break-word}
+.j-hearing{margin-top:12px;font:13px/1.4 var(--mono);color:var(--accent);opacity:.8}
+.j-reply{margin-top:16px;font-size:clamp(15px,2.3cqw,22px);line-height:1.5;color:var(--dim);white-space:pre-wrap;max-height:46cqh;overflow:auto;border-left:2px solid var(--accent);padding-left:14px}
+.j-right .sec{border:0;padding:0}
+.j-right #joints{margin-top:6px}
+#peek-close{position:absolute;top:16px;right:16px;z-index:9;padding:7px 14px;border-radius:999px;border:1px solid var(--line2);background:rgba(3,6,14,.85);color:var(--text);font-size:12px}
+#peek-close:hover{border-color:var(--accent)}
+:root[data-ui="JARVIS"] #show-overlay{opacity:0!important;visibility:hidden!important}
+.view-normal>details:first-of-type{transition:opacity .35s var(--ease),transform .35s var(--ease)}
+:root.j-guide-off .view-normal>details:first-of-type{opacity:0;transform:translateY(-8px);pointer-events:none}
+:root.j-guide-gone .view-normal>details:first-of-type{display:none}
+:root[data-ui="JARVIS"] .assistant .tbox,:root[data-ui="JARVIS"] .assistant .rbox,:root[data-ui="JARVIS"] .assistant #hearing{display:none}
+body.phone .jarvis-stage{grid-template-columns:1fr;align-content:center;gap:24px;overflow:auto;padding:calc(env(safe-area-inset-top) + 76px) 20px calc(env(safe-area-inset-bottom) + 150px)}
+body.phone .j-reply{max-height:30vh}
+body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
+@media(prefers-reduced-motion:reduce){.j-left,.j-right{transform:none!important;transition-duration:.01ms!important}:root{transition:none}}
 </style>
 </head>
 <body>
+<div class="bg-glow" aria-hidden="true"><i class="gb"></i><i class="gg"></i></div>
+<div class="sleep-dim" aria-hidden="true"></div>
 <div id="home">
   <h1>Animus</h1>
   <p>Control a robotic hand with your own. Hand tracking, voice, and a live link to the arm.</p>
@@ -414,6 +462,7 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
     <div class="status"><i class="dot" id="bt-dot"></i><span id="bt-txt">Arm not connected</span></div>
     <div class="status"><i class="dot" id="wake-dot"></i><span id="wake-txt">Wake word off</span></div>
     <div class="actions">
+      <button class="mode-chip" id="mode-chip" type="button" data-mode="LIVE" title="Click, or press J, to switch Jarvis mode on or off" aria-label="Interface mode LIVE. Press to start Jarvis mode."><i aria-hidden="true"></i><span id="mode-chip-txt">LIVE</span></button>
       <button class="switch" id="offlinebtn" type="button" aria-pressed="false" title="Test or demo offline mode"><span class="track"></span><span>Offline</span></button>
       <button class="switch" id="showmode" type="button" aria-pressed="false" title="Pose runner and live record"><span class="track"></span><span>Show mode</span></button>
       <button class="switch" id="mirror" type="button" aria-pressed="false"><span class="track"></span><span>Mirror</span></button>
@@ -442,6 +491,7 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
         <h2>Tuning</h2>
         <div class="slider"><label for="sens">Sensitivity</label><output id="sens-v">1.0×</output><input type="range" id="sens" min="1" max="10" step="1" value="5"></div>
         <div class="slider"><label for="smo">Smoothness</label><output id="smo-v">65%</output><input type="range" id="smo" min="0" max="90" step="5" value="65"></div>
+        <div class="slider"><label for="grip">Grip limit</label><output id="grip-v">100%</output><input type="range" id="grip" min="30" max="100" step="5" value="100"></div>
         <button class="switch" id="whip-toggle" type="button" aria-pressed="true" title="Flash green and wave slowly when the hand moves up and down very fast"><span class="track"></span><span>Hand-whip guard</span></button>
         <p class="note">A very fast up and down hand motion flashes the screen green and runs a slow wave for 3 seconds.</p>
       </div>
@@ -480,7 +530,17 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
           <button class="switch" id="trk-auto" type="button" aria-pressed="true"><span class="track"></span><span>Auto speed-up</span></button>
           <button class="switch" id="trk-acc" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>High accuracy</span></button>
           <button class="switch" id="trk-crowd" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Ignore bystanders</span></button>
-          <p class="note">Auto speed-up lowers the quality tier if frames per second stay low. High accuracy and Ignore bystanders (tracks two hands) are more precise but slower, so they are off by default.</p>
+          <button class="switch" id="trk-attract" type="button" aria-pressed="true" style="margin-top:6px"><span class="track"></span><span>Idle demo moves the arm</span></button>
+          <p class="note">Auto speed-up lowers the quality if frames per second stay low. High accuracy and Ignore bystanders (tracks two hands) are more precise but slower.</p>
+        </div>
+        <div>
+          <h2>Session log</h2>
+          <dl class="kv"><dt>Recorded</dt><dd id="log-state">Nothing yet</dd></dl>
+          <div class="modbtns">
+            <button class="ghostbtn" id="log-dl" type="button">Download CSV</button>
+            <button class="ghostbtn" id="log-clear" type="button">Clear</button>
+          </div>
+          <p class="note">While a hand is in view or a pose is playing, this saves your finger angles, what was sent to the arm, frame rate and delay ten times a second (the last ten minutes). Open the CSV in a spreadsheet to graph how closely the arm follows you.</p>
         </div>
       </div>
     </div>
@@ -489,10 +549,15 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
   <main>
     <section class="stage">
       <div class="video" id="video">
-        <video id="webcam" playsinline muted></video>
-        <canvas id="out" width="1280" height="720"></canvas>
+        <video id="webcam" playsinline muted aria-label="Live camera"></video>
+        <canvas id="out" width="1280" height="720" aria-hidden="true"></canvas>
         <div class="pills"><div class="state" id="state">Asleep</div><div class="state warn" id="netchip" hidden>Offline mode</div><button class="state" id="op-badge" type="button" hidden title="Click to toggle Operator override (Ctrl+Shift+O)"></button></div>
         <div id="notice" hidden></div>
+        <div class="jarvis-stage" id="jarvis-stage" role="region" aria-label="Jarvis">
+          <div class="j-left" id="j-left"><div class="j-kicker">JARVIS</div><div class="j-heard" id="j-heard" aria-live="polite"></div><div class="j-hearing" id="j-hearing" hidden></div><div class="j-reply" id="j-reply" aria-live="polite" hidden></div></div>
+          <div class="j-right" id="j-right"><div id="j-slot"></div></div>
+        </div>
+        <button id="peek-close" type="button" hidden>Hide camera</button>
         <div id="gesture-bar" hidden><span id="gesture-txt"></span><i><b id="gesture-fill"></b></i></div>
         <canvas id="ghost" width="600" height="680" data-open="0" aria-hidden="true" aria-label="2D hand showing the filtered servo output"></canvas>
         <canvas id="s3d" aria-label="3D hand that follows your hand. Drag to rotate, double-click to reset."></canvas>
@@ -1561,6 +1626,8 @@ const GHOST_ON_REQUEST = true;     // false = the 2D hand is always visible
 const PEACE_FRAMES = 3, PEACE_COOLDOWN_MS = 1500, GESTURE_BLOCK_MS = 1200;
 const LAT_TARGET_MS = 100, HIST = 60;
 const OVERLAY_MAX = 960;           // widest the skeleton overlay canvas gets
+let ACC_RGB = '56,189,248', ACC_HEX = '#38bdf8';      // the accent as the canvases draw it: follows the theme while it fades
+const rootEl = document.documentElement;
 const TOUCH_MIN_SCORE = 0.75;      // a hand frame resets the idle timer / leaves the idle demo only above this handedness confidence
 const BLE_WRITE_TIMEOUT_MS = 1500; // a Bluetooth write that has not settled by now is treated as failed so bleBusy cannot stick
 const CORE_TIMEOUT_MS = 25000, ARMED_MS = 8000;
@@ -1583,7 +1650,7 @@ let awake = false, estop = false, mirror = false, attract = false, animating = f
 let showMode = false, offlineForced = false, netDown = !navigator.onLine, trackingOff = false;
 let locked = store.get('locked', '0') === '1';
 let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
-let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gain = 1, alpha = 0.35;
+let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gripPct = +store.get('grip', 100), gain = 1, alpha = 0.35;
 const smooth = {thumb:180, index:180, middle:180, ring:180, pinky:180};   // filtered output (what the arm gets)
 const raw = {...smooth};                                                  // unfiltered tracking
 const disp = {...smooth};                                                 // what the on-screen hands show (frozen during the emergency stop)
@@ -1608,7 +1675,7 @@ let camFacing = 'user', camStream = null, torchOK = false, torchOn = false, view
 let keepOn = store.get('keepon', '1') === '1', wakeLock = null, wsRetryT = null;
 const phoneActive = () => layoutPref === 'phone' || (layoutPref === 'auto' && mqPhone.matches);
 let ghostAuto = false, ghostAutoT = null, ghostBeforeShow = false;
-let bleWanted = false, battWarned = false, lastFrameAt = 0, camRetryAt = -1e9;   // -1e9: the first stall may be retried straight away
+let bleWanted = false, battWarned = false, lastFrameAt = 0, gotFrame = false, camRetryAt = -1e9;   // -1e9: the first stall may be retried straight away
 const stats = {fps: 0, lat: 0, msgs: 0};
 const latHist = [], linkHist = [];
 let latSrc = 'VISION', lastHandAt = 0;
@@ -1623,10 +1690,12 @@ function applySliders() {
   alpha = 1 - smoothPct / 100;            // 0% = raw, 90% = very smooth
   $('sens-v').textContent = gain.toFixed(1) + '×';
   $('smo-v').textContent = smoothPct + '%';
+  $('grip-v').textContent = gripPct + '%';
 }
-$('sens').value = sens; $('smo').value = smoothPct; applySliders();
+$('sens').value = sens; $('smo').value = smoothPct; $('grip').value = gripPct; applySliders();
 $('sens').oninput = e => { sens = +e.target.value; store.set('sens', sens); applySliders(); };
 $('smo').oninput = e => { smoothPct = +e.target.value; store.set('smo', smoothPct); applySliders(); };
+$('grip').oninput = e => { gripPct = +e.target.value; store.set('grip', gripPct); applySliders(); };
 $('shelf-tab').onclick = () => {
   const open = $('shelf').classList.toggle('open');
   $('shelf-tab').setAttribute('aria-expanded', open);
@@ -1687,7 +1756,7 @@ function drawSpark() {
   c.strokeStyle = 'rgba(127,147,181,.45)'; c.lineWidth = 1; c.setLineDash([3, 3]);
   c.beginPath(); c.moveTo(0, y(LAT_TARGET_MS)); c.lineTo(W, y(LAT_TARGET_MS)); c.stroke(); c.setLineDash([]);
   if (latHist.length < 2) return;
-  c.strokeStyle = latHist[latHist.length - 1] > LAT_TARGET_MS ? '#ff3344' : '#38bdf8'; c.lineWidth = 1.6; c.lineJoin = 'round';
+  c.strokeStyle = latHist[latHist.length - 1] > LAT_TARGET_MS ? '#ff3344' : ACC_HEX; c.lineWidth = 1.6; c.lineJoin = 'round';
   c.beginPath();
   latHist.forEach((v, i) => { const x = W - (latHist.length - 1 - i) / (HIST - 1) * W; i ? c.lineTo(x, y(v)) : c.moveTo(x, y(v)); });
   c.stroke();
@@ -1757,7 +1826,7 @@ function drawGhost() {
   if (!ghostWanted() && !document.body.classList.contains('pm') && !document.body.classList.contains('show')) return;
   const g = ghostCtx;
   g.setTransform(4, 0, 0, 4, 0, 0); g.clearRect(0, 0, 150, 170);
-  const col = estop ? '#FF3344' : locked ? '#FFB020' : '#38bdf8';
+  const col = estop ? '#FF3344' : locked ? '#FFB020' : ACC_HEX;
   syncDisp();
   const tracking = !estop && performance.now() - lastHandAt < 300;
   drawHandShape(g, tracking ? raw : disp, 'rgba(255,51,68,.55)', true);
@@ -1849,7 +1918,7 @@ function render3D(c) {
   syncDisp();
   const now = performance.now(), halted = estop, live = !halted && now - last3dAt < 400 && !busy() && pts3D;
   const pts = live ? pts3D : synth3D(disp);
-  const rgb = halted ? '255,77,94' : '56,189,248';
+  const rgb = halted ? '255,77,94' : ACC_RGB;
   const ids = [0, 5, 9, 13, 17], cen = [0, 1, 2].map(k => ids.reduce((s, i) => s + pts[i][k], 0) / ids.length);
   const sway = live || halted || reducedMotion || now - view3.userAt < 4000 ? 0 : Math.sin(now / 1600) * 0.18;
   const cy = Math.cos(view3.yaw + sway), sy = Math.sin(view3.yaw + sway), cp = Math.cos(view3.pitch), sp = Math.sin(view3.pitch);
@@ -1861,7 +1930,7 @@ function render3D(c) {
   });
   const dpr = W / (c.clientWidth || W);
   // floor rings
-  g.strokeStyle = 'rgba(70,190,255,.14)'; g.lineWidth = dpr;
+  g.strokeStyle = 'rgba(' + ACC_RGB + ',.14)'; g.lineWidth = dpr;
   for (let r = 1; r <= 3; r++) { g.beginPath(); g.ellipse(W / 2, H * 0.9, W * 0.12 * r, W * 0.035 * r, 0, 0, 7); g.stroke(); }
   // palm
   g.beginPath(); [0, 1, 5, 9, 13, 17].forEach((i, j) => j ? g.lineTo(Q[i][0], Q[i][1]) : g.moveTo(Q[i][0], Q[i][1])); g.closePath();
@@ -1916,7 +1985,7 @@ function updateLayout() {
   $('side').classList.toggle('out', off && !showMode);
   $('hand3d').classList.toggle('out', !(off && !showMode));
   const stage = !ph && showMode;                 // show mode: 2D hand slides left, 3D hand on the right, camera fades out
-  v.classList.toggle('s2d', stage); v.classList.toggle('hide-cam', stage);
+  v.classList.toggle('s2d', stage); v.classList.toggle('hide-cam', stage || jarvisHidesCam());
   $('netchip').hidden = !off;
   $('offlinebtn').setAttribute('aria-pressed', off);
   $('showmode').setAttribute('aria-pressed', showMode);
@@ -1934,6 +2003,7 @@ function setOffline(on) {
 }
 $('offlinebtn').onclick = () => setOffline(!offlineForced);
 function setShowMode(on) {
+  if (on && ui.mode === 'JARVIS') setUiMode('LIVE', 'show mode');      // show mode has its own stage
   if (on && locked) { toast('Locked. Show ✌ to unlock first.'); return; }
   if (showMode === on) return;
   showMode = on;
@@ -2057,7 +2127,7 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const words = t.split(' ').length;
@@ -2065,6 +2135,12 @@ function localIntent(t) {                 // commands the screen can run itself;
     if (/\b(stop|cancel|quit|end|exit)\b/.test(t)) return rpsCancel() ? 'Game cancelled.' : 'No game is running.';
     return rpsStart();
   }
+  if (SLEEP_RE.test(t)) { goToSleep('voice'); return 'Going to sleep.'; }
+  if (JARVIS_ON_RE.test(t)) return jarvisOnReply();
+  if (t === 'mode' && ui.mode === 'JARVIS') return 'Jarvis mode is on.';       // what is left of “Jarvis mode” after the wake word
+  if (JARVIS_OFF_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'Jarvis mode is not on.'; setUiMode('LIVE', 'command'); return 'Back to the normal view.'; }
+  if (CAM_SHOW_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'The camera is already showing.'; setPeek('manual', true, PEEK_MS); return 'Here is the camera. Say hide camera when you are done.'; }
+  if (CAM_HIDE_RE.test(t)) { if (!ui.peek.has('manual')) return ui.mode === 'JARVIS' ? 'The camera is already hidden.' : 'The camera is showing.'; setPeek('manual', false); return 'Camera hidden.'; }
   if (new RegExp(`\\b(hide|close|remove|dismiss)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (showMode) return 'Both hands stay on screen in show mode. Exit show mode first.'; setGhost(false); return 'Hiding the 2D hand.'; }
   if (new RegExp(`\\b(show|display|open|bring up|turn on)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (isOffline() && !showMode) return 'Offline mode shows the 3D hand only.'; setGhost(true); return 'Showing the 2D hand.'; }
   if (/\boffline\b/.test(t)) { const off = /\b(off|exit|leave|disable|stop|end)\b/.test(t); setOffline(!off); return off ? 'Offline mode off.' : 'Offline mode on. The 3D hand is live.'; }
@@ -2076,7 +2152,6 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/\bplay\b.*\b(recording|clip)\b/.test(t)) return playClip() ? 'Playing the recording.' : 'There is no recording yet.';
   if (/\bplay\b.*\b(sequence|routine)\b|\brun (the )?sequence\b/.test(t)) { if (!showMode) setShowMode(true); return playSeq() ? 'Playing the sequence.' : 'The sequence is empty.'; }
   if (/\b(lock|lock down)\b/.test(t) && words <= 4) { playSleepAnimation(() => setLocked(true)); return 'Locking.'; }
-  if (/\b(sleep|goodnight|good night|standby)\b/.test(t) && words <= 5) { playSleepAnimation(() => setAwake(false)); return 'Going to sleep.'; }
   if (/\bmirror(ing)?\b/.test(t)) { const off = /\b(off|stop|disable)\b/.test(t); setMirror(!off); return off ? 'Mirror off.' : (estop ? 'Mirror stays off while the emergency stop is active.' : 'Mirror on. The arm follows your hand.'); }
   if (/\b(emergency stop|e stop|estop|halt|stop everything|stop the (hand|arm))\b/.test(t)) { setEstop(true); return 'Emergency stop. Press Resume on screen to clear it.'; }
   if (/\bresume\b/.test(t)) return estop ? 'For safety, clear the emergency stop with the Resume button.' : 'Nothing to resume.';
@@ -2120,7 +2195,7 @@ function runCommand(raw, source = 'typed') {
   $('reply').hidden = true; $('rp2').hidden = true; $('reply-src').hidden = true;
   pushHistory(raw.trim());
   const faq = isQuestion(t) ? animusFaq(t) : null;
-  const reply = faq !== null ? faq : localIntent(t);
+  const reply = faq !== null ? faq : JARVIS_RAW_RE.test(raw.trim().replace(/[.!?]+$/, '')) ? jarvisOnReply() : localIntent(t);      // normText drops "jarvis", so that word is checked on the raw text
   const out = reply !== null ? reply : smartLocal(t);
   if (out !== null) { setReply(out, 'local'); if (source === 'voice') speakLocal(out); return; }
   if (wsOpen()) {
@@ -2137,8 +2212,9 @@ function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value
 $('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2'));
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (FingerAngles.isCalibrating()) { FingerAngles.cancel(); toast('Calibration cancelled.'); return; }
-  if (rps.phase !== 'idle') { rpsCancel(); toast('Game cancelled.'); return; }
+  if (ui.peek.has('manual')) { e.preventDefault(); setPeek('manual', false); return; }
+  if (FingerAngles.isCalibrating()) { e.preventDefault(); FingerAngles.cancel(); toast('Calibration cancelled.'); return; }
+  if (rps.phase !== 'idle') { e.preventDefault(); rpsCancel(); toast('Game cancelled.'); return; }
   if (!$('hub').classList.contains('open')) setGhost(false);     // with the hub open, Escape only closes the hub and leaves the 2D hand alone
 });
 
@@ -2310,16 +2386,26 @@ $('bt-btn').onclick = async () => {
 
 /* ---------- Arm output: smoothing, rate limit, keepalive ---------- */
 let lastSent = null, lastSentAt = 0, overrideUntil = 0;   // overrideUntil: camera mirroring is held off until this time (the rock paper scissors throw sets it)
+// Grip limit: a soft end-stop. Fingers close normally until they reach the limit, then stop there (100% = no limit).
+function limitGrip(a) {
+  if (gripPct >= 100) return a;
+  const floor = 180 * (1 - gripPct / 100), o = {};
+  Object.keys(a).forEach(n => { o[n] = Math.max(a[n], floor); });
+  return o;
+}
 function emit(angles, minMs = SEND_MS, frameT0) {
   const now = performance.now();
   if (estop || locked || !bleChar || now - lastSentAt < minMs) return;
-  angles = OperatorHandshake.scaleAngles(angles);     // GUEST = half torque: closure is halved before it reaches the arm
+  angles = limitGrip(OperatorHandshake.scaleAngles(angles));     // GUEST = half torque, then the grip limit: what actually reaches the arm
   const changed = !lastSent || NAMES.some(n => Math.abs(angles[n] - lastSent[n]) > 1);
   if (!changed && now - lastSentAt < KEEPALIVE_MS) return;
   if (bleBusy) { pushLink(false); return; }
-  lastSent = {...angles}; lastSentAt = now;
+  const mine = lastSent = {...angles}; lastSentAt = now;
   bleWrite(NAMES.map(n => Math.round(angles[n])).join(',') + '\n')
-    .then(ok => { if (ok && frameT0) pushLat(performance.now() - frameT0, 'VISION→BLE'); });
+    .then(ok => {
+      if (!ok && lastSent === mine) lastSent = null;       // the arm did not get this one: the next tick sends it again, not the keepalive 250 ms later
+      if (ok && frameT0) pushLat(performance.now() - frameT0, 'VISION→BLE');
+    });
   wsSend({type: 'robot_hand_angles', data: angles});
 }
 function applyCommandPose(angles) {
@@ -2372,6 +2458,8 @@ function setAwake(on, notify = true) {
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
   if (!on) { setMirror(false); if (showMode) setShowMode(false); }
+  if (!on && ui.mode === 'JARVIS') setUiMode('SLEEP', 'asleep');     // the arm went to sleep (idle, lock or command): leave Jarvis
+  if (on && ui.mode === 'SLEEP') setUiMode('LIVE', 'awake');
   renderState();
   if (notify) wsSend({type: on ? 'wake' : 'sleep'});
 }
@@ -2404,6 +2492,8 @@ const busy = () => animating || run.playing;
 const rec = {phase: 'idle', start: 0, end: 0, dur: 5000, samples: [], timer: null};
 const rps = {phase: 'idle', timer: null, zero: 0, end: 0, robot: '', samples: [], speak: false, threw: false, score: {you: 0, me: 0, draw: 0}};   // rock paper scissors: idle | count | read | result
 let cmdSource = 'typed';
+const ui = {mode: 'LIVE', peek: new Map(), guideT: 0, backT: 0, themeRaf: 0, taskPeek: false};      // peek: reason -> auto-hide timer
+const jarvisHidesCam = () => ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek');
 
 function mixAngles(a, b, e) { const o = {}; NAMES.forEach(n => o[n] = a[n] + (b[n] - a[n]) * e); return o; }
 function sampleClip(samples, t) {
@@ -2654,7 +2744,7 @@ function srStart() {
     sr.onend = () => {
       srRunning = false;
       if (srBlocked || isOffline()) { srSync(); return; }
-      srRestart = setTimeout(srStart, Math.min(250 + srFails * 400, 3000));   // restart-safe: Chrome ends sessions on its own
+      srRestart = setTimeout(srStart, Math.min(250 + srFails * 400, srFails >= 6 ? 10000 : 3000));   // restart-safe: Chrome ends sessions on its own
     };
     sr.onerror = e => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { srBlocked = true; setWake('blocked'); toast('Microphone blocked. Allow it in the browser address bar to use the wake word.'); }
@@ -2672,6 +2762,7 @@ function onWakeHeard(hit) {
   armedUntil = performance.now() + ARMED_MS; setTimeout(renderState, ARMED_MS + 100);
   flashWake(); setAwake(true, false); touch();
   setTranscriptMarked(hit.toks, hit.i, hit.len); renderState();
+  if (wakeAtStart(hit)) enterJarvis('wake word');        // “Animus ...” / “Hey Animus ...”, not a name dropped mid-sentence
 }
 function onSpeech(e) {
   const now = performance.now();
@@ -2740,11 +2831,25 @@ function sizeCanvas() {
   const v = $('webcam'), c = $('out'), vw = v.videoWidth || 1280, vh = v.videoHeight || 720, k = Math.min(1, OVERLAY_MAX / Math.max(vw, vh));   // the overlay only holds lines, so it does not need the camera's resolution
   c.width = Math.round(vw * k); c.height = Math.round(vh * k);
 }
+function cameraProblem(err) {             // a plain-language reason and the fix, instead of the browser's error text
+  const n = err && err.name;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'The camera needs a secure page. Open this from localhost or an https address, then reload.';
+  if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') return 'Camera access was blocked. Allow it in the browser address bar, then reload.';
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'No camera was found. Plug one in, then reload.';
+  if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return 'The camera is busy in another app. Close that app, then reload.';
+  return 'The camera could not start (' + (err && err.message ? err.message : err) + '). Reload and try again.';
+}
 async function openCamera() {
   const video = $('webcam'), res = PERF[perf], portrait = phoneActive() && innerHeight > innerWidth;
   HandGate.reset();
   if (camStream) camStream.getTracks().forEach(t => t.stop());   // some phones cannot open two cameras at once
-  const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: camFacing, width: {ideal: portrait ? res.h : res.w}, height: {ideal: portrait ? res.w : res.h}, frameRate: {ideal: res.fps}}, audio: false});
+  const gum = v => navigator.mediaDevices.getUserMedia({video: v, audio: false});
+  let stream;
+  try { stream = await gum({facingMode: camFacing, width: {ideal: portrait ? res.h : res.w}, height: {ideal: portrait ? res.w : res.h}, frameRate: {ideal: res.fps}}); }
+  catch (e) {
+    if (!e || e.name !== 'OverconstrainedError') throw e;           // this camera refused the size or rate: take whatever it offers
+    try { stream = await gum({facingMode: camFacing}); } catch { stream = await gum(true); }
+  }
   camStream = stream; video.srcObject = stream;
   await new Promise(r => { video.onloadedmetadata = () => video.play().then(r, r); });
   const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities ? tr.getCapabilities() : {};
@@ -2767,7 +2872,7 @@ function setPerf(p, auto = false) {
   if (!PERF[p] || p === perf) return;
   perf = p; if (!auto) store.set('perf', p);        // an automatic step down is not remembered as your choice
   if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }
-  if (camStream) openCamera().catch(() => toast('The camera could not restart.'));
+  if (camStream) openCamera().catch(e => toast(cameraProblem(e)));
   syncPhoneUI();
   const label = {full: 'Full performance', balanced: 'Balanced', low: 'Low power'}[p];
   if (auto) toast('Tracking was slow, so I switched to ' + label + '. You can change this in Hardware and tuning.', 5000); else toast(label, 1800);
@@ -2844,7 +2949,7 @@ function updatePm() {                     // current gesture, hold progress and 
 function openHub() { $('hub').classList.add('open'); $('hub-orb').setAttribute('aria-expanded', 'true'); syncPhoneUI(); $('hub-close').focus({preventScroll: true}); }
 function closeHub() { $('hub').classList.remove('open'); $('hub-orb').setAttribute('aria-expanded', 'false'); }
 $('hub-orb').onclick = openHub; $('hub-close').onclick = closeHub;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHub(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) closeHub(); });
 function reconnectCore() {
   if (wsOpen()) { toast('Voice core already linked.'); return; }
   clearTimeout(wsRetryT); try { if (ws) { ws.onclose = null; ws.close(); } } catch {}
@@ -2860,6 +2965,7 @@ const HUB_ACTS = [
     fn: () => locked ? setLocked(false) : playSleepAnimation(() => setLocked(true))},
   {id: 'estop', label: () => estop ? 'Resume' : 'Emergency stop', sub: () => estop ? 'Tap to clear' : 'Halts the arm', on: () => estop, danger: true, fn: () => setEstop(!estop)},
   {id: 'show', label: () => 'Show mode', sub: () => showMode ? 'On' : 'Poses and record', on: () => showMode, fn: () => setShowMode(!showMode)},
+  {id: 'jarvis', label: () => 'Jarvis mode', sub: () => ui.mode === 'JARVIS' ? 'On, tap to sleep' : ui.mode === 'SLEEP' ? 'Sleeping' : 'Voice first', on: () => ui.mode === 'JARVIS', fn: () => ui.mode === 'JARVIS' ? goToSleep('hub') : enterJarvis('hub')},
   {id: 'mirror', label: () => 'Mirror mode', sub: () => mirror ? 'Arm follows you' : 'Off', on: () => mirror, fn: () => setMirror(!mirror)},
   {id: 'flip', label: () => 'Flip camera', sub: () => camFacing === 'user' ? 'Front camera' : 'Back camera', fn: flipCamera},
   {id: 'mview', label: () => 'Mirror view', sub: () => viewMirror ? 'On' : 'Off', on: () => viewMirror, fn: () => { viewMirror = !viewMirror; applyViewMirror(); }},
@@ -2925,6 +3031,8 @@ function renderSlide() {
   const dl = $('slide-body'); dl.replaceChildren();
   SLIDES[slideIdx][1]().forEach(([k, v]) => { dl.append(el('dt', k), el('dd', String(v))); });
 }
+let attractMoved = false;
+const attractMovesArm = () => store.get('attractArm', '1') === '1';      // the idle demo's slow breathing can be kept on screen only
 function startAttract() {
   attract = true; attractStart = performance.now(); slideIdx = 0;
   $('attract').hidden = false; renderSlide();
@@ -2936,14 +3044,15 @@ function startAttract() {
   breatheTimer = setInterval(() => {      // slow, small, low-rate: gentle on servos and battery
     const t = performance.now() - attractStart;
     NAMES.forEach((n, i) => { smooth[n] = raw[n] = 150 + 28 * Math.sin(2 * Math.PI * (t / 8000 - i * 0.06)); });
-    paintJoints(); emit(smooth, 100);
+    paintJoints();
+    if (attractMovesArm()) { emit(smooth, 100); attractMoved = true; }
   }, 100);
 }
 function stopAttract() {
   attract = false; $('attract').hidden = true;
   clearInterval(tickTimer); clearInterval(slideTimer); clearInterval(breatheTimer);
   NAMES.forEach(n => smooth[n] = raw[n] = 180); paintJoints();
-  lastSentAt = 0; emit(smooth);
+  if (attractMoved) { attractMoved = false; lastSentAt = 0; emit(smooth); }       // only put the arm back if the demo moved it
 }
 function touch() { lastActive = performance.now(); if (attract) stopAttract(); }
 setInterval(() => {
@@ -2967,9 +3076,10 @@ function hold(key, active, ms, done) {    // returns 0..1 progress, fires done()
   if (p >= 1) { holds[key] = null; done(); return 1; }
   return p;
 }
+let palmLatch = false, palmOff = 0;
 let fistFrames = 0, peaceFrames = 0, peaceOff = 0, peaceArmed = true, peaceCool = 0, gestureBlockUntil = 0;
 function resetGestures() {
-  Object.keys(holds).forEach(k => holds[k] = null); fistFrames = peaceFrames = 0; $('gesture-bar').hidden = true;
+  Object.keys(holds).forEach(k => holds[k] = null); fistFrames = peaceFrames = 0; palmLatch = false; $('gesture-bar').hidden = true;
   gest.names = new Set(); gest.prog = 0; whip.y = null; whip.frames = 0; drawGhost();
 }
 function notice(msg) { $('notice').hidden = !msg; $('notice').textContent = msg || ''; document.body.classList.toggle('has-notice', !!msg); }
@@ -2983,7 +3093,7 @@ setWake(SR ? 'off' : 'unsupported');
 /* ---------- wiring: ghost twin, phantom audio, operator handshake ---------- */
 const HandFeed = {lm: null, t: 0};                                   // latest MediaPipe landmarks, shared by the three modules
 const liveLm = () => performance.now() - HandFeed.t < 250 ? HandFeed.lm : null;
-const outAngles = () => OperatorHandshake.scaleAngles(disp);         // what the arm is told, after the torque scale (frozen during e-stop)
+const outAngles = () => limitGrip(OperatorHandshake.scaleAngles(disp));   // what the arm is told: after the torque scale and the grip limit (frozen during e-stop)
 const vidAspect = () => { const v = $('webcam'); return v.videoWidth ? v.videoHeight / v.videoWidth : 9 / 16; };
 const modHidden = () => $('video').classList.contains('hide-cam') || document.body.classList.contains('pm');
 
@@ -3051,14 +3161,161 @@ $('fa-cal').onclick = () => {
 };
 $('fa-reset').onclick = () => { FingerAngles.reset(); paintFa(); toast('Finger ranges reset to the defaults.'); };
 /* ---------- tracking switches ---------- */
-const trkMap = {'trk-auto': ['autoPerf', '1'], 'trk-acc': ['hiacc', '0'], 'trk-crowd': ['crowd', '0']};
+const trkMap = {'trk-auto': ['autoPerf', '1'], 'trk-acc': ['hiacc', '0'], 'trk-crowd': ['crowd', '0'], 'trk-attract': ['attractArm', '1']};
 function paintTrk() { for (const id in trkMap) $(id).setAttribute('aria-pressed', store.get(trkMap[id][0], trkMap[id][1]) === '1'); }
 for (const id in trkMap) $(id).onclick = () => {
   const [k, d] = trkMap[id]; store.set(k, store.get(k, d) === '1' ? '0' : '1'); paintTrk();
   if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }     // applies straight away
 };
 paintTrk();
-setInterval(() => { paintHs(); paintFa(); }, 250); paintHs(); paintFa();
+/* ---------- session log: finger angles, arm output, frame rate and delay, ten times a second ---------- */
+const LOG_MAX = 6000, LOG_MS = 100;                 // 10 minutes at 10 rows a second
+const sessionLog = []; let logT0 = performance.now();
+function logTick() {
+  if (document.hidden) return;
+  const now = performance.now(), handNow = now - lastHandAt < 500 && lastHandAt > 0;
+  if (!handNow && !busy()) return;                  // nothing to record while nobody is there
+  if (!sessionLog.length) logT0 = now;              // each recording starts at 0 s
+  const out = limitGrip(OperatorHandshake.scaleAngles(disp)), hs = OperatorHandshake.getState();
+  const r1 = v => Math.round(v * 10) / 10;
+  sessionLog.push([r1((now - logT0) / 1000), handNow ? 1 : 0, hs.mode, Math.round(hs.torqueScale * 100), gripPct, ...NAMES.map(n => r1(raw[n])), ...NAMES.map(n => r1(out[n])), stats.fps, stats.lat, estop ? 1 : 0]);
+  if (sessionLog.length > LOG_MAX) sessionLog.shift();
+}
+const LOG_HEAD = ['time_s', 'hand_tracked', 'mode', 'torque_pct', 'grip_limit_pct', ...NAMES.map(n => 'target_' + n), ...NAMES.map(n => 'arm_' + n), 'fps', 'latency_ms', 'estop'];
+function logCsv() { return [LOG_HEAD.join(','), ...sessionLog.map(r => r.join(','))].join('\n') + '\n'; }
+function paintLog() {
+  const n = sessionLog.length;
+  $('log-state').textContent = n ? n + ' rows (' + Math.round(n / 10) + ' s)' : 'Nothing yet';
+  $('log-dl').disabled = $('log-clear').disabled = !n;
+}
+$('log-dl').onclick = () => {
+  const d = new Date(), p2 = v => String(v).padStart(2, '0');
+  const name = 'animus-session-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '.csv';
+  const url = URL.createObjectURL(new Blob([logCsv()], {type: 'text/csv'})), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast('Saved ' + name, 3000);
+};
+$('log-clear').onclick = () => { sessionLog.length = 0; logT0 = performance.now(); paintLog(); toast('Session log cleared.'); };
+setInterval(logTick, LOG_MS);
+/* ---------- UI modes: LIVE, JARVIS, SLEEP ---------- */
+const THEME_ENTER_MS = 900, THEME_EXIT_MS = 1800;      // blue -> green is quick, green -> blue fades out slowly
+const PEEK_MS = 30000, HANDSHAKE_HOLD_MS = 1500;
+const SLEEP_RE = /^(?:(?:hey|hi|ok|okay) )?(?:(?:animus|jarvis) )?(?:please )?(?:go to sleep|go to bed|sleep|sleep now|sleep mode|go to standby|stand ?by|standby mode|good ?night)(?: now| please| animus| jarvis)?$/;
+const JARVIS_ON_RE = /^(?:please )?(?:(?:enter|start|turn on|activate|switch to|go to) )?(?:jarvis|assistant|voice) mode(?: on)?$|^jarvis(?: on)?$/;
+const JARVIS_RAW_RE = /^(?:(?:hey|hi|ok|okay) )?jarvis(?: mode)?(?: on)?$/i;
+const jarvisOnReply = () => enterJarvis('command') ? 'Jarvis mode on. Say go to sleep to leave it.' : 'Locked. Show ✌ to unlock first.';
+const JARVIS_OFF_RE = /^(?:please )?(?:exit|leave|stop|end|turn off|cancel|close) (?:jarvis|assistant|voice) mode$|^jarvis off$/;
+const CAM_SHOW_RE = /^(?:please )?(?:show|open|display|bring up|turn on|see) (?:me )?(?:the |my )?(?:camera|cam|camera feed|video feed|live feed|feed)(?: please)?$|^camera(?: feed)?$/;
+const CAM_HIDE_RE = /^(?:please )?(?:hide|close|dismiss|turn off|remove) (?:the |my )?(?:camera|cam|camera feed|video feed|live feed|video|feed)$|^dismiss$/;
+
+const THEME_RGB = {LIVE: [56, 189, 248], SLEEP: [56, 189, 248], JARVIS: [74, 222, 128]};     // the accent of each mode, as the canvases draw it
+function themeFollow(to, ms, steps) {                  // the canvases follow the same stepped fade as the CSS, by arithmetic (no style reads, no forced recalculation)
+  cancelAnimationFrame(ui.themeRaf);
+  const from = ACC_RGB.split(',').map(Number), t0 = performance.now(); let lastK = -1;
+  const f = () => {
+    const k = Math.min(1, (performance.now() - t0) / ms), q = k >= 1 ? 1 : Math.floor(k * steps) / steps;
+    if (q !== lastK) { lastK = q; ACC_RGB = from.map((v, i) => Math.round(v + (to[i] - v) * q)).join(','); ACC_HEX = 'rgb(' + ACC_RGB + ')'; }
+    if (k < 1) ui.themeRaf = requestAnimationFrame(f);
+  };
+  f();
+}
+function moveFingers(toStage) {                        // the real Fingers panel (same elements and handlers) slides over to the Jarvis stage and back
+  const sec = $('joints').parentElement, view = document.querySelector('.view-normal');
+  if (toStage) $('j-slot').appendChild(sec); else if (sec.parentElement !== view) view.insertBefore(sec, view.firstChild);
+}
+function guideHide(on) {                               // the gesture guide fades out, then leaves the layout
+  clearTimeout(ui.guideT);
+  if (on) { rootEl.classList.add('j-guide-off'); ui.guideT = setTimeout(() => rootEl.classList.add('j-guide-gone'), 380); }
+  else { rootEl.classList.remove('j-guide-gone'); requestAnimationFrame(() => requestAnimationFrame(() => rootEl.classList.remove('j-guide-off'))); }
+}
+/* the Jarvis stage mirrors what the assistant heard and said */
+function setJ(id, text) {
+  const el = $(id); if (el.textContent === text) return;
+  el.textContent = text; el.hidden = !text;
+  if (text && ui.mode === 'JARVIS' && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 340, easing: 'cubic-bezier(.22,.8,.24,1)'});
+}
+function syncJText() {
+  setJ('j-heard', $('transcript').textContent.trim());
+  setJ('j-reply', $('reply').hidden ? '' : $('reply').textContent.trim());
+  setJ('j-hearing', $('hearing').textContent.trim());
+}
+let jSyncRaf = 0;
+const jObs = new MutationObserver(() => { cancelAnimationFrame(jSyncRaf); jSyncRaf = requestAnimationFrame(syncJText); });
+[$('transcript'), $('reply'), $('hearing')].forEach(el => jObs.observe(el, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden']}));
+
+function paintChip() {
+  const c = $('mode-chip'); c.dataset.mode = ui.mode; $('mode-chip-txt').textContent = ui.mode;
+  c.setAttribute('aria-label', 'Interface mode ' + ui.mode + '. Press to ' + (ui.mode === 'JARVIS' ? 'put Jarvis to sleep.' : 'start Jarvis mode.'));
+}
+function setUiMode(next, why = '') {
+  if (next === ui.mode || !['LIVE', 'JARVIS', 'SLEEP'].includes(next)) return;
+  const prev = ui.mode; ui.mode = next;
+  clearTimeout(ui.backT);
+  const ms = prev === 'JARVIS' ? THEME_EXIT_MS : THEME_ENTER_MS, strained = stats.fps > 0 && stats.fps < 15;
+  const steps = strained ? 4 : Math.round(ms / 90);      // when tracking is already struggling, repaint as little as possible during the fade
+  rootEl.style.setProperty('--theme-ms', ms + 'ms'); rootEl.style.setProperty('--theme-steps', steps);
+  rootEl.dataset.ui = next;
+  if (next === 'JARVIS') { moveFingers(true); guideHide(true); syncJText(); }
+  else if (prev === 'JARVIS') { clearPeeks(); guideHide(false); ui.backT = setTimeout(() => moveFingers(false), 750); }
+  applyPeek(); paintChip(); themeFollow(THEME_RGB[next], ms, steps);      // applyPeek() runs updateLayout() itself
+  if (typeof syncPhoneUI === 'function') syncPhoneUI();
+}
+function wakeAtStart(hit) {                            // the wake word must open the utterance
+  const w = hit.toks[0] ? hit.toks[0].toLowerCase().replace(/[^a-z]/g, '') : '';
+  return hit.i === 0 || (hit.i === 1 && /^(hey|hi|ok|okay|hay|yo)$/.test(w));
+}
+function enterJarvis(why) {
+  if (locked) { toast('Locked. Show ✌ to unlock.'); return false; }
+  if (ui.mode === 'JARVIS') return true;
+  if (showMode) setShowMode(false);
+  if (!awake) setAwake(true, false);                   // Jarvis means awake
+  setUiMode('JARVIS', why);
+  return true;
+}
+function goToSleep(why) {
+  if (ui.mode === 'SLEEP' && !awake) return;
+  const done = () => { setAwake(false); setUiMode('SLEEP', why); };      // acknowledged on screen (and aloud for voice), the pose settles, then the green fades out
+  if (animating) setTimeout(done, 900); else playSleepAnimation(done);
+}
+/* on-demand camera: a temporary reveal inside Jarvis mode */
+function applyPeek() {
+  const on = ui.mode === 'JARVIS' && ui.peek.size > 0;
+  rootEl.classList.toggle('cam-peek', on);
+  $('peek-close').hidden = !(on && ui.peek.has('manual'));
+  updateLayout();
+}
+function setPeek(reason, on, ms = 0) {
+  clearTimeout(ui.peek.get(reason));
+  if (on) ui.peek.set(reason, ms ? setTimeout(() => setPeek(reason, false), ms) : 0); else ui.peek.delete(reason);
+  applyPeek();
+}
+function clearPeeks() { ui.peek.forEach(t => clearTimeout(t)); ui.peek.clear(); ui.taskPeek = false; }
+const taskNeedsCamera = () => rps.phase !== 'idle' || FingerAngles.isCalibrating() || OperatorHandshake.getState().calibrating || rec.phase !== 'idle' || GhostTwin.isOn();
+function uiTick() {                                    // games, calibration and recording need the camera: show it for the task, then go back to the split view
+  if (ui.mode !== 'JARVIS') return;
+  const need = taskNeedsCamera();
+  if (need !== ui.taskPeek) { ui.taskPeek = need; setPeek('task', need); }
+}
+$('peek-close').onclick = () => setPeek('manual', false);
+$('mode-chip').onclick = () => ui.mode === 'JARVIS' ? goToSleep('chip') : enterJarvis('chip');
+const isTyping = t => t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
+addEventListener('pointerdown', () => { if (ui.mode === 'SLEEP') setUiMode('LIVE', 'pointer'); }, true);      // a deliberate touch ends SLEEP
+addEventListener('keydown', e => {
+  // Ctrl+Z / Cmd+Z is the emergency stop while Jarvis is on (plain undo stays blocked in that mode)
+  if (ui.mode === 'JARVIS' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.code === 'KeyZ' || e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault(); e.stopPropagation();
+    if (!estop) { setEstop(true); toast('Emergency stop (Ctrl+Z). Press Resume to clear it.', 3500); }
+    return;
+  }
+  if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+  if (ui.mode === 'SLEEP') setUiMode('LIVE', 'key');
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target)) return;
+  if (e.key === 'j' || e.key === 'J') { e.preventDefault(); ui.mode === 'JARVIS' ? goToSleep('key') : enterJarvis('key'); }
+  else if ((e.key === 'c' || e.key === 'C') && ui.mode === 'JARVIS') { e.preventDefault(); setPeek('manual', !ui.peek.has('manual'), PEEK_MS); }
+}, true);
+rootEl.dataset.ui = ui.mode; paintChip();
+
+setInterval(() => { paintHs(); paintFa(); paintLog(); uiTick(); }, 250); paintHs(); paintFa(); paintLog();
 
 $('start').onclick = async () => {
   PhantomAudio.unlock();                  // the Launch click is the user gesture that lets audio start
@@ -3092,7 +3349,7 @@ $('start').onclick = async () => {
     }, 1000);
 
     const onHands = res => {
-      lastFrameAt = performance.now();
+      lastFrameAt = performance.now(); gotFrame = true;
       const visLat = performance.now() - sendStart;
       frames++; latSum += visLat;
       if (!bleChar) pushLat(visLat, 'VISION');
@@ -3162,20 +3419,25 @@ $('start').onclick = async () => {
       const thumbOnly = smooth.thumb > 100 && ['index','middle','ring','pinky'].every(n => smooth[n] < 70);
       const thumbsUp = thumbOnly && -thumbDir > 0.6, thumbsDown = thumbOnly && thumbDir > 0.6;
 
-      const pl = hold('palm', palm && !locked && !blocked, 3000, () => playSleepAnimation(() => setLocked(true)));
+      // ✋ held: with a calibrated operator it is the handshake (starts Jarvis); inside Jarvis it puts the assistant to sleep; otherwise it locks, as before
+      palmOff = palm ? 0 : palmOff + 1; if (palmOff >= 4) palmLatch = false;          // after it fired, the palm must be lowered before it counts again
+      const hsNow = OperatorHandshake.getState();
+      const operatorHand = hsNow.calibrated && !hsNow.override && hsNow.mode === 'OPERATOR' && hsNow.hand && (!hsNow.palm || hsNow.distance === 'ok');
+      const jh = hold('jarvis', palm && operatorHand && ui.mode !== 'JARVIS' && !palmLatch && !locked && !blocked, HANDSHAKE_HOLD_MS, () => { holds.palm = null; palmLatch = true; flashWake(); enterJarvis('handshake'); });
+      const pl = hold('palm', palm && !palmLatch && !locked && !blocked, 3000, () => { if (ui.mode === 'JARVIS') { palmLatch = true; goToSleep('palm hold'); } else playSleepAnimation(() => setLocked(true)); });
       const sk = hold('shaka', shaka && !locked && !blocked && !showMode, 500, () => { gestureBlockUntil = performance.now() + GESTURE_BLOCK_MS; setShowMode(true); });
       hold('up', thumbsUp && awake && !locked && !estop && !blocked, 600, () => setMirror(true));
       hold('down', thumbsDown && awake && !locked && !blocked, 600, () => setMirror(false));
 
-      const prog = Math.max(pl, sk);
+      const palmProg = jh > 0 ? jh : pl, prog = Math.max(palmProg, sk);
       $('gesture-bar').hidden = prog <= 0;
       if (prog > 0) {
-        $('gesture-txt').textContent = pl >= sk ? 'Keep holding ✋ to lock' : 'Keep holding 🤙 for show mode';
+        $('gesture-txt').textContent = palmProg >= sk ? (ui.mode === 'JARVIS' ? 'Keep holding ✋ to sleep' : jh > 0 ? 'Keep holding ✋ to start Jarvis' : 'Keep holding ✋ to lock') : 'Keep holding 🤙 for show mode';
         $('gesture-fill').style.width = (prog * 100) + '%';
       }
 
       gest.names = new Set([fistNow && 'fist', palm && 'palm', shaka && 'shaka', peace && 'peace', thumbsUp && 'up', thumbsDown && 'down'].filter(Boolean));
-      gest.prog = prog; gest.kind = pl >= sk ? 'palm' : 'shaka';
+      gest.prog = prog; gest.kind = palmProg >= sk ? 'palm' : 'shaka';
       drawGhost();
 
       if (mirror && !locked && !estop && performance.now() > overrideUntil) emit(smooth, SEND_MS, sendStart);
@@ -3212,15 +3474,16 @@ $('start').onclick = async () => {
       const now = performance.now(), tr = camStream.getVideoTracks()[0];
       if (!hasVFC && tr && tr.readyState === 'live' && !tr.muted) markVideo();      // no frame callbacks here: trust a live, unmuted track
       // video.currentTime keeps ticking on a dead camera, and the tracker keeps returning results for the same frozen frame, so neither shows a stall
-      if ((now - lastFrameAt > 6000 || now - lastVideoAt > 5000) && now - camRetryAt > 15000) {
+      const trackerLimit = gotFrame ? 8000 : 25000;      // the first result can take a while: the tracker is still loading its model
+      if ((now - lastFrameAt > trackerLimit || now - lastVideoAt > 5000) && now - camRetryAt > 15000) {
         camRetryAt = now; toast('The camera stalled. Restarting it…');
-        openCamera().then(() => { lastFrameAt = performance.now(); markVideo(); notice(''); }).catch(() => toast('The camera could not restart.'));
+        openCamera().then(() => { lastFrameAt = performance.now(); markVideo(); notice(''); }).catch(e => toast(cameraProblem(e)));
       }
     }, 2000);
   } catch (err) {
     console.error(err);
     trackingOff = true;
-    notice('Camera or tracking could not start: ' + (err && err.message ? err.message : err) + '. Allow the camera and reload. Poses, show mode and the 3D hand still work.');
+    notice(cameraProblem(err) + ' Poses, show mode and the 3D hand still work.');
     toast('Hand tracking could not start.');
   }
 };
