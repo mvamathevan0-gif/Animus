@@ -165,7 +165,7 @@ details ul{list-style:none;padding:12px 20px;border-bottom:1px solid var(--line)
 details li b{display:inline-block;width:44px;color:var(--text);font-weight:500}
 .assistant{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 20px;border:0;transition:box-shadow .5s,background .5s}
 body.awake .assistant{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 6%,transparent),transparent 55%);box-shadow:inset 2px 0 0 var(--accent)}
-.assistant .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.assistant .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .assistant .head h2{margin:0}
 #vstatus{font-size:12px;color:var(--dim)}
 body.awake #vstatus{color:var(--accent)}
@@ -419,7 +419,7 @@ body.phone .sleep-dim{top:0}
 .mode-chip i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
 .mode-chip[data-mode="SLEEP"]{color:var(--dim)}
 .mode-chip:hover{border-color:var(--accent)}
-.jarvis-stage{position:absolute;inset:0;z-index:4;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(16px,3cqw,40px);padding:clamp(20px,4cqw,44px);align-items:center;
+.jarvis-stage{position:absolute;inset:0;z-index:4;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(16px,3cqw,40px);padding:clamp(20px,4cqw,44px);align-items:stretch;
   background:radial-gradient(80% 70% at 28% 42%,rgba(74,222,128,.10),transparent 70%),#02050b;
   opacity:0;visibility:hidden;pointer-events:none;transition:opacity .55s var(--ease),visibility 0s linear .55s}
 :root[data-ui="JARVIS"]:not(.cam-peek) .jarvis-stage{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
@@ -427,10 +427,24 @@ body.phone .sleep-dim{top:0}
 .j-left{transform:translateX(-44px)}
 .j-right{transform:translateX(44px)}
 :root[data-ui="JARVIS"]:not(.cam-peek) .j-left,:root[data-ui="JARVIS"]:not(.cam-peek) .j-right{opacity:1;transform:none;transition-delay:.12s}
-.j-kicker{font:600 12px/1 var(--mono);letter-spacing:.24em;color:var(--accent);margin-bottom:16px}
-.j-heard{font-size:clamp(22px,4.2cqw,40px);line-height:1.2;font-weight:600;word-break:break-word}
-.j-hearing{margin-top:12px;font:13px/1.4 var(--mono);color:var(--accent);opacity:.8}
-.j-reply{margin-top:16px;font-size:clamp(15px,2.3cqw,22px);line-height:1.5;color:var(--dim);white-space:pre-wrap;max-height:46cqh;overflow:auto;border-left:2px solid var(--accent);padding-left:14px}
+.j-left{display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2.2cqh,24px);min-height:0;min-width:0}
+.j-face{width:clamp(170px,30cqw,300px);flex:none}
+.j-text{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;padding-right:4px;scrollbar-width:thin}
+.j-kicker{font:600 12px/1 var(--mono);letter-spacing:.24em;color:var(--accent)}
+.j-heard{font-size:clamp(20px,3.4cqw,34px);line-height:1.2;font-weight:600;word-break:break-word}
+.j-heard:empty,.j-reply:empty{display:none}
+.j-heard[data-q="1"]::before,.j-reply::before{display:block;font:600 10px/1 var(--mono);letter-spacing:.2em;margin-bottom:6px}
+.j-heard[data-q="1"]::before{content:'YOU';color:var(--dim)}
+.j-reply::before{content:'ANIMUS';color:var(--accent)}
+.j-hearing{font:13px/1.4 var(--mono);color:var(--accent);opacity:.8}
+.j-reply{font-size:clamp(15px,2.1cqw,21px);line-height:1.5;color:var(--text);opacity:.9;white-space:pre-wrap;border-left:2px solid var(--accent);padding-left:14px}
+.j-input{display:flex;gap:8px;flex:none}
+.j-input input{flex:1;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:999px;padding:11px 16px;color:var(--text)}
+.j-input input:focus{border-color:var(--accent);outline:0}
+.j-input input::placeholder{color:#4a5c82}
+.j-input .primary{border-radius:999px;padding:10px 18px}
+.j-right{display:flex;align-items:center;min-width:0}
+#j-slot{width:100%}
 .j-right .sec{border:0;padding:0}
 .j-right #joints{margin-top:6px}
 #peek-close{position:absolute;top:16px;right:16px;z-index:9;padding:7px 14px;border-radius:999px;border:1px solid var(--line2);background:rgba(3,6,14,.85);color:var(--text);font-size:12px}
@@ -441,9 +455,42 @@ body.phone .sleep-dim{top:0}
 :root.j-guide-gone .view-normal>details:first-of-type{display:none}
 :root[data-ui="JARVIS"] .assistant .tbox,:root[data-ui="JARVIS"] .assistant .rbox,:root[data-ui="JARVIS"] .assistant #hearing{display:none}
 body.phone .jarvis-stage{grid-template-columns:1fr;align-content:center;gap:24px;overflow:auto;padding:calc(env(safe-area-inset-top) + 76px) 20px calc(env(safe-area-inset-bottom) + 150px)}
-body.phone .j-reply{max-height:30vh}
+body.phone .j-reply{max-height:30vh;overflow:auto}
+body.phone .j-face{width:min(52vw,190px)}
+body.phone .j-input{display:none}                      /* the phone already has its own input dock */
+body.phone .jarvis-stage{padding-right:72px}              /* keep the angle values clear of the floating camera and mirror buttons */
+body.phone .j-left{justify-content:flex-start}
 body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
 @media(prefers-reduced-motion:reduce){.j-left,.j-right{transform:none!important;transition-duration:.01ms!important}:root{transition:none}}
+/* ===== Animus face: two eyes, moved with CSS transforms and opacity only (no filters, no layout) ===== */
+.afc{--face:var(--accent);--sx:1;--sy:1;--ty:0;--er:0;--lid:0;--lr:0;--arc:0;--bd:1;--op:1;display:block;width:100%;height:auto;overflow:visible;pointer-events:none}
+.afc[data-c="estop"]{--face:#ff3344}
+.afc[data-c="locked"]{--face:#ffb020}
+.afc[data-x="sleep"]{--lid:30;--ty:7;--op:.65}
+.afc[data-x="listen"]{--sx:1.1;--sy:1.16;--ty:-2;--er:-8}
+.afc[data-x="think"]{--sx:.94;--sy:.94;--ty:-2;--lid:5}
+.afc[data-x="happy"]{--arc:1;--bd:0;--ty:3}
+.afc[data-x="alert"]{--sy:.94;--lid:17;--lr:16}
+.afc[data-c="link"]{--face:#ff7a2f}
+.afc[data-x="confused"] .exL{--sy:1.14;--ty:-2;--er:-5}
+.afc[data-x="confused"] .exR{--sy:.62;--ty:3;--er:-9}
+.afc[data-x="low"]{--lid:14;--ty:5;--sy:.92;--op:.85}
+.afc[data-c="low"]{--face:#ffb020}
+.afc[data-x="offline"]{--sx:.95;--sy:.6;--lid:7;--op:.5}
+.afc .gz{transform-origin:110px 60px}
+.afc .ex{transform:translateY(calc(var(--ty) * 1px)) scale(var(--sx),var(--sy)) rotate(calc(var(--s) * var(--er) * 1deg));opacity:var(--op);transition:transform .5s var(--ease),opacity .6s var(--ease)}
+.afc .exL,.afc .lidL{--s:1}
+.afc .exR,.afc .lidR{--s:-1}
+.afc .lid{transform:translateY(calc(var(--lid) * 1px)) rotate(calc(var(--s) * var(--lr) * 1deg));transition:transform .5s var(--ease)}
+.afc .bw{opacity:var(--bd);transition:opacity .3s var(--ease)}
+.afc .body{fill:var(--face);stroke:var(--face);stroke-opacity:.22;stroke-width:9;paint-order:stroke}
+.afc .arc{fill:none;stroke:var(--face);stroke-width:9;stroke-linecap:round;opacity:var(--arc);transition:opacity .3s var(--ease)}
+.afc.blink .bl{animation:afc-blink .2s ease-in-out}
+.afc.blink.slow .bl{animation-duration:.9s}
+@keyframes afc-blink{0%,100%{transform:scaleY(1)}45%{transform:scaleY(.06)}}
+@media(prefers-reduced-motion:reduce){.afc *{transition-duration:.01ms!important;animation:none!important}}
+.mini-face{display:block;width:44px;flex:none}
+.assistant .head .hl{display:flex;align-items:center;gap:10px}
 </style>
 </head>
 <body>
@@ -492,6 +539,7 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
         <div class="slider"><label for="sens">Sensitivity</label><output id="sens-v">1.0×</output><input type="range" id="sens" min="1" max="10" step="1" value="5"></div>
         <div class="slider"><label for="smo">Smoothness</label><output id="smo-v">65%</output><input type="range" id="smo" min="0" max="90" step="5" value="65"></div>
         <div class="slider"><label for="grip">Grip limit</label><output id="grip-v">100%</output><input type="range" id="grip" min="30" max="100" step="5" value="100"></div>
+        <div class="slider"><label for="slew">Speed limit</label><output id="slew-v">900°/s</output><input type="range" id="slew" min="200" max="1800" step="100" value="900"></div>
         <button class="switch" id="whip-toggle" type="button" aria-pressed="true" title="Flash green and wave slowly when the hand moves up and down very fast"><span class="track"></span><span>Hand-whip guard</span></button>
         <p class="note">A very fast up and down hand motion flashes the screen green and runs a slow wave for 3 seconds.</p>
       </div>
@@ -554,7 +602,11 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
         <div class="pills"><div class="state" id="state">Asleep</div><div class="state warn" id="netchip" hidden>Offline mode</div><button class="state" id="op-badge" type="button" hidden title="Click to toggle Operator override (Ctrl+Shift+O)"></button></div>
         <div id="notice" hidden></div>
         <div class="jarvis-stage" id="jarvis-stage" role="region" aria-label="Jarvis">
-          <div class="j-left" id="j-left"><div class="j-kicker">JARVIS</div><div class="j-heard" id="j-heard" aria-live="polite"></div><div class="j-hearing" id="j-hearing" hidden></div><div class="j-reply" id="j-reply" aria-live="polite" hidden></div></div>
+          <div class="j-left" id="j-left">
+            <div class="j-face" id="face-main"></div>
+            <div class="j-text"><div class="j-kicker">JARVIS</div><div class="j-heard" id="j-heard" aria-live="polite"></div><div class="j-hearing" id="j-hearing" hidden></div><div class="j-reply" id="j-reply" aria-live="polite" hidden></div></div>
+            <div class="j-input"><input type="text" id="jcmd" placeholder="Type to Animus" autocomplete="off" aria-label="Command"><button class="primary" id="jsend" type="button">Send</button></div>
+          </div>
           <div class="j-right" id="j-right"><div id="j-slot"></div></div>
         </div>
         <button id="peek-close" type="button" hidden>Hide camera</button>
@@ -598,7 +650,7 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
           <ul id="sign-list"></ul>
         </details>
         <div class="sec assistant dim" id="assistant">
-          <div class="head"><h2>Assistant</h2><span id="vstatus">Asleep</span></div>
+          <div class="head"><div class="hl"><span class="mini-face" id="face-mini" aria-hidden="true"></span><h2>Assistant</h2></div><span id="vstatus">Asleep</span></div>
           <div class="a-scroll">
           <div class="tbox" id="transcript">Show ✌, or say “Hey Animus”.</div>
           <div id="hearing" aria-live="off"></div>
@@ -1616,7 +1668,7 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const NAMES = ['thumb','index','middle','ring','pinky'];
 // finger angles come from FingerAngles (three joints per finger, optional per-user calibration)
-const SEND_MS = 50, KEEPALIVE_MS = 250;
+const SEND_MS = 50, KEEPALIVE_MS = 250, SLEW_OFF = 1800;      // SLEW_OFF: the speed-limit slider's top stop means no limit
 const ATTRACT_MS = 30000;          // no hand + asleep this long -> idle demo
 const AUTO_SLEEP_MS = 60000;       // awake but idle this long -> sleep (0 disables)
 const FIST_ESTOP_IN_MIRROR = true; // false lets a fist close the arm while mirroring instead of e-stopping
@@ -1650,7 +1702,12 @@ let awake = false, estop = false, mirror = false, attract = false, animating = f
 let showMode = false, offlineForced = false, netDown = !navigator.onLine, trackingOff = false;
 let locked = store.get('locked', '0') === '1';
 let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
-let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gripPct = +store.get('grip', 100), gain = 1, alpha = 0.35;
+let faceSync = () => {}, faceGreet = () => {}, faceBeat = () => {}, faceWaiting = false, faceHappyUntil = 0, faceUnsureUntil = 0;
+const UNSURE_RE = /\b(i cannot|i can't|i could not|i couldn't|i did not|i didn't|i don't know|i do not know|i am not sure|i'm not sure|not sure|no idea|unable to|i'm sorry|i am sorry|sorry,)/i;
+let linkTrouble = false, bleFails = 0, coreLost = false, mirrorT = 0;      // safety net, voice-core loss, timed mirror
+let armPos = null, slewGoal = null, slewT = 0;                                 // last pose commanded to the arm, and the pose a speed-limited move is heading for      // the face module (further down) fills these in
+let camPaused = false, camBusy = false;      // Jarvis mode switches the camera off
+let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gripPct = +store.get('grip', 100), slewDps = +store.get('slew', 900), gain = 1, alpha = 0.35;
 const smooth = {thumb:180, index:180, middle:180, ring:180, pinky:180};   // filtered output (what the arm gets)
 const raw = {...smooth};                                                  // unfiltered tracking
 const disp = {...smooth};                                                 // what the on-screen hands show (frozen during the emergency stop)
@@ -1691,11 +1748,13 @@ function applySliders() {
   $('sens-v').textContent = gain.toFixed(1) + '×';
   $('smo-v').textContent = smoothPct + '%';
   $('grip-v').textContent = gripPct + '%';
+  $('slew-v').textContent = slewDps >= SLEW_OFF ? 'No limit' : slewDps + '°/s';
 }
-$('sens').value = sens; $('smo').value = smoothPct; $('grip').value = gripPct; applySliders();
+$('sens').value = sens; $('smo').value = smoothPct; $('grip').value = gripPct; $('slew').value = slewDps; applySliders();
 $('sens').oninput = e => { sens = +e.target.value; store.set('sens', sens); applySliders(); };
 $('smo').oninput = e => { smoothPct = +e.target.value; store.set('smo', smoothPct); applySliders(); };
 $('grip').oninput = e => { gripPct = +e.target.value; store.set('grip', gripPct); applySliders(); };
+$('slew').oninput = e => { slewDps = +e.target.value; store.set('slew', slewDps); applySliders(); };
 $('shelf-tab').onclick = () => {
   const open = $('shelf').classList.toggle('open');
   $('shelf-tab').setAttribute('aria-expanded', open);
@@ -1743,6 +1802,7 @@ function renderState() {
   sn.textContent = estop ? 'Emergency stop is active, so poses and playback are off. Press Resume to use them.' : 'Locked. Show ✌ to unlock before running poses.';
   syncPhoneUI();
   drawGhost();
+  faceSync();
 }
 
 /* ---------- latency sparkline + link stats ---------- */
@@ -2061,15 +2121,50 @@ function setReply(text, src) {           // src: local | core | error
   const lab = {local: 'Answered on this screen', core: 'From the voice core', error: 'Something went wrong'}[src];
   $('reply-src').hidden = false; $('reply-src').textContent = lab;
   phoneToast(text, src === 'error' ? 'error' : 'reply', 9000);
+  if (text === 'Thinking…' && src === 'core') faceWaiting = true;      // the face looks around until the reply lands
+  else {
+    faceWaiting = false;
+    if (src === 'error' || UNSURE_RE.test(text.replace(/’/g, "'"))) { faceUnsureUntil = performance.now() + 4500; setTimeout(faceSync, 4600); }      // a reply that admits it is stuck gets the puzzled face, not the happy one
+    else { faceHappyUntil = performance.now() + 1800; setTimeout(faceSync, 1850); }
+  }
+  faceSync();
 }
 let localSpeaking = false, speakEndAt = 0;
+const DUR_WORDS = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty five': 45, sixty: 60, 'half a': 0.5};
+function parseDur(t) {                    // "for 20 seconds", "for a minute", "for half a minute" -> milliseconds, or 0 when there is no duration
+  const m = t.match(/\bfor (?:about |around )?(\d+(?:\.\d+)?|half a|forty five|fifteen|twenty|thirty|sixty|three|four|five|two|one|ten|an?) ?(seconds?|secs?|minutes?|mins?)\b/);
+  if (!m) return 0;
+  const n = /^\d/.test(m[1]) ? parseFloat(m[1]) : DUR_WORDS[m[1]];
+  return Math.round(n * (/^m/.test(m[2]) ? 60 : 1) * 1000);
+}
+const fmtDur = ms => { const s = Math.round(ms / 1000); return s % 60 === 0 && s >= 60 ? (s / 60) + (s === 60 ? ' minute' : ' minutes') : s + ' seconds'; };
+const clampDur = ms => clamp(ms, 5000, 600000);      // 5 seconds to 10 minutes
+function startTimedMirror(ms) {
+  if (estop) return 'Mirror stays off while the emergency stop is active.';
+  const d = clampDur(ms);
+  setMirror(true);
+  if (!mirror) return 'I could not start mirroring.';
+  clearTimeout(mirrorT);
+  mirrorT = setTimeout(() => {           // the camera takes a moment to come back in Jarvis mode, so that wait is not counted
+    mirrorT = 0; if (!mirror) return;
+    setMirror(false); const m = 'Mirror time is up.'; setReply(m, 'local'); if (awake) speakLocal(m);
+  }, d + (camPaused ? 1500 : 0));
+  return 'Mirroring for ' + fmtDur(d) + (d !== ms ? ' (the limit is 5 seconds to 10 minutes)' : '') + '. Say mirror off to stop sooner.';
+}
+function startTimedCamera(ms) {
+  if (ui.mode !== 'JARVIS') return 'The camera is already showing.';
+  const d = clampDur(ms);
+  setPeek('manual', true, d);
+  return 'Camera on for ' + fmtDur(d) + '. It switches itself off again.';
+}
 function speakLocal(text) {
   if (!('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.onstart = () => { localSpeaking = true; };
-    u.onend = u.onerror = () => { localSpeaking = false; speakEndAt = performance.now(); };
+    u.onstart = () => { localSpeaking = true; faceSync(); };
+    u.onboundary = () => faceBeat();                    // one beat per spoken word, when the browser reports word boundaries
+    u.onend = u.onerror = () => { localSpeaking = false; speakEndAt = performance.now(); faceSync(); };
     speechSynthesis.speak(u);
   } catch {}
 }
@@ -2108,6 +2203,7 @@ const POSE_WORDS = [
 ];
 const MODEL_W = '(hand model|model|2 ?d|two ?d|ghost|virtual hand|twin|hand view)';
 const normText = s => s.toLowerCase().replace(/[^a-z0-9+\-*/().%\s]/g, ' ').replace(/\s+/g, ' ').trim()
+  .replace(/[\s.]+$/, '')                                       // a sentence-ending full stop (Whisper adds one) must not break "go to sleep."
   .replace(/^(hey |hi |ok |okay )?(animus|jarvis)\b ?/, '');
 
 function calc(t) {                        // tiny safe calculator: + - * / ^ ( ) and words
@@ -2127,7 +2223,7 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, mirror me for 20 seconds, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const words = t.split(' ').length;
@@ -2139,6 +2235,9 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (JARVIS_ON_RE.test(t)) return jarvisOnReply();
   if (t === 'mode' && ui.mode === 'JARVIS') return 'Jarvis mode is on.';       // what is left of “Jarvis mode” after the wake word
   if (JARVIS_OFF_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'Jarvis mode is not on.'; setUiMode('LIVE', 'command'); return 'Back to the normal view.'; }
+  const durMs = parseDur(t);
+  if (durMs && !/\b(off|stop)\b/.test(t) && (/\bmirror(ing)?\b/.test(t) || /\b(follow|copy)\b.*\bhand\b/.test(t))) return startTimedMirror(durMs);
+  if (durMs && /\b(camera|cam)\b/.test(t) && /\b(show|open|display|see|need|want|turn on|bring up)\b/.test(t)) return startTimedCamera(durMs);
   if (CAM_SHOW_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'The camera is already showing.'; setPeek('manual', true, PEEK_MS); return 'Here is the camera. Say hide camera when you are done.'; }
   if (CAM_HIDE_RE.test(t)) { if (!ui.peek.has('manual')) return ui.mode === 'JARVIS' ? 'The camera is already hidden.' : 'The camera is showing.'; setPeek('manual', false); return 'Camera hidden.'; }
   if (new RegExp(`\\b(hide|close|remove|dismiss)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (showMode) return 'Both hands stay on screen in show mode. Exit show mode first.'; setGhost(false); return 'Hiding the 2D hand.'; }
@@ -2184,7 +2283,9 @@ function smartLocal(t) {                  // facts and small talk that need no i
 }
 function runCommand(raw, source = 'typed') {
   const t = normText(raw);
-  if (!t || locked) { if (locked) toast('Locked. Show ✌ to unlock.'); return; }
+  // normText drops the name, so a bare "jarvis" or "hey animus" leaves nothing: check the wake phrases on the raw text first
+  const wakeJ = JARVIS_RAW_RE.test(raw.trim().replace(/[.!?,]+$/, '')) || WAKE_UP_RE.test(wakeNorm(raw));
+  if ((!t && !wakeJ) || locked) { if (locked) toast('Locked. Show ✌ to unlock.'); return; }
   if (/^(again|repeat|repeat that|do it again)$/.test(t)) {
     const prev = hist.find(h => !/^(again|repeat|repeat that|do it again)$/.test(normText(h)));
     if (prev) runCommand(prev, source); else toast('Nothing to repeat yet.');
@@ -2195,7 +2296,7 @@ function runCommand(raw, source = 'typed') {
   $('reply').hidden = true; $('rp2').hidden = true; $('reply-src').hidden = true;
   pushHistory(raw.trim());
   const faq = isQuestion(t) ? animusFaq(t) : null;
-  const reply = faq !== null ? faq : JARVIS_RAW_RE.test(raw.trim().replace(/[.!?]+$/, '')) ? jarvisOnReply() : localIntent(t);      // normText drops "jarvis", so that word is checked on the raw text
+  const reply = faq !== null ? faq : wakeJ ? jarvisOnReply() : localIntent(t);
   const out = reply !== null ? reply : smartLocal(t);
   if (out !== null) { setReply(out, 'local'); if (source === 'voice') speakLocal(out); return; }
   if (wsOpen()) {
@@ -2209,7 +2310,7 @@ function runCommand(raw, source = 'typed') {
   }
 }
 function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value = ''; histIdx = -1; runCommand(q, 'typed'); }
-$('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2'));
+$('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2')); $('jsend').onclick = () => submitFrom($('jcmd'));
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (ui.peek.has('manual')) { e.preventDefault(); setPeek('manual', false); return; }
@@ -2239,7 +2340,7 @@ function histNav(inp, e) {
   inp.value = histIdx === -1 ? histDraft : hist[histIdx];
   requestAnimationFrame(() => inp.setSelectionRange(inp.value.length, inp.value.length));
 }
-['cmd', 'cmd2'].forEach(id => {
+['cmd', 'cmd2', 'jcmd'].forEach(id => {
   $(id).addEventListener('keydown', e => histNav($(id), e));
   $(id).addEventListener('input', () => { histIdx = -1; });
 });
@@ -2263,7 +2364,7 @@ const ANIMUS_FAQ = [
 function animusFaq(t) { const hit = ANIMUS_FAQ.find(([re]) => re.test(t)); return hit ? hit[1] : null; }
 
 /* ---------- typed signs: write a sign name and the 2D hand and the arm copy it ---------- */
-function typeTarget() { return phoneActive() ? $('p-cmd') : $('hand3d').classList.contains('out') ? $('cmd') : $('cmd2'); }
+function typeTarget() { return ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek') ? $('jcmd') : phoneActive() ? $('p-cmd') : $('hand3d').classList.contains('out') ? $('cmd') : $('cmd2'); }
 const SIGN_GUIDE = [['✌', 'peace'], ['✊', 'fist'], ['✋', 'open hand'], ['☝', 'point'], ['👌', 'ok or pinch'], ['👍', 'thumbs up'], ['🤘', 'rock'], ['🤙', 'shaka'], ['🤟', 'love'], ['3', 'three'], ['4', 'four'], ['1–5', 'count to five'], ['👋', 'wave']];
 SIGN_GUIDE.forEach(([k, d]) => { const li = el('li'); li.append(el('b', k), el('span', d)); $('sign-list').append(li); });
 
@@ -2274,13 +2375,13 @@ const wsSend = o => { if (wsOpen()) ws.send(JSON.stringify(o)); };
 function connectWS() {
   ws = new WebSocket('ws://localhost:8765');
   ws.onopen = () => {
-    wasLinked = true; $('core-dot').classList.add('ok'); $('core-txt').textContent = 'Voice core linked';
+    wasLinked = true; coreLost = false; faceSync(); $('core-dot').classList.add('ok'); $('core-txt').textContent = 'Voice core linked';
     wsSend({type: 'lock', on: locked}); wsSend({type: 'estop', on: estop}); renderConn();
     toast('Voice core linked.');
   };
   ws.onclose = () => {
     $('core-dot').classList.remove('ok'); $('core-txt').textContent = 'Voice core offline'; renderConn();
-    if (wasLinked) { wasLinked = false; toast('Voice core disconnected. Local commands still work.'); if (corePending) setReply('The voice core disconnected before it answered.', 'error'); }
+    if (wasLinked) { wasLinked = false; coreLost = true; faceSync(); toast('Voice core disconnected. Local commands still work.'); if (corePending) setReply('The voice core disconnected before it answered.', 'error'); }
     wsRetryT = setTimeout(connectWS, 1500);
   };
   ws.onmessage = e => { stats.msgs++; try { onCore(JSON.parse(e.data)); } catch {} };
@@ -2293,7 +2394,8 @@ function onCore(m) {
     renderState();
   } else if (m.type === 'hello' || m.type === 'ai_status') { aiStatus = m.ai || aiStatus; renderConn(); syncPhoneUI();
   } else if (m.type === 'transcript') { touch(); if (performance.now() - coreSentAt > 3000) lastCoreTranscriptAt = performance.now(); setTranscript('“' + m.text + '”', true); $('reply').hidden = true; $('rp2').hidden = true; }
-  else if (m.type === 'reply') setReply(m.text, 'core');
+  else if (m.type === 'reply') { setReply(m.text, 'core'); if (coreState === 'thinking') { coreState = 'idle'; renderState(); } }
+  else if (m.type === 'hud_command') runCommand(String(m.text || ''), 'voice');      // spoken to the core's microphone, but only the HUD can act on it (sleep, Jarvis, camera)
   else if (m.type === 'estop') setEstop(true, false);
   else if (m.type === 'lock') { if (m.on !== locked) setLocked(m.on, false); }
   else if (m.type === 'ghost') setGhost(!!m.on);
@@ -2326,9 +2428,9 @@ async function bleWrite(str) {            // payload must stay <= 20 bytes; reso
   try {
     await Promise.race([bleSend(bleChar, enc.encode(str)),
       new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('BLE write timed out')), BLE_WRITE_TIMEOUT_MS); })]);
-    pushLink(true); return true;
+    pushLink(true); bleFails = 0; if (linkTrouble && bleChar) armLinkBack(); return true;
   }
-  catch (e) { console.warn('BLE write', e); pushLink(false); return false; }
+  catch (e) { console.warn('BLE write', e); pushLink(false); if (++bleFails === 5 && bleWanted) armLinkLost(); return false; }      // five failed writes in a row is a dead link even if no disconnect event came
   finally { clearTimeout(timer); bleBusy = false; }
 }
 function renderArm() {
@@ -2347,7 +2449,23 @@ function setBt(ok, name = '') {
   latHist.length = 0; linkHist.length = 0;
   renderArm(); renderState();
 }
+function armLinkLost() {                  // the arm stopped answering: hold the last pose, stop everything that could move it, and say so
+  if (linkTrouble) return;
+  linkTrouble = true;
+  runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false);
+  slewGoal = null; clearTimeout(slewT);
+  const msg = 'Lost the arm connection. Holding the last pose. Nothing will move until it is back.';
+  if (!locked) { setReply(msg, 'error'); if (awake) speakLocal(msg); }
+  faceSync();
+}
+function armLinkBack() {
+  if (!linkTrouble) return;
+  linkTrouble = false; bleFails = 0; faceUnsureUntil = 0; lastSent = null; lastSentAt = performance.now();      // the next move is speed-limited from the last commanded pose
+  if (!locked && awake) setReply('The arm link is back. It will ease to the next pose.', 'local');
+  faceSync();
+}
 function lowBatt(p) {
+  faceSync();
   if (p <= 20 && !battWarned) { battWarned = true; toast('Arm battery is low (' + p + '%). Charge it soon.', 6000); }
   if (p > 30) battWarned = false;
 }
@@ -2355,6 +2473,7 @@ async function bleAttach() {
   const server = await bleDev.gatt.connect();
   bleChar = await (await server.getPrimaryService(NUS)).getCharacteristic(NUS_RX);
   setBt(true, bleDev.name || 'Robot hand');
+  armLinkBack();
   try {
     const b = await (await server.getPrimaryService('battery_service')).getCharacteristic('battery_level');
     const show = v => { const pct = v.getUint8(0); btBatt = pct + '%'; renderArm(); lowBatt(pct); };
@@ -2378,7 +2497,7 @@ $('bt-btn').onclick = async () => {
     bleDev = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: [NUS, 'battery_service']});
     bleDev.addEventListener('gattserverdisconnected', () => {
       setBt(false);
-      if (bleWanted) { setMirror(false); runStop(); toast('Arm disconnected. Trying to reconnect…'); reconnectArm(); } else toast('Arm disconnected.');
+      if (bleWanted) { armLinkLost(); toast('Arm disconnected. Trying to reconnect…'); reconnectArm(); } else toast('Arm disconnected.');
     });
     bleWanted = true; await bleAttach(); toast('Arm linked.');
   } catch (e) { console.warn(e); bleWanted = false; setBt(false); $('bt-status').textContent = 'Connection failed'; toast('Could not connect to the arm: ' + (e && e.message ? e.message : 'cancelled') + '.'); }
@@ -2396,18 +2515,31 @@ function limitGrip(a) {
 function emit(angles, minMs = SEND_MS, frameT0) {
   const now = performance.now();
   if (estop || locked || !bleChar || now - lastSentAt < minMs) return;
-  angles = limitGrip(OperatorHandshake.scaleAngles(angles));     // GUEST = half torque, then the grip limit: what actually reaches the arm
+  sendArm(limitGrip(OperatorHandshake.scaleAngles(angles)), now, frameT0);     // GUEST = half torque, then the grip limit: what the arm is asked for
+}
+// Speed limit: no finger may be commanded faster than slewDps degrees a second from where the arm was last told to be, so a bad pose,
+// a jump in tracking or the first command after a lost link eases in instead of slamming. A move the limit cut short keeps going on a timer.
+function sendArm(goal, now, frameT0) {
+  let angles = goal, clipped = false;
+  if (armPos && slewDps < SLEW_OFF) {
+    const step = slewDps * Math.min(0.1, Math.max(0.02, (now - lastSentAt) / 1000));      // never more than 100 ms of travel in one send, so a jump after an idle moment is still cut
+    angles = {};
+    NAMES.forEach(n => { const d = goal[n] - armPos[n]; if (Math.abs(d) > step) { angles[n] = armPos[n] + Math.sign(d) * step; clipped = true; } else angles[n] = goal[n]; });
+  }
   const changed = !lastSent || NAMES.some(n => Math.abs(angles[n] - lastSent[n]) > 1);
   if (!changed && now - lastSentAt < KEEPALIVE_MS) return;
-  if (bleBusy) { pushLink(false); return; }
-  const mine = lastSent = {...angles}; lastSentAt = now;
+  if (bleBusy) { pushLink(false); if (clipped) { slewGoal = goal; clearTimeout(slewT); slewT = setTimeout(slewStep, SEND_MS + 10); } return; }
+  const mine = lastSent = {...angles}, prevPos = armPos; lastSentAt = now; armPos = mine;
+  if (clipped) { slewGoal = goal; clearTimeout(slewT); slewT = setTimeout(slewStep, SEND_MS + 10); } else { slewGoal = null; clearTimeout(slewT); slewT = 0; }
   bleWrite(NAMES.map(n => Math.round(angles[n])).join(',') + '\n')
     .then(ok => {
       if (!ok && lastSent === mine) lastSent = null;       // the arm did not get this one: the next tick sends it again, not the keepalive 250 ms later
+      if (!ok && armPos === mine) armPos = prevPos;
       if (ok && frameT0) pushLat(performance.now() - frameT0, 'VISION→BLE');
     });
   wsSend({type: 'robot_hand_angles', data: angles});
 }
+function slewStep() { slewT = 0; if (slewGoal && !estop && !locked && bleChar) sendArm(slewGoal, performance.now()); }
 function applyCommandPose(angles) {
   if (estop || locked) return;
   touch();
@@ -2434,6 +2566,7 @@ function playSleepAnimation(onComplete) {
 
 /* ---------- Modes: e-stop, lock, mirror, awake ---------- */
 function setMirror(on) {
+  if (!on) { clearTimeout(mirrorT); mirrorT = 0; }
   if (on && (locked || estop)) { toast(locked ? 'Locked. Show ✌ to unlock first.' : 'Emergency stop is active. Press Resume first.'); return; }
   if (on && !awake) setAwake(true, false);
   mirror = on;
@@ -2447,7 +2580,7 @@ function setEstop(on, notify = true) {
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
-  if (on) { runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
+  if (on) { runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); slewGoal = null; clearTimeout(slewT); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
   renderState();
   if (notify) wsSend({type: 'estop', on});
 }
@@ -2457,6 +2590,7 @@ function setAwake(on, notify = true) {
   const was = awake; awake = on;
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
+  if (on && !was) faceGreet();
   if (!on) { setMirror(false); if (showMode) setShowMode(false); }
   if (!on && ui.mode === 'JARVIS') setUiMode('SLEEP', 'asleep');     // the arm went to sleep (idle, lock or command): leave Jarvis
   if (on && ui.mode === 'SLEEP') setUiMode('LIVE', 'awake');
@@ -2467,7 +2601,7 @@ function setLocked(on, notify = true) {
   locked = on;
   store.set('locked', on ? '1' : '0');
   if (on) { runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); setAwake(false, false); }
-  ['cmd', 'send', 'cmd2', 'send2', 'p-cmd', 'p-send', 'p-mic'].forEach(id => $(id).disabled = on);
+  ['cmd', 'send', 'cmd2', 'send2', 'jcmd', 'jsend', 'p-cmd', 'p-send', 'p-mic'].forEach(id => $(id).disabled = on);
   setTranscript(on ? 'Locked. Show ✌ to unlock.' : IDLE_HINT);
   renderState();
   if (notify) wsSend({type: 'lock', on});
@@ -2856,6 +2990,30 @@ async function openCamera() {
   torchOK = !!caps.torch; torchOn = false; sizeCanvas(); syncPhoneUI();
   tr.addEventListener('ended', () => { toast('The camera was disconnected.'); notice('The camera stopped. Reconnect it, then use Flip camera or reload.'); });
 }
+/* Jarvis mode: commands move the arm, not your hand, so the camera and the hand tracker are off until the camera is asked for
+   (show camera, a game, calibration, recording) or Jarvis ends (go to sleep). */
+function camPause() {
+  if (camPaused || !camStream) return;
+  camPaused = true;
+  camStream.getTracks().forEach(t => t.stop()); camStream = null;       // really off: the camera light goes out
+  const v = $('webcam'); try { v.pause(); } catch {} v.srcObject = null;
+  HandFeed.lm = null; HandFeed.t = 0; lastHandAt = 0; HandSmooth.reset(); HandGate.reset(); resetGestures();
+  try { OperatorHandshake.feed(null); } catch {}
+  const c = $('out'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  stats.fps = 0; stats.lat = 0;
+}
+async function syncCamPower() {
+  if (camBusy || trackingOff || (!camStream && !camPaused)) return;
+  const want = !jarvisHidesCam();
+  if (want === !camPaused) return;
+  camBusy = true;
+  try {
+    if (!want) camPause();
+    else { await openCamera(); camPaused = false; lastFrameAt = performance.now(); notice(''); }
+  } catch (e) { camPaused = false; notice(cameraProblem(e)); toast(cameraProblem(e)); }
+  finally { camBusy = false; }
+  syncCamPower();                                                      // the wish may have changed while the camera was opening
+}
 function applyViewMirror() { document.body.classList.toggle('nomirror', !viewMirror); syncPhoneUI(); }
 async function flipCamera() {
   const prev = camFacing; camFacing = prev === 'user' ? 'environment' : 'user';
@@ -3058,7 +3216,7 @@ function touch() { lastActive = performance.now(); if (attract) stopAttract(); }
 setInterval(() => {
   const idle = performance.now() - lastActive;
   if (!attract && !awake && !showMode && rec.phase === 'idle' && idle > ATTRACT_MS) startAttract();
-  if (awake && AUTO_SLEEP_MS && idle > AUTO_SLEEP_MS && !mirror && !showMode && !busy() && rec.phase === 'idle') playSleepAnimation(() => setAwake(false));
+  if (awake && AUTO_SLEEP_MS && idle > (ui.mode === 'JARVIS' ? AUTO_SLEEP_MS * 5 : AUTO_SLEEP_MS) && !mirror && !showMode && !busy() && rec.phase === 'idle') playSleepAnimation(() => setAwake(false));
 }, 500);
 
 /* ---------- Vision & gestures ---------- */
@@ -3197,15 +3355,159 @@ $('log-dl').onclick = () => {
 };
 $('log-clear').onclick = () => { sessionLog.length = 0; logT0 = performance.now(); paintLog(); toast('Session log cleared.'); };
 setInterval(logTick, LOG_MS);
+/* ---------- hand smoothing (One Euro filter) and a cleaner skeleton ---------- */
+const HandSmooth = (() => {
+  const mk = (minCut, beta) => ({minCut, beta, p: null, d: null, t: 0});
+  const img = mk(1.6, 14), wld = mk(1.6, 70);       // image landmarks are 0..1, world landmarks are metres, so they need different speed gains
+  const al = (c, dt) => { const r = 6.283185 * c * dt; return r / (r + 1); };
+  let lastImg = null;
+  function run(f, pts, t) {
+    if (!f.p || f.p.length !== pts.length || t - f.t > 350) {      // first frame, or the hand was gone: start from the raw reading
+      f.p = pts.map(q => [q.x, q.y, q.z || 0]); f.d = pts.map(() => [0, 0, 0]); f.t = t;
+      return pts.map(q => ({x: q.x, y: q.y, z: q.z || 0}));
+    }
+    const dt = Math.max(0.004, Math.min(0.25, (t - f.t) / 1000)); f.t = t;
+    const ad = al(1, dt);
+    return pts.map((q, i) => {
+      const a = f.p[i], d = f.d[i];
+      [q.x, q.y, q.z || 0].forEach((v, k) => {
+        d[k] += ad * ((v - a[k]) / dt - d[k]);                                // smoothed speed
+        a[k] += al(f.minCut + f.beta * Math.abs(d[k]), dt) * (v - a[k]);      // the faster it moves, the less it is smoothed
+      });
+      return {x: a[0], y: a[1], z: a[2]};
+    });
+  }
+  return {
+    apply(l, w, t) { lastImg = run(img, l, t); return {lm: lastImg, wl: w ? run(wld, w, t) : null}; },
+    last: () => lastImg,
+    reset() { img.p = wld.p = null; lastImg = null; }
+  };
+})();
+const HF_CHAINS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]], HF_PALM = [0, 1, 5, 9, 13, 17], HF_TIPS = [4, 8, 12, 16, 20];
+function drawHandFx(g, l, W, H) {              // soft palm, glowing bones, small joints, bigger fingertips; only plain paths, so it stays cheap
+  const u = Math.max(0.6, W / 1280), X = i => l[i].x * W, Y = i => l[i].y * H, rgb = ACC_RGB;
+  g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); HF_PALM.forEach((i, k) => k ? g.lineTo(X(i), Y(i)) : g.moveTo(X(i), Y(i))); g.closePath();
+  g.fillStyle = 'rgba(' + rgb + ',.13)'; g.fill();
+  HF_CHAINS.forEach(c => c.forEach((i, k) => k ? g.lineTo(X(i), Y(i)) : g.moveTo(X(i), Y(i))));      // each finger continues from the palm outline
+  g.lineWidth = 9 * u; g.strokeStyle = 'rgba(' + rgb + ',.28)'; g.stroke();
+  g.lineWidth = 2.8 * u; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke();
+  g.beginPath(); for (let i = 0; i < 21; i++) { if (HF_TIPS.includes(i) || i === 0) continue; g.moveTo(X(i) + 3 * u, Y(i)); g.arc(X(i), Y(i), 3 * u, 0, 6.2832); }
+  g.fillStyle = '#fff'; g.fill();
+  g.beginPath(); HF_TIPS.concat(0).forEach(i => { g.moveTo(X(i) + 5.5 * u, Y(i)); g.arc(X(i), Y(i), 5.5 * u, 0, 6.2832); });
+  g.fillStyle = 'rgb(' + rgb + ')'; g.fill(); g.lineWidth = 1.8 * u; g.strokeStyle = '#fff'; g.stroke();
+}
+
+/* ---------- Animus face: two eyes in SVG. Only CSS transforms and opacity move; no filters, no layout, so tracking is not slowed ---------- */
+const Face = (() => {
+  const insts = [];
+  let state = 'sleep', lastPick = '';
+  function markup(p) {
+    const eye = (side, cx) => `<g transform="translate(${cx} 60)"><g class="ex ex${side}"><g class="bw"><g class="bl"><g mask="url(#${p}m${side})"><rect class="body" x="-25" y="-31" width="50" height="62" rx="18"/></g></g></g><path class="arc" d="M-21 12Q0 -18 21 12"/></g></g>`;
+    const mask = side => `<mask id="${p}m${side}" maskUnits="userSpaceOnUse" x="-44" y="-52" width="88" height="104"><rect x="-44" y="-52" width="88" height="104" fill="#fff"/><rect class="lid lid${side}" x="-48" y="-118" width="96" height="86" fill="#000"/></mask>`;
+    return `<svg class="afc" viewBox="0 0 220 120" data-x="sleep" aria-hidden="true" focusable="false"><defs>${mask('L')}${mask('R')}</defs><g class="gz">${eye('L', 66)}${eye('R', 154)}</g></svg>`;
+  }
+  function mount(host, key, main) {
+    host.innerHTML = markup(key);
+    const svg = host.firstElementChild;
+    insts.push({svg, gz: svg.querySelector('.gz'), main, active: false});
+  }
+  function pick() {
+    const now = performance.now(), talking = coreState === 'speaking' || localSpeaking, unsure = now < faceUnsureUntil;
+    if (estop) return ['alert', 'estop'];
+    if (locked) return ['alert', 'locked'];
+    if (linkTrouble) return ['alert', 'link'];                                // the arm link is down: narrowed orange eyes
+    if (ui.mode === 'SLEEP' || !awake) return ['sleep', ''];
+    if (talking) return [unsure ? 'confused' : 'happy', ''];
+    if (coreState === 'thinking' || faceWaiting) return ['think', ''];
+    if (coreState === 'listening' || now < armedUntil) return ['listen', ''];
+    if (unsure) return ['confused', ''];
+    if (now < faceHappyUntil) return ['happy', ''];
+    if (bleChar && parseInt(btBatt, 10) <= 20) return ['low', 'low'];       // battery low: tired, drooping eyes
+    if (coreLost || isOffline()) return ['offline', ''];                      // the voice core dropped, or there is no internet: dim, flat eyes
+    return ['neutral', ''];
+  }
+  let gx = 0, gy = 0, sx = 0, sy = 0, wx = 0, wy = 0, nextMove = 0, lastT = 0, thinkI = 0, thinkAt = 0, pulse = 0, sp = 0, nextBeat = 0, realBeat = -1e9;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gazeCss = () => `translate(${gx.toFixed(2)}px,${(gy - pulse * 2.2).toFixed(2)}px) scale(${(1 + 0.08 * pulse).toFixed(3)})`;
+  function beat() { realBeat = performance.now(); if (!reduce) pulse = 1; }
+  function sync() {
+    const [x, c] = pick(), stage = ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek');
+    state = x;
+    insts.forEach(i => {
+      const on = i.main ? stage : true;
+      if (on && !i.active) i.gz.style.transform = gazeCss();
+      i.active = on;
+      if (i.svg.dataset.x !== x) i.svg.dataset.x = x;
+      if (i.svg.dataset.c !== c) i.svg.dataset.c = c;
+    });
+  }
+  function greet() { faceHappyUntil = performance.now() + 1800; sync(); setTimeout(sync, 1850); }
+  function blinkNow() {
+    const slow = state === 'sleep';
+    insts.forEach(i => {
+      if (!i.active) return;
+      i.svg.classList.add('blink'); if (slow) i.svg.classList.add('slow');
+      setTimeout(() => i.svg.classList.remove('blink', 'slow'), slow ? 1000 : 260);
+    });
+  }
+  function schedBlink() {
+    const d = state === 'sleep' ? 2600 + Math.random() * 1600 : 3900 + Math.random() * 1300;      // about every 4 to 5 seconds when awake
+    setTimeout(() => { if (!document.hidden) { blinkNow(); if (state !== 'sleep' && Math.random() < .12) setTimeout(blinkNow, 330); } schedBlink(); }, d);
+  }
+  const THINK = [[-9, -9], [9, -9], [0, -11], [-8, -7], [8, -7]];
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = now - lastT;
+    if (document.hidden || dt < 32) return;               // about 30 updates a second is plenty for eyes
+    lastT = now;
+    // speech pulse: the eyes bounce with each spoken word. The browser's voice reports word boundaries (see beat); the voice core's speaker does not,
+    // so there a speech-like rhythm stands in. Neither is a real audio level.
+    if (!reduce && (coreState === 'speaking' || localSpeaking)) { if (now > nextBeat && now - realBeat > 600) { pulse = 1; nextBeat = now + 170 + Math.random() * 170; } }
+    pulse *= Math.exp(-dt / 110); if (pulse < 0.01) pulse = 0;
+    let tx = 0, ty = 0, k = .16;
+    if (state === 'neutral') {
+      const lm = liveLm();
+      if (lm) {                                           // look toward the tracked hand (HandFeed.lm[9], the middle knuckle)
+        const q = lm[9];
+        tx = clamp((viewMirror ? .5 - q.x : q.x - .5) * 2, -1, 1) * 10; ty = clamp((q.y - .5) * 2, -1, 1) * 6;
+        wx = tx; wy = ty; nextMove = now + 1500;
+      } else {                                            // nobody in view: small, lazy glances
+        if (now > nextMove) { nextMove = now + 1600 + Math.random() * 2800; wx = (Math.random() - .5) * 8; wy = (Math.random() - .5) * 4; }
+        tx = wx; ty = wy; k = .08;
+      }
+    } else if (state === 'think') {
+      if (now > thinkAt) { thinkAt = now + 850; thinkI = (thinkI + 1) % THINK.length; }
+      tx = THINK[thinkI][0]; ty = THINK[thinkI][1]; k = .07;
+    } else if (state === 'confused') {                    // looks from side to side, unsure
+      if (now > thinkAt) { thinkAt = now + 700; thinkI ^= 1; }
+      tx = thinkI ? 5 : -5; ty = -2; k = .1;
+    } else if (state === 'offline') { tx = Math.sin(now / 1800) * 3; ty = 2; k = .04; }
+    else if (state === 'low') { ty = 4; k = .05; }
+    else if (state === 'sleep') { ty = 3; k = .05; }
+    gx += (tx - gx) * k; gy += (ty - gy) * k;
+    if (Math.abs(gx - sx) > .08 || Math.abs(gy - sy) > .08 || Math.abs(pulse - sp) > .015) {
+      sx = gx; sy = gy; sp = pulse; const t = gazeCss();
+      insts.forEach(i => { if (i.active) i.gz.style.transform = t; });
+    }
+  }
+  return {mount, sync, greet, beat, start() { sync(); schedBlink(); requestAnimationFrame(loop); }};
+})();
+Face.mount($('face-main'), 'fm', true);
+Face.mount($('face-mini'), 'fi', false);
+faceSync = Face.sync; faceGreet = Face.greet; faceBeat = Face.beat; Face.start();
+
 /* ---------- UI modes: LIVE, JARVIS, SLEEP ---------- */
 const THEME_ENTER_MS = 900, THEME_EXIT_MS = 1800;      // blue -> green is quick, green -> blue fades out slowly
 const PEEK_MS = 30000, HANDSHAKE_HOLD_MS = 1500;
 const SLEEP_RE = /^(?:(?:hey|hi|ok|okay) )?(?:(?:animus|jarvis) )?(?:please )?(?:go to sleep|go to bed|sleep|sleep now|sleep mode|go to standby|stand ?by|standby mode|good ?night)(?: now| please| animus| jarvis)?$/;
 const JARVIS_ON_RE = /^(?:please )?(?:(?:enter|start|turn on|activate|switch to|go to) )?(?:jarvis|assistant|voice) mode(?: on)?$|^jarvis(?: on)?$/;
-const JARVIS_RAW_RE = /^(?:(?:hey|hi|ok|okay) )?jarvis(?: mode)?(?: on)?$/i;
-const jarvisOnReply = () => enterJarvis('command') ? 'Jarvis mode on. Say go to sleep to leave it.' : 'Locked. Show ✌ to unlock first.';
+const JARVIS_RAW_RE = /^(?:(?:hey|hi|ok|okay) )?(?:jarvis|animus)(?: mode)?(?: on)?$/i;
+const WAKE_UP_RE = /^(?:(?:hey|hi|ok|okay) )?(?:(?:animus|jarvis) )?(?:please )?(?:wake up|wake|wakeup|come online)(?: now| please)?$|^(?:(?:hey|hi|ok|okay) )?(?:animus|jarvis) (?:please )?(?:power up|start up)(?: now| please)?$|^(?:please )?(?:wake up|wake|wakeup)(?: now)? (?:animus|jarvis)(?: please)?$/;
+const wakeNorm = s => s.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();      // keeps the name, which normText drops
+const jarvisOnReply = () => enterJarvis('command') ? 'Jarvis mode on. The camera is off. Say show camera if you need it, or go to sleep to leave.' : 'Locked. Show ✌ to unlock first.';
 const JARVIS_OFF_RE = /^(?:please )?(?:exit|leave|stop|end|turn off|cancel|close) (?:jarvis|assistant|voice) mode$|^jarvis off$/;
-const CAM_SHOW_RE = /^(?:please )?(?:show|open|display|bring up|turn on|see) (?:me )?(?:the |my )?(?:camera|cam|camera feed|video feed|live feed|feed)(?: please)?$|^camera(?: feed)?$/;
+const CAM_SHOW_RE = /^(?:please )?(?:show|open|display|bring up|turn on|see) (?:me )?(?:the |my )?(?:camera|cam|camera feed|video feed|live feed|feed)(?: please)?$|^camera(?: feed)?$|^(?:i need|i want|give me|let me see) (?:the |my )?(?:camera|cam)(?: feed| back)?(?: please)?$/;
 const CAM_HIDE_RE = /^(?:please )?(?:hide|close|dismiss|turn off|remove) (?:the |my )?(?:camera|cam|camera feed|video feed|live feed|video|feed)$|^dismiss$/;
 
 const THEME_RGB = {LIVE: [56, 189, 248], SLEEP: [56, 189, 248], JARVIS: [74, 222, 128]};     // the accent of each mode, as the canvases draw it
@@ -3235,7 +3537,8 @@ function setJ(id, text) {
   if (text && ui.mode === 'JARVIS' && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 340, easing: 'cubic-bezier(.22,.8,.24,1)'});
 }
 function syncJText() {
-  setJ('j-heard', $('transcript').textContent.trim());
+  const heard = $('transcript').textContent.trim();
+  setJ('j-heard', heard); $('j-heard').dataset.q = /^[“"]/.test(heard) ? '1' : '0';      // the YOU label only for something you actually said
   setJ('j-reply', $('reply').hidden ? '' : $('reply').textContent.trim());
   setJ('j-hearing', $('hearing').textContent.trim());
 }
@@ -3250,14 +3553,14 @@ function paintChip() {
 function setUiMode(next, why = '') {
   if (next === ui.mode || !['LIVE', 'JARVIS', 'SLEEP'].includes(next)) return;
   const prev = ui.mode; ui.mode = next;
-  clearTimeout(ui.backT);
+  if (next === 'JARVIS') clearTimeout(ui.backT);          // only entering Jarvis cancels the pending return; SLEEP -> LIVE must not strand the Fingers panel in the stage
   const ms = prev === 'JARVIS' ? THEME_EXIT_MS : THEME_ENTER_MS, strained = stats.fps > 0 && stats.fps < 15;
   const steps = strained ? 4 : Math.round(ms / 90);      // when tracking is already struggling, repaint as little as possible during the fade
   rootEl.style.setProperty('--theme-ms', ms + 'ms'); rootEl.style.setProperty('--theme-steps', steps);
   rootEl.dataset.ui = next;
   if (next === 'JARVIS') { moveFingers(true); guideHide(true); syncJText(); }
-  else if (prev === 'JARVIS') { clearPeeks(); guideHide(false); ui.backT = setTimeout(() => moveFingers(false), 750); }
-  applyPeek(); paintChip(); themeFollow(THEME_RGB[next], ms, steps);      // applyPeek() runs updateLayout() itself
+  else if (prev === 'JARVIS') { clearPeeks(); ui.backT = setTimeout(() => { moveFingers(false); guideHide(false); }, 750); }      // guide and Fingers panel return together: one layout shift, after the stage has faded
+  applyPeek(); paintChip(); themeFollow(THEME_RGB[next], ms, steps); faceSync();      // applyPeek() runs updateLayout() itself
   if (typeof syncPhoneUI === 'function') syncPhoneUI();
 }
 function wakeAtStart(hit) {                            // the wake word must open the utterance
@@ -3269,7 +3572,9 @@ function enterJarvis(why) {
   if (ui.mode === 'JARVIS') return true;
   if (showMode) setShowMode(false);
   if (!awake) setAwake(true, false);                   // Jarvis means awake
+  if (mirror) setMirror(false);                        // Jarvis moves the hand, so the arm no longer follows yours
   setUiMode('JARVIS', why);
+  faceGreet();
   return true;
 }
 function goToSleep(why) {
@@ -3283,6 +3588,7 @@ function applyPeek() {
   rootEl.classList.toggle('cam-peek', on);
   $('peek-close').hidden = !(on && ui.peek.has('manual'));
   updateLayout();
+  syncCamPower(); faceSync();
 }
 function setPeek(reason, on, ms = 0) {
   clearTimeout(ui.peek.get(reason));
@@ -3290,7 +3596,7 @@ function setPeek(reason, on, ms = 0) {
   applyPeek();
 }
 function clearPeeks() { ui.peek.forEach(t => clearTimeout(t)); ui.peek.clear(); ui.taskPeek = false; }
-const taskNeedsCamera = () => rps.phase !== 'idle' || FingerAngles.isCalibrating() || OperatorHandshake.getState().calibrating || rec.phase !== 'idle' || GhostTwin.isOn();
+const taskNeedsCamera = () => (mirror && ui.mode === 'JARVIS') || rps.phase !== 'idle' || FingerAngles.isCalibrating() || OperatorHandshake.getState().calibrating || rec.phase !== 'idle' || GhostTwin.isOn();
 function uiTick() {                                    // games, calibration and recording need the camera: show it for the task, then go back to the split view
   if (ui.mode !== 'JARVIS') return;
   const need = taskNeedsCamera();
@@ -3332,7 +3638,7 @@ $('start').onclick = async () => {
   }
   try {
     const video = $('webcam'), canvas = $('out'), ctx = canvas.getContext('2d');
-    await openCamera(); applyViewMirror(); syncWakeLock();
+    await openCamera(); applyViewMirror(); syncWakeLock(); syncCamPower();
 
     let hands = null;
 
@@ -3349,6 +3655,7 @@ $('start').onclick = async () => {
     }, 1000);
 
     const onHands = res => {
+      if (camPaused) return;                       // a result that was still in flight when the camera went off
       lastFrameAt = performance.now(); gotFrame = true;
       const visLat = performance.now() - sendStart;
       frames++; latSum += visLat;
@@ -3356,11 +3663,11 @@ $('start').onclick = async () => {
       const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam') && !GhostTwin.isOn();   // skip drawing while the camera is hidden
       ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // the camera picture is the <video> underneath: only the skeleton is drawn here
       const asp = video.videoHeight / video.videoWidth || 9 / 16, ks = canvas.width / 1280;
-      const drawHand = l => { if (!showCam) return; overlayDirty = true; drawConnectors(ctx, l, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, l, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks}); };
+      const drawHand = l => { if (!showCam) return; overlayDirty = true; drawHandFx(ctx, l, canvas.width, canvas.height); };
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
-      if (pick && pick.hold) { drawHand(pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
-      if (!pick) { OperatorHandshake.feed(null); resetGestures(); return; }
-      const lm = pick.lm, wl = pick.wl;
+      if (pick && pick.hold) { drawHand(HandSmooth.last() || pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
+      if (!pick) { HandSmooth.reset(); OperatorHandshake.feed(null); resetGestures(); return; }
+      const sm = HandSmooth.apply(pick.lm, pick.wl, performance.now()), lm = sm.lm, wl = sm.wl;      // One Euro filter: steady when still, no lag when fast
       lastHandAt = performance.now();
       HandFeed.lm = lm; HandFeed.t = lastHandAt;
       if (pick.score >= TOUCH_MIN_SCORE) touch();           // a shaky, low-confidence detection does not wake the idle timer
@@ -3429,6 +3736,7 @@ $('start').onclick = async () => {
       hold('up', thumbsUp && awake && !locked && !estop && !blocked, 600, () => setMirror(true));
       hold('down', thumbsDown && awake && !locked && !blocked, 600, () => setMirror(false));
 
+      if (camPaused) { $('gesture-bar').hidden = true; return; }      // that hold just started Jarvis and switched the camera off: no more frames will come to clear the bar
       const palmProg = jh > 0 ? jh : pl, prog = Math.max(palmProg, sk);
       $('gesture-bar').hidden = prog <= 0;
       if (prog > 0) {
@@ -3455,10 +3763,11 @@ $('start').onclick = async () => {
       rebuilding = false;
     };
 
-    let last = 0;
+    let last = 0, lastVT = -1;
     const loop = async t => {
-      if (!document.hidden && !rebuilding && t - last >= 1000 / PERF[perf].fps && video.readyState >= 2) {
-        last = t; sendStart = performance.now();
+      // the small tolerance keeps a 30 fps target from slipping to 20 (two 60 Hz frames are just under 33.3 ms), and an unchanged video frame is never sent twice
+      if (!document.hidden && !rebuilding && !camPaused && t - last >= 1000 / PERF[perf].fps - 4 && video.readyState >= 2 && video.currentTime !== lastVT) {
+        last = t; lastVT = video.currentTime; sendStart = performance.now();
         try { await hands.send({image: video}); sendFails = 0; } catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
       }
       requestAnimationFrame(loop);
