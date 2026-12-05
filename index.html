@@ -1702,7 +1702,7 @@ let awake = false, estop = false, mirror = false, attract = false, animating = f
 let showMode = false, offlineForced = false, netDown = !navigator.onLine, trackingOff = false;
 let locked = store.get('locked', '0') === '1';
 let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
-let faceSync = () => {}, faceGreet = () => {}, faceBeat = () => {}, faceWaiting = false, faceHappyUntil = 0, faceUnsureUntil = 0;
+let personaSync = () => {}, faceSync = () => {}, faceGreet = () => {}, faceBeat = () => {}, faceWaiting = false, faceHappyUntil = 0, faceUnsureUntil = 0;
 const UNSURE_RE = /\b(i cannot|i can't|i could not|i couldn't|i did not|i didn't|i don't know|i do not know|i am not sure|i'm not sure|not sure|no idea|unable to|i'm sorry|i am sorry|sorry,)/i;
 let linkTrouble = false, bleFails = 0, coreLost = false, mirrorT = 0;      // safety net, voice-core loss, timed mirror
 let armPos = null, slewGoal = null, slewT = 0;                                 // last pose commanded to the arm, and the pose a speed-limited move is heading for      // the face module (further down) fills these in
@@ -2235,6 +2235,8 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (JARVIS_ON_RE.test(t)) return jarvisOnReply();
   if (t === 'mode' && ui.mode === 'JARVIS') return 'Jarvis mode is on.';       // what is left of “Jarvis mode” after the wake word
   if (JARVIS_OFF_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'Jarvis mode is not on.'; setUiMode('LIVE', 'command'); return 'Back to the normal view.'; }
+  if (/^(?:be still|hold still|stay still|stop fidgeting|no idle moves|stop the idle moves)$/.test(t)) { store.set('persona', '0'); return 'Staying still. Say fidget when you want me to move again.'; }
+  if (/^(?:fidget|come alive|move around|idle moves on|you can move(?: again)?)$/.test(t)) { store.set('persona', '1'); return 'Okay, I will move on my own again.'; }
   const durMs = parseDur(t);
   if (durMs && !/\b(off|stop)\b/.test(t) && (/\bmirror(ing)?\b/.test(t) || /\b(follow|copy)\b.*\bhand\b/.test(t))) return startTimedMirror(durMs);
   if (durMs && /\b(camera|cam)\b/.test(t) && /\b(show|open|display|see|need|want|turn on|bring up)\b/.test(t)) return startTimedCamera(durMs);
@@ -2250,7 +2252,7 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/\b(record|recording)\b/.test(t) && !/\bplay\b/.test(t)) { if (!showMode) setShowMode(true); recStart(); return 'Recording starts after a 3 second countdown. Move your hand.'; }
   if (/\bplay\b.*\b(recording|clip)\b/.test(t)) return playClip() ? 'Playing the recording.' : 'There is no recording yet.';
   if (/\bplay\b.*\b(sequence|routine)\b|\brun (the )?sequence\b/.test(t)) { if (!showMode) setShowMode(true); return playSeq() ? 'Playing the sequence.' : 'The sequence is empty.'; }
-  if (/\b(lock|lock down)\b/.test(t) && words <= 4) { playSleepAnimation(() => setLocked(true)); return 'Locking.'; }
+  if (/\b(lock|lock down)\b/.test(t) && words <= 4) { playSleepAnimation(() => setLocked(true), [LOCK_POSE]); return 'Locking.'; }
   if (/\bmirror(ing)?\b/.test(t)) { const off = /\b(off|stop|disable)\b/.test(t); setMirror(!off); return off ? 'Mirror off.' : (estop ? 'Mirror stays off while the emergency stop is active.' : 'Mirror on. The arm follows your hand.'); }
   if (/\b(emergency stop|e stop|estop|halt|stop everything|stop the (hand|arm))\b/.test(t)) { setEstop(true); return 'Emergency stop. Press Resume on screen to clear it.'; }
   if (/\bresume\b/.test(t)) return estop ? 'For safety, clear the emergency stop with the Resume button.' : 'Nothing to resume.';
@@ -2547,16 +2549,20 @@ function applyCommandPose(angles) {
 }
 
 /* ---------- Sleep / lock closing animation ---------- */
-function playSleepAnimation(onComplete) {
+const SLEEP_LOW = {thumb: 30, index: 18, middle: 14, ring: 18, pinky: 26};       // sleepy hand: fingers drooped right down...
+const SLEEP_REST = {thumb: 62, index: 50, middle: 44, ring: 50, pinky: 58};      // ...then lifted a little, like a hand settling in its sleep
+const LOCK_POSE = {thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0};            // locking still closes the hand
+function playSleepAnimation(onComplete, poses = [SLEEP_LOW, SLEEP_REST]) {
   if (animating) return;                          // one animation at a time
   runStop(); animating = true;
-  const start = {...smooth}, begin = performance.now(), dur = 900;
+  const start = {...smooth}, begin = performance.now(), per = poses.length > 1 ? 800 : 900, dur = per * poses.length;
   const step = now => {
-    const p = Math.max(0, Math.min((now - begin) / dur, 1)), e = easeIO(p);   // ease in and out
-    NAMES.forEach(n => smooth[n] = start[n] + (SLEEP_POSE - start[n]) * e);
+    const t = Math.max(0, Math.min(now - begin, dur)), i = Math.min(poses.length - 1, Math.floor(t / per)), e = easeIO((t - i * per) / per);   // ease in and out, one pose after the other
+    const from = i ? poses[i - 1] : start, to = poses[i];
+    NAMES.forEach(n => smooth[n] = from[n] + (to[n] - from[n]) * e);
     paintJoints();
     if (SLEEP_MOVES_ARM) emit(smooth, SEND_MS);
-    if (p < 1) return requestAnimationFrame(step);
+    if (t < dur) return requestAnimationFrame(step);
     animating = false;
     if (SLEEP_MOVES_ARM) { lastSentAt = 0; emit(smooth); }
     if (onComplete) onComplete();
@@ -3120,7 +3126,7 @@ const QUICK = ['play rock paper scissors', 'status', 'what time is it', 'help', 
 QUICK.forEach(q => { const b = el('button', q); b.type = 'button'; b.onclick = () => { closeHub(); runCommand(q, 'typed'); }; $('quick').append(b); });
 const HUB_ACTS = [
   {id: 'lock', label: () => locked ? 'Hold to unlock' : 'Lock', sub: () => locked ? 'Locked' : 'Pause everything', on: () => locked, hold: true,
-    fn: () => locked ? setLocked(false) : playSleepAnimation(() => setLocked(true))},
+    fn: () => locked ? setLocked(false) : playSleepAnimation(() => setLocked(true), [LOCK_POSE])},
   {id: 'estop', label: () => estop ? 'Resume' : 'Emergency stop', sub: () => estop ? 'Tap to clear' : 'Halts the arm', on: () => estop, danger: true, fn: () => setEstop(!estop)},
   {id: 'show', label: () => 'Show mode', sub: () => showMode ? 'On' : 'Poses and record', on: () => showMode, fn: () => setShowMode(!showMode)},
   {id: 'jarvis', label: () => 'Jarvis mode', sub: () => ui.mode === 'JARVIS' ? 'On, tap to sleep' : ui.mode === 'SLEEP' ? 'Sleeping' : 'Voice first', on: () => ui.mode === 'JARVIS', fn: () => ui.mode === 'JARVIS' ? goToSleep('hub') : enterJarvis('hub')},
@@ -3201,7 +3207,7 @@ function startAttract() {
   }, 4000);
   breatheTimer = setInterval(() => {      // slow, small, low-rate: gentle on servos and battery
     const t = performance.now() - attractStart;
-    NAMES.forEach((n, i) => { smooth[n] = raw[n] = 150 + 28 * Math.sin(2 * Math.PI * (t / 8000 - i * 0.06)); });
+    NAMES.forEach((n, i) => { smooth[n] = raw[n] = SLEEP_REST[n] + 14 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (t / 7000 - i * 0.07))); });      // asleep: slow breaths, the fingers lifting a little from their drooped rest
     paintJoints();
     if (attractMovesArm()) { emit(smooth, 100); attractMoved = true; }
   }, 100);
@@ -3441,6 +3447,7 @@ const Face = (() => {
       if (i.svg.dataset.x !== x) i.svg.dataset.x = x;
       if (i.svg.dataset.c !== c) i.svg.dataset.c = c;
     });
+    personaSync(x);
   }
   function greet() { faceHappyUntil = performance.now() + 1800; sync(); setTimeout(sync, 1850); }
   function blinkNow() {
@@ -3496,6 +3503,130 @@ const Face = (() => {
 Face.mount($('face-main'), 'fm', true);
 Face.mount($('face-mini'), 'fi', false);
 faceSync = Face.sync; faceGreet = Face.greet; faceBeat = Face.beat; Face.start();
+
+/* ---------- Persona: in Jarvis mode the hand acts out the face. It never moves on its own in LIVE mode, where your hand rules. ----------
+   Asleep: droops, then lifts a little (see playSleepAnimation). Thinking: the fingers crack one after another. After a long think the
+   answer comes with every finger raised. Listening: fingers perk up. Puzzled: a small hmm wiggle. Nothing happening: slow movements of its own,
+   now and then a quick one. Every angle still goes through emit(), so the grip limit, half torque and the speed limit all apply. */
+const Persona = (() => {
+  const REST = {thumb: 140, index: 150, middle: 152, ring: 148, pinky: 140};      // relaxed and slightly open
+  const FULL = {thumb: 180, index: 180, middle: 180, ring: 180, pinky: 180};
+  const PERK = {thumb: 150, index: 172, middle: 172, ring: 162, pinky: 152};
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const env = u => Math.sin(Math.PI * u);                        // 0 at both ends, so every gesture starts and ends at rest
+  const pulse = (u, c, w) => { const x = (u - c) / w; return Math.abs(x) < 1 ? .5 + .5 * Math.cos(Math.PI * x) : 0; };
+  const all = f => { const o = {}; NAMES.forEach((n, i) => { o[n] = clamp(f(n, i), 0, 180); }); return o; };
+  const lerp = (a, b, k) => a + (b - a) * k;
+  let cur = null, raf = 0, idleT = 0, mood = .5, lastIdle = '', state = 'sleep', thinking = false, thinkT0 = 0, settled = false, AMP = 1;
+  const enabled = () => store.get('persona', '1') === '1';
+  const slow = () => (state === 'offline' || state === 'low') ? 1.7 : 1;      // lazier when the battery is low or the voice core is gone
+  const can = () => enabled() && ui.mode === 'JARVIS' && awake && !estop && !locked && !linkTrouble && !mirror && !busy() &&
+    rec.phase === 'idle' && rps.phase === 'idle' && !FingerAngles.isCalibrating() && !showMode && !animating;
+  const talking = () => coreState === 'speaking' || localSpeaking;
+
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; cur = null; }
+  function play(steps, onDone) {                                  // steps: {to: pose, ms} | {gen: u => pose, ms} | {hold: ms}
+    stop(); cur = {steps, i: 0, t0: performance.now(), from: {...smooth}, onDone}; raf = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    raf = 0; if (!cur) return;
+    if (!can()) { cur = null; thinking = false; settled = false; return; }      // a pose command, mirroring, sleep, e-stop ... always wins at once
+    const st = cur.steps[cur.i], t = now - cur.t0, dur = st.ms || st.hold || 0;
+    let a = null;
+    if (st.to) a = mixAngles(cur.from, Object.assign({}, cur.from, st.to), easeIO(clamp(t / dur, 0, 1)));
+    else if (st.gen) { a = st.gen(clamp(t / dur, 0, 1)); const k = clamp(t / 300, 0, 1); if (k < 1) a = mixAngles(cur.from, a, easeIO(k)); }      // ease in from wherever the hand is
+    if (a) { NAMES.forEach(n => { smooth[n] = raw[n] = a[n]; }); paintJoints(); emit(smooth, SEND_MS); }
+    if (t >= dur || (st.hold && st.until && st.until())) {
+      cur.i++;
+      if (cur.i >= cur.steps.length) { const cb = cur.onDone; cur = null; if (cb) cb(); return; }
+      cur.from = {...smooth}; cur.t0 = now;
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ----- the moves -----
+  function crackCycle() {                                         // each finger snaps in and lets go, one after the other, then a pause
+    const order = [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [1, 2, 3, 4, 0], [0, 2, 4, 1, 3]][Math.floor(Math.random() * 4)];
+    const per = rnd(300, 420) * slow(), ms = per * 5 + 700;
+    return {ms, gen: u => { const t = u * ms; return all((n, i) => {
+      const x = t - (120 + order.indexOf(i) * per);
+      const d = x <= 0 ? 0 : x < 170 ? 1 - Math.pow(1 - x / 170, 2) : x < 290 ? 1 : x < 590 ? 1 - easeIO((x - 290) / 300) : 0;       // snap in, hold a moment, release
+      return REST[n] - (i === 0 ? 70 : 95) * AMP * d;
+    }); }};
+  }
+  function build(name, spd) {
+    const M = ms => ms * spd;
+    switch (name) {
+      case 'breathe': { const c = rnd(1.5, 2.5); return {ms: M(rnd(5500, 7500)), gen: u => all((n, i) => REST[n] + 22 * AMP * Math.sin(2 * Math.PI * (c * u - i * .07)) * env(u))}; }
+      case 'ripple': return {ms: M(rnd(2600, 3600)), gen: u => all((n, i) => REST[n] - 70 * AMP * pulse(u, .2 + i * .14, .22))};
+      case 'drum': { const seq = [1, 2, 3, 4, 1, 2, 3, 4].slice(0, Math.random() < .5 ? 8 : 6);
+        return {ms: M(rnd(1500, 2100)), gen: u => all((n, i) => { let d = 0; seq.forEach((f, k) => { if (f === i) d = Math.max(d, pulse(u, .1 + k * (.8 / seq.length), .055)); }); return REST[n] - 60 * AMP * d; })}; }
+      case 'stretch': return {ms: M(rnd(2800, 3800)), gen: u => { const k = u < .35 ? easeIO(u / .35) : u < .6 ? 1 : 1 - easeIO((u - .6) / .4); return all(n => REST[n] + (180 - REST[n]) * k * Math.min(1, AMP)); }};
+      case 'thumb': return {ms: M(rnd(2200, 3200)), gen: u => all((n, i) => n === 'thumb' ? REST.thumb - 80 * AMP * (.5 - .5 * Math.cos(4 * Math.PI * u)) : n === 'index' ? REST.index - 16 * AMP * Math.sin(4 * Math.PI * u + 1) * env(u) : REST[n])};
+      case 'flick': return {ms: M(rnd(700, 1100)), gen: u => all(n => {
+        if (n !== 'index') return REST[n];
+        const curl = REST.index - 90 * AMP;
+        return u < .45 ? lerp(REST.index, curl, easeIO(u / .45)) : u < .62 ? lerp(curl, 178, easeIO((u - .45) / .17)) : lerp(178, REST.index, easeIO((u - .62) / .38));      // curl, snap open, settle
+      })};
+      case 'fidget': { const f = [0, 1, 2, 3, 4].sort(() => Math.random() - .5).slice(0, 2), c = [rnd(1.2, 2.2), rnd(1.2, 2.2)], ph = [rnd(0, 1), rnd(0, 1)];
+        return {ms: M(rnd(2000, 3200)), gen: u => all((n, i) => { const k = f.indexOf(i); return k < 0 ? REST[n] : REST[n] + (k ? 24 : 30) * AMP * Math.sin(2 * Math.PI * (c[k] * u + ph[k])) * env(u); })}; }
+      default: return {ms: M(rnd(3800, 5200)), gen: u => all((n, i) => REST[n] - 80 * AMP * pulse(u, .5 + (i - 2) * .03, .5))};      // 'curl': the whole hand closes slowly and opens again
+    }
+  }
+  const GEST = [['breathe', .2], ['ripple', .18], ['drum', .1], ['stretch', .12], ['thumb', .12], ['flick', .08], ['fidget', .12], ['curl', .08]];
+  function nextGesture() {                                        // its own character: a mood that drifts, mostly slow, sometimes a quick one
+    mood = clamp(mood + rnd(-.2, .2), .15, .95);
+    let name, tries = 0;
+    do { let r = Math.random(); name = GEST[GEST.length - 1][0]; for (const [g, w] of GEST) { if ((r -= w) < 0) { name = g; break; } } } while (name === lastIdle && ++tries < 6);
+    lastIdle = name;
+    AMP = (.65 + .5 * mood) * (state === 'low' ? .6 : 1);
+    const quick = Math.random() < .12 + .25 * mood;
+    return build(name, (quick ? rnd(.55, .8) : rnd(.95, 1.6)) * slow());
+  }
+  function scheduleIdle(delay = rnd(3500, 11000) * (1.4 - mood)) {
+    clearTimeout(idleT);
+    idleT = setTimeout(() => {
+      idleT = 0;
+      if (!can()) return;                                           // sync() starts it again when Jarvis is back
+      const calm = state === 'neutral' || state === 'offline' || state === 'low';
+      if (!calm || cur || talking()) { scheduleIdle(2500); return; }
+      const g = nextGesture(); play([{gen: g.gen, ms: g.ms}], () => scheduleIdle());
+    }, delay);
+  }
+  const toRest = ms => ({to: REST, ms});
+
+  function sync(x) {
+    const prev = state; state = x;
+    if (!can()) { stop(); clearTimeout(idleT); idleT = 0; thinking = false; settled = false; return; }
+    AMP = state === 'low' ? .6 : 1;
+    if (x === 'think') {                                            // thinking: knuckle-cracking until the answer comes
+      if (thinking) return;
+      thinking = true; thinkT0 = performance.now(); clearTimeout(idleT); idleT = 0;
+      const loop = () => { if (!thinking || !can()) return; const c = crackCycle(); play([{gen: c.gen, ms: c.ms}], () => { idleT = setTimeout(loop, rnd(500, 1400) * slow()); }); };
+      loop(); return;
+    }
+    if (thinking) {                                                 // the answer has arrived
+      const dur = performance.now() - thinkT0; thinking = false; clearTimeout(idleT); idleT = 0;
+      if (dur >= 2500) {                                            // a long think: all fingers up, held while it speaks
+        play([{to: FULL, ms: 550 * slow()}, {hold: 7000, until: () => !talking() && performance.now() - thinkT0 > dur + 1600}, toRest(1100)], () => { settled = true; scheduleIdle(rnd(4000, 8000)); }); return;
+      }
+      if (dur >= 1000) { play([{to: {thumb: 160, index: 168, middle: 168, ring: 165, pinky: 160}, ms: 450}, {hold: 700}, toRest(800)], () => { settled = true; scheduleIdle(rnd(3500, 7000)); }); return; }
+    }
+    if (x === 'listen') { if (prev !== 'listen') play([{to: PERK, ms: 450}, {hold: 12000, until: () => state !== 'listen'}, toRest(800)], () => { settled = true; scheduleIdle(rnd(3500, 7000)); }); return; }
+    if (x === 'confused') {                                         // hmm: two fingers, then the other two
+      if (prev !== 'confused') play([{gen: u => all((n, i) => REST[n] + (i === 1 || i === 2 ? 1 : i >= 3 ? -1 : 0) * 30 * Math.sin(2 * Math.PI * 3 * u) * env(u)), ms: 1600 * slow()}, toRest(700)], () => { settled = true; scheduleIdle(rnd(3500, 7000)); });
+      return;
+    }
+    if (x === 'happy') return;                                      // speaking or greeting: hold whatever the last move left, no fidgeting
+    if (x === 'neutral' || x === 'offline' || x === 'low') {        // calm
+      if (cur) return;
+      if (!settled) { play([toRest(1200)], () => { settled = true; scheduleIdle(rnd(2500, 5000)); }); return; }
+      if (!idleT) scheduleIdle();
+    }
+  }
+  return {sync};
+})();
+personaSync = Persona.sync; Face.sync();
 
 /* ---------- UI modes: LIVE, JARVIS, SLEEP ---------- */
 const THEME_ENTER_MS = 900, THEME_EXIT_MS = 1800;      // blue -> green is quick, green -> blue fades out slowly
@@ -3731,7 +3862,7 @@ $('start').onclick = async () => {
       const hsNow = OperatorHandshake.getState();
       const operatorHand = hsNow.calibrated && !hsNow.override && hsNow.mode === 'OPERATOR' && hsNow.hand && (!hsNow.palm || hsNow.distance === 'ok');
       const jh = hold('jarvis', palm && operatorHand && ui.mode !== 'JARVIS' && !palmLatch && !locked && !blocked, HANDSHAKE_HOLD_MS, () => { holds.palm = null; palmLatch = true; flashWake(); enterJarvis('handshake'); });
-      const pl = hold('palm', palm && !palmLatch && !locked && !blocked, 3000, () => { if (ui.mode === 'JARVIS') { palmLatch = true; goToSleep('palm hold'); } else playSleepAnimation(() => setLocked(true)); });
+      const pl = hold('palm', palm && !palmLatch && !locked && !blocked, 3000, () => { if (ui.mode === 'JARVIS') { palmLatch = true; goToSleep('palm hold'); } else playSleepAnimation(() => setLocked(true), [LOCK_POSE]); });
       const sk = hold('shaka', shaka && !locked && !blocked && !showMode, 500, () => { gestureBlockUntil = performance.now() + GESTURE_BLOCK_MS; setShowMode(true); });
       hold('up', thumbsUp && awake && !locked && !estop && !blocked, 600, () => setMirror(true));
       hold('down', thumbsDown && awake && !locked && !blocked, 600, () => setMirror(false));
