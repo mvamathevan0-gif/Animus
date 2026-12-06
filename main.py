@@ -110,6 +110,13 @@ GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API
 RUNNING = True
 LOCKED = False                          # mirrors the HUD lock (palm held 3s)
 ESTOP = False                           # mirrors the HUD emergency stop
+MOOD = "normal"                          # set by the HUD (be calm, be playful, be mad, be sleepy); it flavours AI answers
+MOOD_STYLE = {
+    "calm": " Current mood: calm. Speak softly and gently, with no exclamation marks.",
+    "playful": " Current mood: playful. Be light-hearted and a little jokey, but still brief and correct.",
+    "mad": " Current mood: grumpy. Be curt and a bit sarcastic, never rude or hurtful, and still helpful and brief.",
+    "sleepy": " Current mood: sleepy. Sound drowsy, with short sentences, but still be helpful.",
+}
 WAKE_EVENT = threading.Event()          # set by the HUD (peace-sign gesture)
 COMMANDS = queue.Queue()                # text commands typed in the HUD
 BROWSER_VOICE_AT = 0.0                  # when the HUD last forwarded a command heard by browser speech recognition
@@ -443,6 +450,10 @@ def handle_ws_message(msg):
             COMMANDS.put(text)
     elif kind == "ai_check":
         threading.Thread(target=run_ai_check, daemon=True).start()
+    elif kind == "mood":
+        global MOOD
+        mood = str(msg.get("mood", "normal"))
+        MOOD = mood if mood in ("normal", "calm", "playful", "mad", "sleepy") else "normal"
     elif kind == "lock":
         LOCKED = bool(msg.get("on"))
         print(f"\n[ANIMUS]: HUD {'LOCKED' if LOCKED else 'UNLOCKED'}", flush=True)
@@ -504,11 +515,13 @@ def speak(text):
     push("reply", text=text)
     spoken = clean_for_speech(text)
     if not spoken:
+        push("state", state="idle")           # without this the HUD would stay on "thinking"
         return
     if not (shutil.which("espeak") and shutil.which("aplay")):
         if not _warned_tts:
             _warned_tts = True
             print("[ANIMUS Core] espeak or aplay is missing, so replies are shown but not spoken (sudo apt install espeak alsa-utils).")
+        push("state", state="idle")           # same here: the reply is shown, so stop "thinking"
         return
     push("state", state="speaking")
     try:
@@ -551,7 +564,7 @@ SYS_PROMPT = (
 def system_prompt():
     now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
     facts = MEMORY["facts"]
-    return (SYS_PROMPT + f" The current local date and time is {now}."
+    return (SYS_PROMPT + MOOD_STYLE.get(MOOD, "") + f" The current local date and time is {now}."
             + (" Things the user asked you to remember: " + "; ".join(facts) + "." if facts else ""))
 
 COMPLEX_RE = re.compile(r"\b(explain|why|how|code|compare|analy[sz]e|derive|solve)\b")
@@ -630,6 +643,23 @@ def hand_command(text):
 # 9. COMMAND DISPATCHER
 # =====================================================================
 SHUTDOWN_RE = re.compile(r"^(shut ?down|power off|quit|exit) animus$")
+# Things only the HUD can do. Spoken through this microphone they used to fall through to the AI ("go to sleep" got a chat answer,
+# "show camera" got "Vision feed already active"), so they are handed to the HUD, which runs its own command handler.
+HUD_RE = re.compile(
+    r"^(?:(?:hey|hi|ok|okay) )?(?:(?:animus|jarvis) )?(?:please )?(?:"
+    r"go to sleep|go to bed|sleep|sleep now|sleep mode|standby|stand by|good night"
+    r"|(?:enter |start |turn on |activate |switch to |go to )?(?:jarvis|assistant|voice) mode(?: on)?|jarvis|animus|jarvis on"
+    r"|(?:exit|leave|stop|end|turn off|cancel|close) (?:jarvis|assistant|voice) mode|jarvis off"
+    r"|wake up|wake|wakeup|come online"
+    r"|(?:show|open|display|bring up|turn on|see|hide|close|dismiss|turn off|remove) (?:me )?(?:the |my )?(?:camera|cam|camera feed|video feed|live feed)"
+    r"|(?:i need|i want|give me|let me see) (?:the |my )?(?:camera|cam)(?: feed| back)?"
+    r"|(?:(?:be|get|feel|act|go) (?:a |more )?)?(?:calm|playful|mad|angry|grumpy|sleepy|drowsy|normal|silly)(?: mood| mode)?|calm down|snap out of it|lighten up"
+    r"|sounds? (?:on|off)|(?:what|which) mood(?: are you in| are you| is it)?|how are you feeling"
+    r"|thanks|thank you|good job|well done|nice work|great job|good morning|good afternoon|good evening|goodbye|bye|hello|hi|hey"
+    r"|(?:mirror|mirroring)(?: on| off| mode)?|(?:start|stop|turn on|turn off|enable|disable) mirror(?:ing)?(?: mode)?"
+    r"|(?:mirror(?: me| my hand| my movements)?|follow my hand|copy my hand|(?:show|open|display|turn on|bring up) (?:me )?(?:the |my )?(?:camera|cam))"
+    r" for (?:about |around )?(?:\d+|half a|forty five|fifteen|twenty|thirty|sixty|three|four|five|two|one|ten|an?) ?(?:seconds?|secs?|minutes?|mins?)"
+    r")(?: now| please| animus| jarvis)?$")
 VISION_RE = re.compile(r"\b(open|launch|start|show)\b.*\b(vision|camera)\b|^(vision|camera)$")
 ESTOP_RE = re.compile(r"\b(emergency stop|e ?stop)\b")
 _MODEL = r"(hand model|model|2 ?d|two ?d|ghost|virtual hand|twin|hand view)"
@@ -684,6 +714,9 @@ def process_command(text, typed=False):
         return f"All core systems nominal. HUD {'connected' if CLIENTS else 'not connected'}. {ai_summary()}."
     if TIME_RE.match(cmd):
         return f"The current time is {time.strftime('%I:%M %p')}."
+    if CLIENTS and HUD_RE.match(cmd):
+        push("hud_command", text=text)
+        return None                      # the HUD answers; handle_text then sets the state back to idle
     if VISION_RE.search(cmd):
         if CLIENTS:
             return "Vision feed already active."

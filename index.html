@@ -1,4 +1,93 @@
 <!DOCTYPE html>
+<!-- =====================================================================
+     PROJECT ANIMUS - HUD
+     One file: styles, markup and JavaScript. It talks to animus.py over a WebSocket,
+     to the robot hand over Bluetooth LE, and works on its own for local commands.
+
+     Run:    python3 animus.py   then open http://localhost:8000
+             (opening this file directly also works, without the voice core)
+     Modes:  LIVE (blue, your hand drives), JARVIS (green, voice first, it drives),
+             SLEEP (dimmed standby).
+
+     Search for a part by its number, for example "APP 16." or "CSS 14.".
+
+     PART 1. STYLES  (the style block)
+        1. THEME TOKENS AND BASE
+        2. START SCREEN
+        3. HEADER
+        4. HARDWARE SHELF
+        5. LAYOUT AND CAMERA STAGE
+        6. HAND VIEWS
+        7. TELEMETRY
+        8. SIDE PANELS
+        9. POSE RUNNER
+       10. 3D HAND PANEL
+       11. CHIPS, SIGN GUIDE AND GUARD FLASH
+       12. IDLE DEMO AND TOASTS
+       13. ASSISTANT SCROLLING
+       14. PHONE LAYOUT
+       15. AR GHOST TWIN, PHANTOM AUDIO, OPERATOR HANDSHAKE
+       16. UI MODES
+       17. ANIMUS FACE
+
+     PART 2. MARKUP  (the body)
+        1. BACKGROUND
+        2. START SCREEN
+        3. HUD
+        4. HARDWARE SHELF
+        5. MAIN
+        6. OVERLAYS
+        7. PHONE UI
+        8. CENTRE HUB
+        9. WAKE AURA
+
+     PART 3. STANDALONE MODULES  (the first script block)
+        1. GHOST TWIN
+        2. PHANTOM AUDIO
+        3. OPERATOR HANDSHAKE
+        4. HAND GATE
+        5. FINGER ANGLES
+
+     PART 4. APPLICATION  (the second script block)
+        1. CONFIG AND HELPERS
+        2. STATE
+        3. TUNING, TOASTS AND RENDERING
+        4. TELEMETRY
+        5. 2D HAND
+        6. 3D HAND
+        7. LAYOUT
+        8. NETWORK DETECTION
+        9. TRANSCRIPT, REPLIES AND SPEECH OUTPUT
+       10. COMMANDS
+       11. COMMAND HISTORY
+       12. QUESTIONS ABOUT ANIMUS
+       13. TYPED SIGNS
+       14. PYTHON CORE LINK
+       15. BLUETOOTH LE
+       16. ARM OUTPUT
+       17. SLEEP AND LOCK ANIMATION
+       18. MODES
+       19. POSE RUNNER
+       20. ROCK PAPER SCISSORS
+       21. WAKE WORD
+       22. HAND-WHIP GUARD
+       23. PHONE LAYOUT AND CAMERA CONTROL
+       24. RELIABILITY EXTRAS
+       25. IDLE DEMO AND DROWSINESS
+       26. VISION AND GESTURES
+       27. MODULE WIRING
+       28. FINGER ANGLES
+       29. TRACKING SWITCHES
+       30. SESSION LOG
+       31. HAND SMOOTHING
+       32. SMALL SOUNDS
+       33. ANIMUS FACE
+       34. PERSONA
+       35. MOOD
+       36. UI MODES
+       37. LAUNCH
+
+     ===================================================================== -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,6 +97,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
 <style>
+/* =====================================================================
+   CSS 1. THEME TOKENS AND BASE
+   Colour variables (the accent is animated per mode), reset, typography and focus rings.
+   ===================================================================== */
+
 @property --accent{syntax:'<color>';inherits:true;initial-value:#38bdf8}
 @property --blue{syntax:'<color>';inherits:true;initial-value:#4285f4}
 :root{
@@ -26,7 +120,10 @@ button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
-/* start screen */
+/* =====================================================================
+   CSS 2. START SCREEN
+   The Launch card shown before the HUD.
+   ===================================================================== */
 #home{text-align:center;max-width:520px;padding:0 24px}
 #home h1{font-size:44px;font-weight:600;letter-spacing:-.01em;margin-bottom:12px}
 #home p{color:var(--dim);font-size:16px;line-height:1.6;margin-bottom:32px}
@@ -39,7 +136,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .ghostbtn:disabled{opacity:.4;cursor:not-allowed}
 .ghostbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
 
-/* header */
+/* =====================================================================
+   CSS 3. HEADER
+   Brand, status dots, mode chip, switches and the emergency stop.
+   ===================================================================== */
 #hud{display:none;position:absolute;inset:0;flex-direction:column}
 header{min-height:56px;flex:none;display:flex;align-items:center;gap:20px;padding:6px 24px;border-bottom:1px solid var(--line);background:rgba(6,13,27,.7);flex-wrap:wrap}
 .brand{font-size:17px;font-weight:650;letter-spacing:.01em}
@@ -59,7 +159,10 @@ header{min-height:56px;flex:none;display:flex;align-items:center;gap:20px;paddin
 .stop:hover{filter:brightness(1.08)}
 .stop.on{background:#fff;color:var(--danger)}
 
-/* top hardware shelf */
+/* =====================================================================
+   CSS 4. HARDWARE SHELF
+   The pull-down panel with Bluetooth, tuning sliders and the tracking switches.
+   ===================================================================== */
 #shelf-tab{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:35;background:var(--panel);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:4px 18px;font-size:12px;color:var(--accent)}
 #shelf-tab:hover{background:var(--accent);color:#021423}
 #shelf{position:absolute;top:56px;left:50%;transform:translateX(-50%);z-index:30;width:min(880px,94vw);max-height:0;overflow:hidden;padding:0 26px;background:rgba(6,13,27,.98);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;box-shadow:0 24px 48px rgba(0,0,0,.6)}
@@ -78,7 +181,10 @@ h2{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:12px}
 .slider input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
 .note{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.5}
 
-/* layout */
+/* =====================================================================
+   CSS 5. LAYOUT AND CAMERA STAGE
+   Main grid, the video stage and the transparent skeleton overlay.
+   ===================================================================== */
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);grid-template-rows:minmax(0,1fr);gap:24px;padding:24px;overflow:hidden}
 .stage{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:16px;min-height:0}
 .video{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:#02050b;border:1px solid var(--line);display:flex;justify-content:center;align-items:center;container-type:size;transition:border-color .4s,box-shadow .4s}
@@ -103,7 +209,10 @@ body.awake .video{border-color:var(--line2);box-shadow:0 0 0 1px color-mix(in sr
 #gesture-bar i{display:block;height:3px;border-radius:2px;background:var(--raise);margin-top:8px;overflow:hidden}
 #gesture-bar b{display:block;height:100%;width:0;background:var(--accent)}
 
-/* 2D hand, 3D stage hand, show overlay */
+/* =====================================================================
+   CSS 6. HAND VIEWS
+   2D hand, 3D stage hand and the show overlay.
+   ===================================================================== */
 #ghost{position:absolute;left:calc(100% - 166px);top:calc(100% - 186px);width:150px;height:170px;background:rgba(3,6,14,.84);border:1px solid var(--line);border-radius:10px;opacity:0;visibility:hidden;pointer-events:none;z-index:7}
 #ghost[data-open="1"]{opacity:1;visibility:visible}
 #ghost{transform-origin:0 0}
@@ -126,7 +235,10 @@ body:not(.phone) .video.s2d #ghost{transform:translate(calc(222px - 100cqw),calc
 #rec-overlay .thin{width:min(320px,60%)}
 #rec-overlay .thin b{background:var(--danger)}
 
-/* telemetry */
+/* =====================================================================
+   CSS 7. TELEMETRY
+   Latency sparkline and link statistics.
+   ===================================================================== */
 .metrics{flex:none;display:flex;align-items:center;padding:0 4px}
 .m-head{display:flex;align-items:center;gap:12px;background:none;border:1px solid transparent;border-radius:10px;padding:5px 10px 5px 6px;color:inherit;font:inherit;cursor:pointer;transition:background .2s,border-color .2s}
 .m-head:hover,.m-head:focus-visible{background:var(--raise);border-color:var(--line);outline:none}
@@ -142,7 +254,10 @@ body:not(.phone) .video.s2d #ghost{transform:translate(calc(222px - 100cqw),calc
 .stat b{display:block;font-family:var(--mono);font-size:19px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--dim)}
 
-/* right-hand panels */
+/* =====================================================================
+   CSS 8. SIDE PANELS
+   The assistant, gesture guide and finger readouts on the right.
+   ===================================================================== */
 .panel{grid-column:2;grid-row:1;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(120,210,255,.07);transition:transform .6s var(--ease),opacity .45s var(--ease),border-color .5s,box-shadow .5s,visibility 0s linear 0s}
 .panel.out{transform:translateX(calc(100% + 40px));opacity:0;visibility:hidden;pointer-events:none;transition:transform .6s var(--ease),opacity .45s var(--ease),visibility 0s linear .6s}
 .side{display:grid;grid-template-rows:minmax(0,1fr)}
@@ -185,7 +300,10 @@ body.awake #vstatus{color:var(--accent)}
 .inrow input::placeholder{color:#4a5c82}
 .inrow .primary{padding:9px 16px}
 
-/* pose runner */
+/* =====================================================================
+   CSS 9. POSE RUNNER
+   Poses, sequence and live record.
+   ===================================================================== */
 .view-show .sec:last-child{border-bottom:0}
 .poses{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .chip{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
@@ -204,7 +322,10 @@ body.awake #vstatus{color:var(--accent)}
 .ctlrow select{background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:7px 8px;font-size:13px}
 .recstat{font-size:12px;color:var(--dim);margin-top:4px;min-height:18px}
 
-/* 3D hand panel */
+/* =====================================================================
+   CSS 10. 3D HAND PANEL
+   Offline mode.
+   ===================================================================== */
 .hand3d{display:flex;flex-direction:column}
 .h3-head{display:flex;justify-content:space-between;align-items:baseline;padding:16px 20px 8px}
 .h3-head h2{margin:0}
@@ -216,7 +337,10 @@ body.awake #vstatus{color:var(--accent)}
 #rp2{font-size:12.5px;color:var(--dim);max-height:64px;overflow-y:auto;white-space:pre-wrap;margin-bottom:8px}
 #rp2[data-src="error"]{color:#ffb3ba}
 
-/* history chips, typed-sign guide, guard flash */
+/* =====================================================================
+   CSS 11. CHIPS, SIGN GUIDE AND GUARD FLASH
+   History chips, the typed-sign guide and the hand-whip guard flash.
+   ===================================================================== */
 .hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .hist:empty{display:none}
 .hist button{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line2);background:none;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--dim)}
@@ -230,7 +354,9 @@ body.awake #vstatus{color:var(--accent)}
 @keyframes guardfade{0%{opacity:0}8%{opacity:1}80%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#guard.on{animation:none}}
 
-/* idle demo + toast */
+/* =====================================================================
+   CSS 12. IDLE DEMO AND TOASTS
+   ===================================================================== */
 #attract{position:absolute;inset:56px 0 0 0;z-index:40;background:rgba(3,6,14,.82);backdrop-filter:blur(3px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:24px;text-align:center;pointer-events:none}
 #attract h2{font-size:clamp(22px,3.8vw,50px);font-weight:700;line-height:1.2;max-width:20ch;color:var(--text);margin:0}
 .slide{min-width:min(420px,88vw);background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:20px 26px;text-align:left}
@@ -255,7 +381,10 @@ body.awake #vstatus{color:var(--accent)}
   .view-show{overflow:visible}
 }
 
-/* keep the command bar visible: only the middle of the assistant scrolls */
+/* =====================================================================
+   CSS 13. ASSISTANT SCROLLING
+   Keep the command bar visible: only the middle of the assistant scrolls.
+   ===================================================================== */
 .assistant .head{flex:none}
 .a-scroll{flex:1;min-height:0;overflow-y:auto;padding-right:2px}
 .a-scroll .rbox{flex:none;max-height:170px}
@@ -264,7 +393,10 @@ body.awake #vstatus{color:var(--accent)}
 .h3-foot{flex:none}
 #h3d{min-height:120px}
 
-/* ===== phone layout: camera base, wake aura, command pill, centre hub ===== */
+/* =====================================================================
+   CSS 14. PHONE LAYOUT
+   Camera base, wake aura, command pill and centre hub.
+   ===================================================================== */
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 #phone-ui,#hub,#aura{display:none}
 body.nomirror #out,body.nomirror #webcam{transform:none}
@@ -312,7 +444,7 @@ body.awake #pill .mark{box-shadow:0 0 12px var(--glow)}
 .pbtn{width:40px;height:40px;border-radius:50%;border:0;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);display:grid;place-items:center;flex:none}
 .pbtn[aria-pressed="true"]{background:var(--accent);color:#021423;box-shadow:0 0 14px var(--glow)}
 
-/* offline / show mode on phones: 2D hand on top, gestures on the bottom */
+/* --- offline / show mode on phones: 2D hand on top, gestures on the bottom --- */
 body.pm #out,body.pm #webcam{opacity:0}
 body.pm .video{background:radial-gradient(520px 380px at 50% 26%,rgba(56,189,248,.11),transparent 70%),#02050b}
 body.pm #ghost{opacity:1;visibility:visible;left:50%;right:auto;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(66vw,280px);height:auto}
@@ -336,7 +468,7 @@ body.pm #pm-bottom{display:block}
 .pm-ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .pm-ctl button{padding:10px 4px;font-size:12.5px}
 
-/* wake aura: a travelling cyan to blue ring around the screen edge */
+/* --- wake aura: a travelling cyan to blue ring around the screen edge --- */
 #aura{position:fixed;inset:0;z-index:120;pointer-events:none;opacity:0;padding:5px;border-radius:34px;
   background:conic-gradient(from var(--a),var(--accent),var(--blue),#b6f0ff,#3ddc97,var(--accent));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
@@ -348,7 +480,7 @@ body.pm #pm-bottom{display:block}
 body.listening #aura:not(.on){opacity:.5;animation:auraspin 5s linear infinite}
 @media(prefers-reduced-motion:reduce){#aura.on{animation:aurain 1.6s ease-out forwards}body.listening #aura:not(.on){animation:none}}
 
-/* centre hub: full-screen sheet, darker than the main UI */
+/* --- centre hub: full-screen sheet, darker than the main UI --- */
 #hub{position:fixed;inset:0;z-index:100;flex-direction:column;background:linear-gradient(180deg,#010309 0%,#01071c 55%,#00030d 100%);clip-path:circle(0 at 50% 34px);opacity:0;visibility:hidden}
 body.phone #hub{display:flex}
 #hub.open{clip-path:circle(160vmax at 50% 34px);opacity:1;visibility:visible}
@@ -376,12 +508,15 @@ body.phone #hub{display:flex}
 #hub .hist button{padding:7px 14px;font-size:13px;max-width:220px}
 #hub .switch{padding:6px 0}
 .hub-note{font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px}
-/* small additions */
+/* --- small additions --- */
 .mini{padding:5px 12px!important;font-size:12px!important;margin-top:8px}
 #show-note{color:var(--warn);font-size:13px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
-/* ===== AR ghost twin / phantom audio / operator handshake (theme: #050505, #4285F4, #FF3344) ===== */
+/* =====================================================================
+   CSS 15. AR GHOST TWIN, PHANTOM AUDIO, OPERATOR HANDSHAKE
+   Theme: #050505, #4285F4, #FF3344.
+   ===================================================================== */
 body.nomirror #twin,body.nomirror #phantom-fx{transform:none}
 .video.hide-cam #twin,.video.hide-cam #phantom-fx,body.pm .video.twin-on #twin,body.pm #phantom-fx{opacity:0!important;visibility:hidden!important}
 body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left:12px}
@@ -397,7 +532,7 @@ body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left
 #op-badge.guest{color:#FF3344;border-color:rgba(255,51,68,.6)}#op-badge.guest::before{background:#FF3344;box-shadow:0 0 8px #FF3344}
 #op-badge.cal{color:var(--warn);border-color:var(--warn)}#op-badge.cal::before{background:var(--warn)}
 @media(min-width:901px){#shelf.open{max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain}}   /* never taller than the window: scrolls instead of clipping */
-/* offline mode on phones: the 3D hand replaces the 2D hand (show mode keeps the 2D hand) */
+/* --- offline mode on phones: the 3D hand replaces the 2D hand (show mode keeps the 2D hand) --- */
 body.pm.p3d #ghost{opacity:0!important;visibility:hidden!important}
 body.pm.p3d #s3d{opacity:1;visibility:visible;right:auto;left:50%;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(72vw,300px);height:min(36vh,300px)}
 body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
@@ -408,8 +543,11 @@ body.pm.p3d.has-notice #s3d{top:calc(env(safe-area-inset-top) + 156px)}
 .bg-glow .gg{background:radial-gradient(1100px 520px at 72% -12%,rgba(74,222,128,.07),transparent 62%);opacity:0}
 :root[data-ui="JARVIS"] .bg-glow .gb{opacity:0}
 :root[data-ui="JARVIS"] .bg-glow .gg{opacity:1}
-/* ===== UI modes: LIVE (blue), JARVIS (green, voice first), SLEEP (dimmed standby) =====
-   Only opacity, transform and colour custom properties are animated, so the hand tracking and rendering are not slowed down. */
+/* =====================================================================
+   CSS 16. UI MODES
+   LIVE (blue), JARVIS (green, voice first), SLEEP (dimmed standby). Only opacity, transform and colour custom properties are animated,
+   so the hand tracking and rendering are not slowed down.
+   ===================================================================== */
 :root{--theme-steps:10;transition:--accent var(--theme-ms) steps(var(--theme-steps),end),--blue var(--theme-ms) steps(var(--theme-steps),end)}   /* about 11 repaints a second, not 60: each step changes a colour channel by < 10, so it still reads as smooth */
 :root[data-ui="JARVIS"]{--accent:#4ade80;--blue:#22c55e}
 .sleep-dim{position:fixed;left:0;right:0;bottom:0;top:56px;background:#02050b;opacity:0;pointer-events:none;z-index:15;transition:opacity 1.2s var(--ease)}   /* dims the view without fading the whole live-video group */
@@ -462,7 +600,10 @@ body.phone .jarvis-stage{padding-right:72px}              /* keep the angle valu
 body.phone .j-left{justify-content:flex-start}
 body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
 @media(prefers-reduced-motion:reduce){.j-left,.j-right{transform:none!important;transition-duration:.01ms!important}:root{transition:none}}
-/* ===== Animus face: two eyes, moved with CSS transforms and opacity only (no filters, no layout) ===== */
+/* =====================================================================
+   CSS 17. ANIMUS FACE
+   Two eyes, moved with CSS transforms and opacity only (no filters, no layout).
+   ===================================================================== */
 .afc{--face:var(--accent);--sx:1;--sy:1;--ty:0;--er:0;--lid:0;--lr:0;--arc:0;--bd:1;--op:1;display:block;width:100%;height:auto;overflow:visible;pointer-events:none}
 .afc[data-c="estop"]{--face:#ff3344}
 .afc[data-c="locked"]{--face:#ffb020}
@@ -478,6 +619,14 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
 .afc[data-c="low"]{--face:#ffb020}
 .afc[data-x="offline"]{--sx:.95;--sy:.6;--lid:7;--op:.5}
 .afc .gz{transform-origin:110px 60px}
+.afc[data-m="calm"][data-x="neutral"],.afc[data-m="calm"][data-x="listen"]{--lid:6;--op:.92}
+.afc[data-m="playful"][data-x="neutral"]{--sx:1.06;--sy:1.1;--ty:-2}
+.afc[data-m="mad"][data-x="neutral"],.afc[data-m="mad"][data-x="listen"]{--sy:.92;--lid:13;--lr:14}
+.afc[data-m="sleepy"][data-x="neutral"],.afc[data-m="sleepy"][data-x="listen"]{--lid:22;--ty:5;--op:.8}
+.afc[data-d="1"][data-x="neutral"]{--lid:9;--ty:3;--op:.9}
+.afc[data-d="2"][data-x="neutral"]{--lid:19;--ty:6;--op:.78}
+.afc[data-m="calm"].blink .bl{animation-duration:.45s}
+.afc.wink .exR .bl{animation:afc-blink .3s ease-in-out}
 .afc .ex{transform:translateY(calc(var(--ty) * 1px)) scale(var(--sx),var(--sy)) rotate(calc(var(--s) * var(--er) * 1deg));opacity:var(--op);transition:transform .5s var(--ease),opacity .6s var(--ease)}
 .afc .exL,.afc .lidL{--s:1}
 .afc .exR,.afc .lidR{--s:-1}
@@ -494,15 +643,31 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
 </style>
 </head>
 <body>
+<!-- =====================================================================
+     HTML 1. BACKGROUND
+     Glow and the dim layer used in sleep mode.
+     ===================================================================== -->
+
 <div class="bg-glow" aria-hidden="true"><i class="gb"></i><i class="gg"></i></div>
 <div class="sleep-dim" aria-hidden="true"></div>
+<!-- =====================================================================
+     HTML 2. START SCREEN
+     The Launch card.
+     ===================================================================== -->
+
 <div id="home">
   <h1>Animus</h1>
   <p>Control a robotic hand with your own. Hand tracking, voice, and a live link to the arm.</p>
   <button class="primary" id="start">Launch</button>
 </div>
 
+<!-- =====================================================================
+     HTML 3. HUD
+     Everything shown after Launch.
+     ===================================================================== -->
+
 <div id="hud">
+  <!-- header: brand, status dots, mode chip, switches, emergency stop -->
   <header>
     <div class="brand">Animus</div>
     <div class="status"><i class="dot" id="core-dot"></i><span id="core-txt">Voice core offline</span></div>
@@ -516,6 +681,11 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
       <button class="stop" id="estop" type="button" aria-pressed="false">Emergency stop</button>
     </div>
   </header>
+
+  <!-- =====================================================================
+       HTML 4. HARDWARE SHELF
+       Pull-down panel: Bluetooth, tuning, tracking and module controls.
+       ===================================================================== -->
 
   <button id="shelf-tab" type="button" aria-expanded="false" aria-controls="shelf">Hardware and tuning ▾</button>
   <div id="shelf" role="region" aria-label="Hardware and tuning">
@@ -594,13 +764,20 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
     </div>
   </div>
 
+  <!-- =====================================================================
+       HTML 5. MAIN
+       Camera stage (with the Jarvis stage on top), the right-hand panel and the 3D hand.
+       ===================================================================== -->
+
   <main>
+    <!-- camera stage -->
     <section class="stage">
       <div class="video" id="video">
         <video id="webcam" playsinline muted aria-label="Live camera"></video>
         <canvas id="out" width="1280" height="720" aria-hidden="true"></canvas>
         <div class="pills"><div class="state" id="state">Asleep</div><div class="state warn" id="netchip" hidden>Offline mode</div><button class="state" id="op-badge" type="button" hidden title="Click to toggle Operator override (Ctrl+Shift+O)"></button></div>
         <div id="notice" hidden></div>
+        <!-- Jarvis stage: face, what you said and the answer, finger angles -->
         <div class="jarvis-stage" id="jarvis-stage" role="region" aria-label="Jarvis">
           <div class="j-left" id="j-left">
             <div class="j-face" id="face-main"></div>
@@ -616,6 +793,7 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
         <div id="show-overlay"><div id="show-title">Live hand</div><div id="show-sub">Move your hand, or run a pose.</div><div class="thin"><b id="show-bar"></b></div></div>
         <div id="rec-overlay" hidden><div id="rec-big">3</div><div id="rec-label">Get ready</div><div class="thin"><b id="rec-bar"></b></div></div>
       </div>
+      <!-- telemetry bar -->
       <div class="metrics" id="metrics">
         <button class="m-head" id="m-toggle" type="button" aria-expanded="false" aria-controls="m-more" title="Show details">
           <canvas id="spark" width="320" height="80" aria-label="Latency over the last 60 samples"></canvas>
@@ -631,7 +809,9 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
       </div>
     </section>
 
+    <!-- right-hand panel -->
     <aside class="side panel" id="side">
+      <!-- normal view: assistant and gesture guide -->
       <div class="view view-normal">
         <div class="sec"><h2>Fingers</h2><div id="joints"></div></div>
         <details>
@@ -667,6 +847,7 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
         </div>
       </div>
 
+      <!-- show view: pose runner, sequence and live record -->
       <div class="view view-show">
         <div class="sec" id="show-note" hidden></div>
         <div class="sec">
@@ -698,6 +879,7 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
       </div>
     </aside>
 
+    <!-- offline mode: 3D hand -->
     <aside class="hand3d panel out" id="hand3d">
       <div class="h3-head"><h2>3D hand, offline mode</h2><span id="h3d-src">Servo output</span></div>
       <canvas id="h3d" aria-label="3D hand that follows your hand. Drag to rotate, double-click to reset."></canvas>
@@ -711,12 +893,22 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
     </aside>
   </main>
 
+  <!-- =====================================================================
+       HTML 6. OVERLAYS
+       Idle demo, hand-whip guard and toast.
+       ===================================================================== -->
+
   <div id="attract" hidden>
     <h2>IDLE DEMO — SHOW HAND TO TAKE CONTROL</h2>
     <div class="slide" id="slide"><h3 id="slide-title"></h3><dl id="slide-body"></dl></div>
   </div>
   <div id="guard" aria-hidden="true"><span>Fast motion detected. Slow wave for 3 seconds.</span></div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <!-- =====================================================================
+       HTML 7. PHONE UI
+       Orb, stop button, camera buttons, dock and command pill.
+       ===================================================================== -->
+
   <div id="phone-ui">
     <button id="hub-orb" type="button" aria-label="Open Animus hub" aria-expanded="false" aria-controls="hub"><i></i></button>
     <button id="p-stop" type="button">Stop</button>
@@ -749,6 +941,11 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
     </div>
   </div>
 
+  <!-- =====================================================================
+       HTML 8. CENTRE HUB
+       Full-screen sheet on phones.
+       ===================================================================== -->
+
   <div id="hub" role="dialog" aria-modal="true" aria-label="Animus hub">
     <div class="hub-bar"><strong>Animus hub</strong><button class="ghostbtn" id="hub-close" type="button">Close</button></div>
     <div class="hub-scroll">
@@ -772,27 +969,35 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
       </section>
     </div>
   </div>
+  <!-- =====================================================================
+       HTML 9. WAKE AURA
+       Ring around the screen edge when the wake word is heard.
+       ===================================================================== -->
+
   <div id="aura" aria-hidden="true"></div>
 </div>
 
 <script>
 /* =====================================================================
-   Three standalone modules. None of them touch app globals: everything
-   they need comes in through init() hooks, so they can be lifted out.
-     GhostTwin          AR overlay: live video + target skeleton + ghost skeleton
-     PhantomAudio       Web Audio hum, pinch click + shockwave, grip pulse
-     OperatorHandshake  bone-ratio biometric -> mode / torqueScale
+   MODULES. Five standalone modules, written before the app code.
+   None of them touch app globals: everything they need comes in through
+   init() hooks, so they can be lifted out.
+     1. GhostTwin           AR overlay: live video + target skeleton + ghost skeleton
+     2. PhantomAudio        Web Audio hum, pinch click + shockwave, grip pulse
+     3. OperatorHandshake   bone-ratio biometric -> mode / torqueScale
+     4. HandGate            decides which detection is "the hand"
+     5. FingerAngles        21 3D landmarks -> one 0..180 angle per finger
    Theme: #050505 background, #4285F4 blue (target), #FF3344 crimson (ghost / load).
    ===================================================================== */
 
-/* ---------------------------------------------------------------------
-   1. GHOST TWIN
+/* =====================================================================
+   MODULE 1. GHOST TWIN
    Draws the webcam <video> on its own canvas, then the MediaPipe target
    skeleton (blue) on the live landmarks, then a ghost skeleton (crimson)
    built from servo / joint angles and anchored to the same palm.
    Default OFF. Wire-in: GhostTwin.init({...}); toggle with its button
    or GhostTwin.setEnabled(true).
-   --------------------------------------------------------------------- */
+   ===================================================================== */
 const GhostTwin = (() => {
   'use strict';
   const CFG = {
@@ -953,14 +1158,14 @@ const GhostTwin = (() => {
 })();
 
 
-/* ---------------------------------------------------------------------
-   2. PHANTOM AUDIO
+/* =====================================================================
+   MODULE 2. PHANTOM AUDIO
    Hum: mean finger angular velocity -> pitch + low-pass cutoff + level.
    Pinch (thumb tip to index tip, hysteresis): click + shockwave ring.
    Grip near max / load (hysteresis): low pulse + crimson highlight.
    Audio starts on the first click / key press (browser rule): call
    PhantomAudio.unlock() from any user gesture, or just click the page.
-   --------------------------------------------------------------------- */
+   ===================================================================== */
 const PhantomAudio = (() => {
   'use strict';
   const CFG = {
@@ -1227,8 +1432,8 @@ const PhantomAudio = (() => {
 })();
 
 
-/* ---------------------------------------------------------------------
-   3. OPERATOR HANDSHAKE
+/* =====================================================================
+   MODULE 3. OPERATOR HANDSHAKE
    Scale-invariant bone-length ratios from 21 3D landmarks (each bone /
    wrist-to-middle-MCP), plus a palm / wrist geometry signature (finger
    lengths, knuckle span, fingertip spans) taken from an open flat hand at the
@@ -1238,7 +1443,7 @@ const PhantomAudio = (() => {
    thresholds). Output: mode "OPERATOR" | "GUEST", torqueScale 1.0 | 0.5.
    Ctrl+Shift+O toggles a latched OPERATOR override at any time.
    CPU: nothing runs without a profile; otherwise about 15 comparisons a second.
-   --------------------------------------------------------------------- */
+   ===================================================================== */
 const OperatorHandshake = (() => {
   'use strict';
   const CFG = {
@@ -1453,8 +1658,8 @@ const OperatorHandshake = (() => {
 })();
 
 
-/* ---------------------------------------------------------------------
-   4. HAND GATE
+/* =====================================================================
+   MODULE 4. HAND GATE
    Sits between MediaPipe and the app. Decides which detection is "the hand":
    rejects low-confidence and non-hand-shaped detections, sticks to the hand it
    was already following (so a second hand or a bystander cannot steal the
@@ -1462,7 +1667,7 @@ const OperatorHandshake = (() => {
    bridges one-frame dropouts instead of reporting "no hand".
    select() returns null (no hand), {hold:true,...} (bridging a dropout, skip
    this frame) or {lm, wl, score, label} (a hand to use).
-   --------------------------------------------------------------------- */
+   ===================================================================== */
 const HandGate = (() => {
   'use strict';
   const CFG = {
@@ -1528,8 +1733,8 @@ const HandGate = (() => {
 
 
 
-/* ---------------------------------------------------------------------
-   5. FINGER ANGLES
+/* =====================================================================
+   MODULE 5. FINGER ANGLES
    Turns 21 3D landmarks into one 0..180 value per finger (180 open, 0 closed)
    for the servos.
    - Fingers: total flexion of all three joints (knuckle, middle, tip), each
@@ -1541,7 +1746,7 @@ const HandGate = (() => {
      is to the palm centre, whichever shows more closing.
    - Ranges: sensible defaults, or yours after "Calibrate fingers" (open hand,
      then fist). The calibration is saved in this browser.
-   --------------------------------------------------------------------- */
+   ===================================================================== */
 const FingerAngles = (() => {
   'use strict';
   const CFG = {
@@ -1663,6 +1868,11 @@ const FingerAngles = (() => {
 })();
 </script>
 <script>
+/* =====================================================================
+   APP 1. CONFIG AND HELPERS
+   Tunable constants, small DOM helpers and the persistent store.
+   ===================================================================== */
+
 const $ = id => document.getElementById(id);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1697,11 +1907,17 @@ NAMES.forEach(n => {
   $('frows').insertAdjacentHTML('beforeend', `<span>${cap(n)}</span><span id="a-${n}">180°</span><span id="bat-${n}">--</span>`);
 });
 
-/* ---------- state ---------- */
+/* =====================================================================
+   APP 2. STATE
+   Runtime flags, filtered angles and saved tuning values.
+   ===================================================================== */
 let awake = false, estop = false, mirror = false, attract = false, animating = false, ghostOpen = !GHOST_ON_REQUEST;
 let showMode = false, offlineForced = false, netDown = !navigator.onLine, trackingOff = false;
 let locked = store.get('locked', '0') === '1';
 let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
+const MOOD_NAMES = ['normal', 'calm', 'playful', 'mad', 'sleepy'];
+let moodName = store.get('mood', 'normal'); if (!MOOD_NAMES.includes(moodName)) moodName = 'normal';
+let drowsy = 0, faceStartleUntil = 0, wakeStretch = false, faceGlanceCam = () => {};      // drowsy: 0 awake, 1 sleepy, 2 nearly asleep
 let personaSync = () => {}, faceSync = () => {}, faceGreet = () => {}, faceBeat = () => {}, faceWaiting = false, faceHappyUntil = 0, faceUnsureUntil = 0;
 const UNSURE_RE = /\b(i cannot|i can't|i could not|i couldn't|i did not|i didn't|i don't know|i do not know|i am not sure|i'm not sure|not sure|no idea|unable to|i'm sorry|i am sorry|sorry,)/i;
 let linkTrouble = false, bleFails = 0, coreLost = false, mirrorT = 0;      // safety net, voice-core loss, timed mirror
@@ -1741,6 +1957,11 @@ let lastActive = performance.now();
 const sparkCtx = $('spark').getContext('2d'), ghostCtx = $('ghost').getContext('2d');
 const isOffline = () => offlineForced || netDown;
 const phone3D = () => phoneActive() && isOffline() && !showMode;      // phone offline mode: the 3D hand replaces the 2D hand
+
+/* =====================================================================
+   APP 3. TUNING, TOASTS AND RENDERING
+   Sliders, toasts, painting the on-screen hands and the state readout.
+   ===================================================================== */
 
 function applySliders() {
   gain = Math.pow(2, (sens - 5) / 4);     // 1..10 -> 0.5x..2.4x, 5 = 1.0x
@@ -1805,7 +2026,10 @@ function renderState() {
   faceSync();
 }
 
-/* ---------- latency sparkline + link stats ---------- */
+/* =====================================================================
+   APP 4. TELEMETRY
+   Latency sparkline and link stats.
+   ===================================================================== */
 function pushLat(v, src) { latHist.push(v); if (latHist.length > HIST) latHist.shift(); latSrc = src; }
 function pushLink(ok) { linkHist.push(ok ? 1 : 0); if (linkHist.length > HIST) linkHist.shift(); }
 function drawSpark() {
@@ -1840,7 +2064,10 @@ function setMetricsOpen(on) {            // the small bar expands to show every 
 $('m-toggle').onclick = () => setMetricsOpen(!$('metrics').classList.contains('open'));
 setMetricsOpen(store.get('metricsOpen', '0') === '1');
 
-/* ---------- 2D hand (wireframe): filtered output solid, raw tracking dashed ---------- */
+/* =====================================================================
+   APP 5. 2D HAND
+   Wireframe: filtered output solid, raw tracking dashed.
+   ===================================================================== */
 const GH = {
   thumb:  {b:[40,116], a:-52, l:[26,22], k: 1},
   index:  {b:[50,80],  a:-8,  l:[30,24], k: 1},
@@ -1932,7 +2159,10 @@ function drawGestureOverlay(g) {          // glow on the fingers that make the a
   }
 }
 
-/* ---------- 3D hand (own projection, no library, works offline) ---------- */
+/* =====================================================================
+   APP 6. 3D HAND
+   Own projection, no library, works offline.
+   ===================================================================== */
 const T3 = [[0,0,0],[-2.2,2,.3],[-4,4.2,.8],[-5.6,6.2,1],[-6.8,8,1],
   [-2.8,8.8,0],[-3,12.8,0],[-3.1,15.3,0],[-3.1,17.4,0],[-.4,9.2,0],[-.4,13.6,0],[-.4,16.4,0],[-.4,18.7,0],
   [1.9,8.8,0],[2.1,12.8,0],[2.1,15.3,0],[2.1,17.4,0],[3.9,8,0],[4.3,11,0],[4.4,13,0],[4.4,14.7,0]];
@@ -2034,7 +2264,10 @@ const ro = new ResizeObserver(es => es.forEach(e => { const d = devicePixelRatio
   c.addEventListener('dblclick', () => { view3.yaw = 0.45; view3.pitch = 0.28; view3.userAt = 0; });
 });
 
-/* ---------- layout: offline, show mode ---------- */
+/* =====================================================================
+   APP 7. LAYOUT
+   Offline mode and show mode.
+   ===================================================================== */
 function updateLayout() {
   const off = isOffline(), v = $('video'), ph = phoneActive();
   syncGhostOpen();
@@ -2074,7 +2307,9 @@ function setShowMode(on) {
 $('showmode').onclick = () => setShowMode(!showMode);
 $('exit-show').onclick = () => setShowMode(false);
 
-/* ---------- network detection ---------- */
+/* =====================================================================
+   APP 8. NETWORK DETECTION
+   ===================================================================== */
 let probeFails = 0;
 const PROBE_URLS = [PROBE_URL, 'https://www.gstatic.com/generate_204'];
 async function pingAny() {                // online if any endpoint answers; one blocked host does not count as offline
@@ -2095,7 +2330,10 @@ addEventListener('offline', () => { netDown = true; updateLayout(); srSync(); to
 addEventListener('online', () => { probeFails = 0; netDown = false; updateLayout(); srSync(); probe(); });
 setInterval(probe, 15000);
 
-/* ---------- transcript, replies, speech output ---------- */
+/* =====================================================================
+   APP 9. TRANSCRIPT, REPLIES AND SPEECH OUTPUT
+   Also the timed mirror and timed camera helpers.
+   ===================================================================== */
 let hlT = null;
 function setTranscript(text, hl = false) {
   ['transcript', 'tr2'].forEach(id => { const e = $(id); e.replaceChildren(document.createTextNode(text)); });
@@ -2162,6 +2400,7 @@ function speakLocal(text) {
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
+    const v = {calm: [.9, .95], playful: [1.1, 1.2], mad: [1.12, .85], sleepy: [.8, .85]}[moodName]; if (v) { u.rate = v[0]; u.pitch = v[1]; }      // the voice follows the mood
     u.onstart = () => { localSpeaking = true; faceSync(); };
     u.onboundary = () => faceBeat();                    // one beat per spoken word, when the browser reports word boundaries
     u.onend = u.onerror = () => { localSpeaking = false; speakEndAt = performance.now(); faceSync(); };
@@ -2181,7 +2420,10 @@ function renderConn() {
     : 'Voice core offline. Basic commands run on this screen. Start AI answers with python3 animus.py' + (location.protocol === 'file:' ? ', then open http://localhost:8000 instead of this file.' : '.');
 }
 
-/* ---------- commands: local intents, smart fallback, voice core ---------- */
+/* =====================================================================
+   APP 10. COMMANDS
+   Poses, local intents, the smart fallback and the voice core hand-off.
+   ===================================================================== */
 const POSES = {
   Open: {thumb:180,index:180,middle:180,ring:180,pinky:180}, Fist: {thumb:0,index:0,middle:0,ring:0,pinky:0},
   Pinch: {thumb:90,index:90,middle:180,ring:180,pinky:180}, Point: {thumb:0,index:180,middle:0,ring:0,pinky:0},
@@ -2223,28 +2465,38 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, mirror me for 20 seconds, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, mirror me for 20 seconds, be calm, be playful, be mad, be sleepy, sounds off, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const words = t.split(' ').length;
+  // games
   if (/\b(rock[ -]?paper[ -]?scissors?|rps|ro[ -]?sham[ -]?bo)\b/.test(t)) {       // before the typed-sign list, which would read "rock" as the horns sign
     if (/\b(stop|cancel|quit|end|exit)\b/.test(t)) return rpsCancel() ? 'Game cancelled.' : 'No game is running.';
     return rpsStart();
   }
-  if (SLEEP_RE.test(t)) { goToSleep('voice'); return 'Going to sleep.'; }
+  // sleep and Jarvis mode
+  if (SLEEP_RE.test(t)) { goToSleep('voice'); return Mood.fixed(/good ?night|night night/.test(t) ? 'Good night.' : 'Going to sleep.'); }      // the closing animation is the slow droop
   if (JARVIS_ON_RE.test(t)) return jarvisOnReply();
   if (t === 'mode' && ui.mode === 'JARVIS') return 'Jarvis mode is on.';       // what is left of “Jarvis mode” after the wake word
   if (JARVIS_OFF_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'Jarvis mode is not on.'; setUiMode('LIVE', 'command'); return 'Back to the normal view.'; }
+  // mood, sounds and idle movement
+  const mn = Mood.parse(t); if (mn) return Mood.set(mn);
+  if (/\b(?:what|which) mood\b|\bhow are you feeling\b|^mood$/.test(t)) return Mood.report();
+  if (/^(?:sounds? off|mute sounds?|turn sounds off|no sounds?)$/.test(t)) { store.set('sfx', '0'); return 'Sounds off.'; }
+  if (/^(?:sounds? on|unmute sounds?|turn sounds on)$/.test(t)) { store.set('sfx', '1'); Sfx.chime(); return 'Sounds on.'; }
   if (/^(?:be still|hold still|stay still|stop fidgeting|no idle moves|stop the idle moves)$/.test(t)) { store.set('persona', '0'); return 'Staying still. Say fidget when you want me to move again.'; }
   if (/^(?:fidget|come alive|move around|idle moves on|you can move(?: again)?)$/.test(t)) { store.set('persona', '1'); return 'Okay, I will move on my own again.'; }
+  // camera and mirror, with or without a time limit
   const durMs = parseDur(t);
   if (durMs && !/\b(off|stop)\b/.test(t) && (/\bmirror(ing)?\b/.test(t) || /\b(follow|copy)\b.*\bhand\b/.test(t))) return startTimedMirror(durMs);
   if (durMs && /\b(camera|cam)\b/.test(t) && /\b(show|open|display|see|need|want|turn on|bring up)\b/.test(t)) return startTimedCamera(durMs);
   if (CAM_SHOW_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'The camera is already showing.'; setPeek('manual', true, PEEK_MS); return 'Here is the camera. Say hide camera when you are done.'; }
   if (CAM_HIDE_RE.test(t)) { if (!ui.peek.has('manual')) return ui.mode === 'JARVIS' ? 'The camera is already hidden.' : 'The camera is showing.'; setPeek('manual', false); return 'Camera hidden.'; }
+  // hand model views and offline mode
   if (new RegExp(`\\b(hide|close|remove|dismiss)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (showMode) return 'Both hands stay on screen in show mode. Exit show mode first.'; setGhost(false); return 'Hiding the 2D hand.'; }
   if (new RegExp(`\\b(show|display|open|bring up|turn on)\\b.*\\b${MODEL_W}\\b`).test(t)) { if (isOffline() && !showMode) return 'Offline mode shows the 3D hand only.'; setGhost(true); return 'Showing the 2D hand.'; }
   if (/\boffline\b/.test(t)) { const off = /\b(off|exit|leave|disable|stop|end)\b/.test(t); setOffline(!off); return off ? 'Offline mode off.' : 'Offline mode on. The 3D hand is live.'; }
+  // show mode, recording and the sequence
   if (/\b(show ?mode|pose runner|sequence runner)\b/.test(t)) {
     const off = /\b(off|exit|leave|disable|stop|end|close)\b/.test(t); setShowMode(!off);
     return locked ? 'Locked. Show ✌ to unlock first.' : off ? 'Show mode off.' : 'Show mode on.';
@@ -2252,10 +2504,12 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/\b(record|recording)\b/.test(t) && !/\bplay\b/.test(t)) { if (!showMode) setShowMode(true); recStart(); return 'Recording starts after a 3 second countdown. Move your hand.'; }
   if (/\bplay\b.*\b(recording|clip)\b/.test(t)) return playClip() ? 'Playing the recording.' : 'There is no recording yet.';
   if (/\bplay\b.*\b(sequence|routine)\b|\brun (the )?sequence\b/.test(t)) { if (!showMode) setShowMode(true); return playSeq() ? 'Playing the sequence.' : 'The sequence is empty.'; }
+  // lock, mirror and emergency stop
   if (/\b(lock|lock down)\b/.test(t) && words <= 4) { playSleepAnimation(() => setLocked(true), [LOCK_POSE]); return 'Locking.'; }
   if (/\bmirror(ing)?\b/.test(t)) { const off = /\b(off|stop|disable)\b/.test(t); setMirror(!off); return off ? 'Mirror off.' : (estop ? 'Mirror stays off while the emergency stop is active.' : 'Mirror on. The arm follows your hand.'); }
   if (/\b(emergency stop|e stop|estop|halt|stop everything|stop the (hand|arm))\b/.test(t)) { setEstop(true); return 'Emergency stop. Press Resume on screen to clear it.'; }
   if (/\bresume\b/.test(t)) return estop ? 'For safety, clear the emergency stop with the Resume button.' : 'Nothing to resume.';
+  // typed signs and poses
   if ((words <= 5 || /\bhand\b/.test(t)) && calc(t) === null) {      // a typed sign: the 2D hand and the arm copy it
     const hit = POSE_WORDS.find(([re]) => re.test(t));
     if (hit) {
@@ -2264,6 +2518,7 @@ function localIntent(t) {                 // commands the screen can run itself;
       return `${hit[1]}. Copying it on the ${isOffline() && !showMode ? '3D' : '2D'} hand${bleChar ? ' and the arm' : ''}.`;
     }
   }
+  // settings and help
   if (/\b(whip|hand whip|guard)\b/.test(t)) {
     const off = /\b(off|disable|stop|turn off)\b/.test(t); setWhip(!off);
     return off ? 'Hand-whip guard off.' : 'Hand-whip guard on.';
@@ -2278,8 +2533,10 @@ function smartLocal(t) {                  // facts and small talk that need no i
   if (/\bbattery\b/.test(t)) return bleChar ? (btBatt ? 'The arm battery is at ' + btBatt + '.' : 'The arm is linked but has not reported a battery level.') : 'The arm is not connected, so there is no battery reading.';
   if (/\b(latency|how fast)\b/.test(t)) return latHist.length ? `Latency is ${Math.round(latHist[latHist.length - 1])} milliseconds, ${latSrc === 'VISION' ? 'vision only' : 'vision to Bluetooth'}.` : 'No latency samples yet. Show your hand to the camera.';
   if (/\b(who are you|your name|what are you)\b/.test(t)) return 'I am Animus, the voice and vision assistant for this robotic hand.';
-  if (/^(hi|hello|hey)$/.test(t)) return 'Hello. I am listening.';
-  if (/\b(thanks|thank you)\b/.test(t)) return 'You are welcome.';
+  if (/^(?:hi|hello|hey|hey there|hi there|good morning|good afternoon|good evening|morning)$/.test(t)) { Persona.react('wave'); return Mood.greet(t); }
+  if (/\b(?:thanks|thank you|cheers)\b/.test(t)) { Persona.react('bow'); return Mood.line({normal: 'You are welcome.', calm: 'Of course. Anytime.', playful: 'Anytime, buddy!', mad: 'Yeah, yeah. You are welcome.', sleepy: 'Mm. Sure.'}); }
+  if (/^(?:good job|well done|nice work|great job|nice one|nicely done|awesome|brilliant)$/.test(t)) { Persona.react('thumbs'); return Mood.line({normal: 'Thank you.', calm: 'Thank you. That is kind.', playful: 'I know, right?', mad: 'Hmph. About time.', sleepy: 'Mm. Thanks.'}); }
+  if (/^(?:goodbye|bye|bye bye|see you|see you later)$/.test(t)) { Persona.react('wave'); return Mood.line({normal: 'Goodbye.', calm: 'Goodbye. Take care.', playful: 'Bye bye! Come back soon!', mad: 'Finally. Bye.', sleepy: 'Mm. Bye.'}); }
   const c = calc(t); if (c !== null) return t.replace(/^(what is|what s|whats|calculate|compute|how much is)\s+/, '') + ' = ' + c;
   return null;
 }
@@ -2299,7 +2556,7 @@ function runCommand(raw, source = 'typed') {
   pushHistory(raw.trim());
   const faq = isQuestion(t) ? animusFaq(t) : null;
   const reply = faq !== null ? faq : wakeJ ? jarvisOnReply() : localIntent(t);
-  const out = reply !== null ? reply : smartLocal(t);
+  const out0 = reply !== null ? reply : smartLocal(t), out = out0 === null ? null : Mood.say(out0);
   if (out !== null) { setReply(out, 'local'); if (source === 'voice') speakLocal(out); return; }
   if (wsOpen()) {
     coreSentAt = performance.now();
@@ -2321,7 +2578,10 @@ document.addEventListener('keydown', e => {
   if (!$('hub').classList.contains('open')) setGhost(false);     // with the hub open, Escape only closes the hub and leaves the 2D hand alone
 });
 
-/* ---------- command history: last 5 unique commands, chips and arrow recall ---------- */
+/* =====================================================================
+   APP 11. COMMAND HISTORY
+   Last 5 unique commands, chips and arrow recall.
+   ===================================================================== */
 function pushHistory(text) {
   hist = [text, ...hist.filter(h => h.toLowerCase() !== text.toLowerCase())].slice(0, 5);
   store.set('history', JSON.stringify(hist)); histIdx = -1; renderHist();
@@ -2347,7 +2607,10 @@ function histNav(inp, e) {
   $(id).addEventListener('input', () => { histIdx = -1; });
 });
 
-/* ---------- basic questions about Animus (answered on screen, no API needed) ---------- */
+/* =====================================================================
+   APP 12. QUESTIONS ABOUT ANIMUS
+   Answered on screen, no API needed.
+   ===================================================================== */
 const isQuestion = t => /^(what|how|why|who|when|where|which|can you|could you|do you|does|is|are|explain|tell me|describe)\b/.test(t);
 const ANIMUS_FAQ = [
   [/\b(wake|wake up|talk to|call)\b.*\b(you|animus)\b|\bhow (do|can) i (start|activate)\b/, 'Say “Hey Animus” or “Hey Jarvis”, or show a peace sign ✌ to the camera. Either one wakes me instantly.'],
@@ -2365,12 +2628,18 @@ const ANIMUS_FAQ = [
 ];
 function animusFaq(t) { const hit = ANIMUS_FAQ.find(([re]) => re.test(t)); return hit ? hit[1] : null; }
 
-/* ---------- typed signs: write a sign name and the 2D hand and the arm copy it ---------- */
+/* =====================================================================
+   APP 13. TYPED SIGNS
+   Write a sign name and the 2D hand and the arm copy it.
+   ===================================================================== */
 function typeTarget() { return ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek') ? $('jcmd') : phoneActive() ? $('p-cmd') : $('hand3d').classList.contains('out') ? $('cmd') : $('cmd2'); }
 const SIGN_GUIDE = [['✌', 'peace'], ['✊', 'fist'], ['✋', 'open hand'], ['☝', 'point'], ['👌', 'ok or pinch'], ['👍', 'thumbs up'], ['🤘', 'rock'], ['🤙', 'shaka'], ['🤟', 'love'], ['3', 'three'], ['4', 'four'], ['1–5', 'count to five'], ['👋', 'wave']];
 SIGN_GUIDE.forEach(([k, d]) => { const li = el('li'); li.append(el('b', k), el('span', d)); $('sign-list').append(li); });
 
-/* ---------- Python core link ---------- */
+/* =====================================================================
+   APP 14. PYTHON CORE LINK
+   WebSocket to animus.py.
+   ===================================================================== */
 let ws = null, wasLinked = false, lastCoreTranscriptAt = 0, coreSentAt = 0;
 const wsOpen = () => ws && ws.readyState === 1;
 const wsSend = o => { if (wsOpen()) ws.send(JSON.stringify(o)); };
@@ -2378,7 +2647,7 @@ function connectWS() {
   ws = new WebSocket('ws://localhost:8765');
   ws.onopen = () => {
     wasLinked = true; coreLost = false; faceSync(); $('core-dot').classList.add('ok'); $('core-txt').textContent = 'Voice core linked';
-    wsSend({type: 'lock', on: locked}); wsSend({type: 'estop', on: estop}); renderConn();
+    wsSend({type: 'lock', on: locked}); wsSend({type: 'estop', on: estop}); wsSend({type: 'mood', mood: moodName}); renderConn();
     toast('Voice core linked.');
   };
   ws.onclose = () => {
@@ -2404,7 +2673,10 @@ function onCore(m) {
   else if (m.type === 'hand_command') applyCommandPose(m.angles);
 }
 
-/* ---------- Bluetooth LE (Nordic UART style) ---------- */
+/* =====================================================================
+   APP 15. BLUETOOTH LE
+   Nordic UART style link to the arm, with the link-loss safety net.
+   ===================================================================== */
 const NUS = '6e400001-b5a0-f393-e0a9-e50e24dcca9e', NUS_RX = '6e400002-b5a0-f393-e0a9-e50e24dcca9e';
 let bleDev = null, bleChar = null, bleBusy = false;
 const enc = new TextEncoder();
@@ -2505,7 +2777,10 @@ $('bt-btn').onclick = async () => {
   } catch (e) { console.warn(e); bleWanted = false; setBt(false); $('bt-status').textContent = 'Connection failed'; toast('Could not connect to the arm: ' + (e && e.message ? e.message : 'cancelled') + '.'); }
 };
 
-/* ---------- Arm output: smoothing, rate limit, keepalive ---------- */
+/* =====================================================================
+   APP 16. ARM OUTPUT
+   Grip limit, speed limit, rate limit and keepalive.
+   ===================================================================== */
 let lastSent = null, lastSentAt = 0, overrideUntil = 0;   // overrideUntil: camera mirroring is held off until this time (the rock paper scissors throw sets it)
 // Grip limit: a soft end-stop. Fingers close normally until they reach the limit, then stop there (100% = no limit).
 function limitGrip(a) {
@@ -2548,7 +2823,10 @@ function applyCommandPose(angles) {
   runPlay([{type: 'pose', angles, dur: 900, name: 'Voice pose'}], 'Pose');
 }
 
-/* ---------- Sleep / lock closing animation ---------- */
+/* =====================================================================
+   APP 17. SLEEP AND LOCK ANIMATION
+   Sleep droops the fingers then lifts them a little; lock closes the hand.
+   ===================================================================== */
 const SLEEP_LOW = {thumb: 30, index: 18, middle: 14, ring: 18, pinky: 26};       // sleepy hand: fingers drooped right down...
 const SLEEP_REST = {thumb: 62, index: 50, middle: 44, ring: 50, pinky: 58};      // ...then lifted a little, like a hand settling in its sleep
 const LOCK_POSE = {thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0};            // locking still closes the hand
@@ -2570,7 +2848,10 @@ function playSleepAnimation(onComplete, poses = [SLEEP_LOW, SLEEP_REST]) {
   requestAnimationFrame(step);
 }
 
-/* ---------- Modes: e-stop, lock, mirror, awake ---------- */
+/* =====================================================================
+   APP 18. MODES
+   Emergency stop, lock, mirror and awake.
+   ===================================================================== */
 function setMirror(on) {
   if (!on) { clearTimeout(mirrorT); mirrorT = 0; }
   if (on && (locked || estop)) { toast(locked ? 'Locked. Show ✌ to unlock first.' : 'Emergency stop is active. Press Resume first.'); return; }
@@ -2596,7 +2877,7 @@ function setAwake(on, notify = true) {
   const was = awake; awake = on;
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
-  if (on && !was) faceGreet();
+  if (on && !was) { faceGreet(); faceStartleUntil = performance.now() + 900; setTimeout(faceSync, 950); wakeStretch = true; setTimeout(() => { wakeStretch = false; }, 8000); }      // waking: eyes pop open, then the hand stretches
   if (!on) { setMirror(false); if (showMode) setShowMode(false); }
   if (!on && ui.mode === 'JARVIS') setUiMode('SLEEP', 'asleep');     // the arm went to sleep (idle, lock or command): leave Jarvis
   if (on && ui.mode === 'SLEEP') setUiMode('LIVE', 'awake');
@@ -2624,7 +2905,10 @@ function wakeByPeace() {
   setAwake(true, true); flashWake(); toast('Awake.', 1500);
 }
 
-/* ---------- Pose runner, sequence, live record ---------- */
+/* =====================================================================
+   APP 19. POSE RUNNER
+   Poses, sequence and live record.
+   ===================================================================== */
 let stepMs = 1000, recClip = null;
 let seq = []; try { const sv = JSON.parse(store.get('seq', 'null')); seq = Array.isArray(sv) ? sv.filter(x => x && x.kind === 'pose' && (POSES[x.name] || x.name === 'Wave')) : ['Open', 'Fist', 'Pinch', 'Point', 'Peace', 'Open'].map(name => ({kind: 'pose', name})); } catch { seq = []; }
 const run = {playing: false, segs: [], i: 0, t0: 0, from: null, loop: false, label: ''};
@@ -2763,7 +3047,10 @@ $('rec-btn').onclick = () => rec.phase === 'idle' ? recStart() : recCancel();
 $('rec-play').onclick = () => { if (run.playing) runStop(); else playClip(); };
 $('rec-add').onclick = () => { if (recClip) { seq.push({kind: 'clip'}); renderSeq(); toast('Recording added to the sequence.'); } };
 
-/* ---------- Rock Paper Scissors: 3-2-1 on the capture overlay, the hand throws at zero, your tracked pose is read at zero ---------- */
+/* =====================================================================
+   APP 20. ROCK PAPER SCISSORS
+   3-2-1 on the capture overlay, the hand throws at zero, your tracked pose is read at zero.
+   ===================================================================== */
 const RPS_COUNT_MS = 3000, RPS_HOLD_MS = 2600, RPS_READ_BEFORE_MS = 300, RPS_READ_AFTER_MS = 100, RPS_SHOW_MS = 2600, RPS_MIN_FRAMES = 3;
 const RPS = {Rock: {pose: 'Fist', beats: 'Scissors'}, Paper: {pose: 'Open', beats: 'Rock'}, Scissors: {pose: 'Peace', beats: 'Paper'}};   // the typed "rock" pose is the horns sign, so Rock uses Fist
 function classifyRps(a) {                  // raw tracking angles, 0 closed .. 180 open; the thumb is ignored on purpose
@@ -2839,7 +3126,10 @@ function rpsCancel() {
   return true;
 }
 
-/* ---------- Wake word: continuous, restart-safe speech recognition ---------- */
+/* =====================================================================
+   APP 21. WAKE WORD
+   Continuous, restart-safe speech recognition.
+   ===================================================================== */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let sr = null, srRunning = false, srFails = 0, srRestart = null, srSession = 0, srBlocked = false, srAsked = false;
 const woke = new Set(); let wakeCool = 0, heardT = null;
@@ -2926,7 +3216,10 @@ function sendVoice(text) {                // skip if the Python core already han
   runCommand(text, 'voice');
 }
 
-/* ---------- hand-whip guard: green flash + slow wave ---------- */
+/* =====================================================================
+   APP 22. HAND-WHIP GUARD
+   Green flash and a slow wave.
+   ===================================================================== */
 const SLOW_WAVE = t => Object.fromEntries(NAMES.map((n, i) => [n, 120 + 50 * Math.sin(2 * Math.PI * (t / 1.6 - i * 0.12))]));
 function setWhip(on) {
   whipOn = on; store.set('whip', on ? '1' : '0'); $('whip-toggle').setAttribute('aria-pressed', on);
@@ -2948,7 +3241,10 @@ function triggerGuard() {
   clearTimeout(guardTimer); guardTimer = setTimeout(() => g.classList.remove('on'), GUARD_MS + 100);
 }
 
-/* ---------- phone layout: camera base, wake aura, command pill, centre hub ---------- */
+/* =====================================================================
+   APP 23. PHONE LAYOUT AND CAMERA CONTROL
+   Camera base, wake aura, command pill and centre hub; opening, pausing and flipping the camera.
+   ===================================================================== */
 const ICON = (d, w = 20) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 $('p-mic').innerHTML = ICON('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>');
 $('p-send').innerHTML = ICON('<path d="M12 19V5M6 11l6-6 6 6"/>');
@@ -2966,7 +3262,7 @@ function applyPhone() {
 }
 mqPhone.addEventListener('change', applyPhone);
 
-/* camera: front/back, mirror view, torch, resolution by performance setting */
+/* --- camera: front/back, mirror view, torch, resolution by performance setting --- */
 function sizeCanvas() {
   const v = $('webcam'), c = $('out'), vw = v.videoWidth || 1280, vh = v.videoHeight || 720, k = Math.min(1, OVERLAY_MAX / Math.max(vw, vh));   // the overlay only holds lines, so it does not need the camera's resolution
   c.width = Math.round(vw * k); c.height = Math.round(vh * k);
@@ -3050,7 +3346,7 @@ async function syncWakeLock() {           // keep the screen awake during demos
 }
 document.addEventListener('visibilitychange', syncWakeLock);
 
-/* wake aura */
+/* --- wake aura --- */
 let auraT = null;
 function auraBurst() {
   if (!document.body.classList.contains('phone')) return;
@@ -3058,7 +3354,7 @@ function auraBurst() {
   clearTimeout(auraT); auraT = setTimeout(() => a.classList.remove('on'), 2700);
 }
 
-/* compact reply toast above the bar, and the pill itself */
+/* --- compact reply toast above the bar, and the pill itself --- */
 let ptT = null;
 function phoneToast(text, kind = 'say', ms = 6000) {
   const t = $('ptoast'); if (!text) { t.classList.remove('on'); return; }
@@ -3083,7 +3379,7 @@ $('p-flip').onclick = flipCamera;
 $('p-mview').onclick = () => { viewMirror = !viewMirror; applyViewMirror(); };
 $('p-torch').onclick = () => setTorch(!torchOn);
 
-/* offline / show mode readouts on phones */
+/* --- offline / show mode readouts on phones --- */
 NAMES.forEach(n => $('pm-fingers').insertAdjacentHTML('beforeend', `<div class="pmf"><div class="vb"><i id="pm-b-${n}"></i></div><b id="pm-v-${n}">180°</b><span>${cap(n)}</span></div>`));
 let pmAdd = false;
 POSE_NAMES.forEach(name => {
@@ -3109,7 +3405,7 @@ function updatePm() {                     // current gesture, hold progress and 
   $('pm-hold-fill').style.width = (clamp(prog, 0, 1) * 100) + '%';
 }
 
-/* centre hub */
+/* --- centre hub --- */
 function openHub() { $('hub').classList.add('open'); $('hub-orb').setAttribute('aria-expanded', 'true'); syncPhoneUI(); $('hub-close').focus({preventScroll: true}); }
 function closeHub() { $('hub').classList.remove('open'); $('hub-orb').setAttribute('aria-expanded', 'false'); }
 $('hub-orb').onclick = openHub; $('hub-close').onclick = closeHub;
@@ -3173,14 +3469,19 @@ function syncPhoneUI() {
   $('keepon').setAttribute('aria-pressed', keepOn);
 }
 
-/* ---------- reliability extras ---------- */
+/* =====================================================================
+   APP 24. RELIABILITY EXTRAS
+   ===================================================================== */
 addEventListener('pagehide', () => { if (bleChar) { try { bleChar.writeValueWithoutResponse(enc.encode('STOP\n')); } catch {} } });   // leaving the page stops the arm
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
   e.preventDefault(); const t = typeTarget(); if (t && !t.disabled) t.focus();                      // press / to type a command
 });
 
-/* ---------- Idle demo ---------- */
+/* =====================================================================
+   APP 25. IDLE DEMO AND DROWSINESS
+   The idle slideshow, the activity timer and the drowsy stages before auto-sleep.
+   ===================================================================== */
 const fmtUp = () => { const s = Math.floor((performance.now() - t0) / 1000); return `${Math.floor(s / 60)}m ${s % 60}s`; };
 const SLIDES = [
   ['Voice core', () => [['Status', wsOpen() ? 'Linked' : 'Offline'], ['Messages received', stats.msgs], ['Wake', 'Say “Hey Animus” or show ✌']]],
@@ -3218,14 +3519,27 @@ function stopAttract() {
   NAMES.forEach(n => smooth[n] = raw[n] = 180); paintJoints();
   if (attractMoved) { attractMoved = false; lastSentAt = 0; emit(smooth); }       // only put the arm back if the demo moved it
 }
-function touch() { lastActive = performance.now(); if (attract) stopAttract(); }
+function touch() {
+  lastActive = performance.now(); if (attract) stopAttract();
+  if (drowsy) { const was = drowsy; drowsy = 0; faceStartleUntil = lastActive + 900; setTimeout(faceSync, 950); Persona.drowsyChanged(0, was); faceSync(); Persona.react('startle'); }      // woken from drowsing: eyes pop open, the hand twitches up
+}
+function drowsyTick(idle, limit) {      // before auto-sleep it gets drowsy: eyes droop at 60% of the idle time, nearly shut at 85%, then the usual sleep animation
+  const calm = awake && AUTO_SLEEP_MS && !estop && !locked && !mirror && !showMode && !busy() && rec.phase === 'idle' && !isSpeaking() && coreState !== 'thinking' && !faceWaiting;
+  const lvl = !calm ? 0 : idle > limit * .85 ? 2 : idle > limit * .6 ? 1 : 0;
+  if (lvl === drowsy) return;
+  const prev = drowsy; drowsy = lvl; faceSync(); Persona.drowsyChanged(lvl, prev);
+}
 setInterval(() => {
-  const idle = performance.now() - lastActive;
+  const idle = performance.now() - lastActive, sleepLimit = ui.mode === 'JARVIS' ? AUTO_SLEEP_MS * 5 : AUTO_SLEEP_MS;
   if (!attract && !awake && !showMode && rec.phase === 'idle' && idle > ATTRACT_MS) startAttract();
-  if (awake && AUTO_SLEEP_MS && idle > (ui.mode === 'JARVIS' ? AUTO_SLEEP_MS * 5 : AUTO_SLEEP_MS) && !mirror && !showMode && !busy() && rec.phase === 'idle') playSleepAnimation(() => setAwake(false));
+  drowsyTick(idle, sleepLimit);
+  if (awake && AUTO_SLEEP_MS && idle > sleepLimit && !mirror && !showMode && !busy() && rec.phase === 'idle') playSleepAnimation(() => setAwake(false));
 }, 500);
 
-/* ---------- Vision & gestures ---------- */
+/* =====================================================================
+   APP 26. VISION AND GESTURES
+   Holds, palm, fist and peace gestures; then the first paint of the HUD.
+   ===================================================================== */
 const ang3 = (a, b, c) => {
   const v = [a.x-b.x, a.y-b.y, a.z-b.z], w = [c.x-b.x, c.y-b.y, c.z-b.z];
   const m = Math.hypot(...v) * Math.hypot(...w);
@@ -3248,13 +3562,17 @@ function resetGestures() {
 }
 function notice(msg) { $('notice').hidden = !msg; $('notice').textContent = msg || ''; document.body.classList.toggle('has-notice', !!msg); }
 
+/* --- first paint: draw every panel once and restore saved state --- */
 renderArm(); renderConn(); renderState(); paintJoints(); drawSpark(); updateMetrics(); updateLayout();
 renderHist(); $('whip-toggle').setAttribute('aria-pressed', whipOn);
 if (store.get('estop', '0') === '1') { setEstop(true, false); toast('Emergency stop is still active from your last session. Press Resume to clear it.', 6000); }
 applyPhone(); applyViewMirror(); setInterval(syncPhoneUI, 600);
 setWake(SR ? 'off' : 'unsupported');
 
-/* ---------- wiring: ghost twin, phantom audio, operator handshake ---------- */
+/* =====================================================================
+   APP 27. MODULE WIRING
+   Ghost twin, phantom audio and operator handshake.
+   ===================================================================== */
 const HandFeed = {lm: null, t: 0};                                   // latest MediaPipe landmarks, shared by the three modules
 const liveLm = () => performance.now() - HandFeed.t < 250 ? HandFeed.lm : null;
 const outAngles = () => limitGrip(OperatorHandshake.scaleAngles(disp));   // what the arm is told: after the torque scale and the grip limit (frozen during e-stop)
@@ -3297,7 +3615,10 @@ $('hs-cal').onclick = () => OperatorHandshake.getState().calibrating ? OperatorH
 $('hs-clear').onclick = () => OperatorHandshake.clearProfile();
 $('hs-ovr').onclick = $('op-badge').onclick = () => OperatorHandshake.setOverride();
 
-/* ---------- finger angles: calibration screen and shelf controls ---------- */
+/* =====================================================================
+   APP 28. FINGER ANGLES
+   Calibration screen and shelf controls.
+   ===================================================================== */
 function overlayHide() { if (rec.phase === 'idle' && rps.phase === 'idle') $('rec-overlay').hidden = true; }
 function paintFa() {
   const s = FingerAngles.getState();
@@ -3324,7 +3645,9 @@ $('fa-cal').onclick = () => {
   FingerAngles.startCalibration();
 };
 $('fa-reset').onclick = () => { FingerAngles.reset(); paintFa(); toast('Finger ranges reset to the defaults.'); };
-/* ---------- tracking switches ---------- */
+/* =====================================================================
+   APP 29. TRACKING SWITCHES
+   ===================================================================== */
 const trkMap = {'trk-auto': ['autoPerf', '1'], 'trk-acc': ['hiacc', '0'], 'trk-crowd': ['crowd', '0'], 'trk-attract': ['attractArm', '1']};
 function paintTrk() { for (const id in trkMap) $(id).setAttribute('aria-pressed', store.get(trkMap[id][0], trkMap[id][1]) === '1'); }
 for (const id in trkMap) $(id).onclick = () => {
@@ -3332,7 +3655,10 @@ for (const id in trkMap) $(id).onclick = () => {
   if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }     // applies straight away
 };
 paintTrk();
-/* ---------- session log: finger angles, arm output, frame rate and delay, ten times a second ---------- */
+/* =====================================================================
+   APP 30. SESSION LOG
+   Finger angles, arm output, frame rate and delay, ten times a second.
+   ===================================================================== */
 const LOG_MAX = 6000, LOG_MS = 100;                 // 10 minutes at 10 rows a second
 const sessionLog = []; let logT0 = performance.now();
 function logTick() {
@@ -3361,7 +3687,10 @@ $('log-dl').onclick = () => {
 };
 $('log-clear').onclick = () => { sessionLog.length = 0; logT0 = performance.now(); paintLog(); toast('Session log cleared.'); };
 setInterval(logTick, LOG_MS);
-/* ---------- hand smoothing (One Euro filter) and a cleaner skeleton ---------- */
+/* =====================================================================
+   APP 31. HAND SMOOTHING
+   One Euro filter on the tracked landmarks.
+   ===================================================================== */
 const HandSmooth = (() => {
   const mk = (minCut, beta) => ({minCut, beta, p: null, d: null, t: 0});
   const img = mk(1.6, 14), wld = mk(1.6, 70);       // image landmarks are 0..1, world landmarks are metres, so they need different speed gains
@@ -3389,25 +3718,46 @@ const HandSmooth = (() => {
     reset() { img.p = wld.p = null; lastImg = null; }
   };
 })();
-const HF_CHAINS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]], HF_PALM = [0, 1, 5, 9, 13, 17], HF_TIPS = [4, 8, 12, 16, 20];
-function drawHandFx(g, l, W, H) {              // soft palm, glowing bones, small joints, bigger fingertips; only plain paths, so it stays cheap
-  const u = Math.max(0.6, W / 1280), X = i => l[i].x * W, Y = i => l[i].y * H, rgb = ACC_RGB;
-  g.lineJoin = g.lineCap = 'round';
-  g.beginPath(); HF_PALM.forEach((i, k) => k ? g.lineTo(X(i), Y(i)) : g.moveTo(X(i), Y(i))); g.closePath();
-  g.fillStyle = 'rgba(' + rgb + ',.13)'; g.fill();
-  HF_CHAINS.forEach(c => c.forEach((i, k) => k ? g.lineTo(X(i), Y(i)) : g.moveTo(X(i), Y(i))));      // each finger continues from the palm outline
-  g.lineWidth = 9 * u; g.strokeStyle = 'rgba(' + rgb + ',.28)'; g.stroke();
-  g.lineWidth = 2.8 * u; g.strokeStyle = 'rgba(255,255,255,.92)'; g.stroke();
-  g.beginPath(); for (let i = 0; i < 21; i++) { if (HF_TIPS.includes(i) || i === 0) continue; g.moveTo(X(i) + 3 * u, Y(i)); g.arc(X(i), Y(i), 3 * u, 0, 6.2832); }
-  g.fillStyle = '#fff'; g.fill();
-  g.beginPath(); HF_TIPS.concat(0).forEach(i => { g.moveTo(X(i) + 5.5 * u, Y(i)); g.arc(X(i), Y(i), 5.5 * u, 0, 6.2832); });
-  g.fillStyle = 'rgb(' + rgb + ')'; g.fill(); g.lineWidth = 1.8 * u; g.strokeStyle = '#fff'; g.stroke();
-}
+/* =====================================================================
+   APP 32. SMALL SOUNDS
+   A tick when it starts thinking, a chime with the answer, a low tone when the arm link drops.
+   ===================================================================== */
+const Sfx = (() => {
+  let ac = null;
+  const on = () => store.get('sfx', '1') === '1';
+  const T = {normal: ['sine', 1, 1], calm: ['sine', .85, .7], playful: ['triangle', 1.25, 1], mad: ['square', .8, .5], sleepy: ['sine', .7, .6]};      // the mood changes the sound too
+  function arm() {      // browsers only allow sound after a tap or key press
+    try { if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); } if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); } catch {}
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, arm, {capture: true, passive: true}));
+  function tone(f, at, dur, vol = .05) {
+    if (!ac || ac.state !== 'running' || !on()) return;
+    const [type, fm, gm] = T[moodName] || T.normal, t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f * fm;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * gm, t + .012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .03);
+  }
+  const tick = () => tone(1500, 0, .045, .035);
+  const chime = () => { tone(660, 0, .16); tone(880, .11, .22); if (moodName === 'playful') tone(1320, .22, .22); };
+  const hmm = () => { tone(520, 0, .16); tone(390, .13, .24); };
+  const alert = () => { tone(220, 0, .16, .07); tone(220, .24, .16, .07); };
+  function state(prev, x, c) {
+    if (document.hidden) return;
+    if (x === 'think' && prev !== 'think') tick();
+    else if (prev === 'think' && x === 'confused') hmm();
+    else if (prev === 'think' && x !== 'alert' && x !== 'sleep') chime();
+    else if (x === 'alert' && c === 'link') alert();
+  }
+  return {state, tick, chime, hmm, alert};
+})();
 
-/* ---------- Animus face: two eyes in SVG. Only CSS transforms and opacity move; no filters, no layout, so tracking is not slowed ---------- */
+/* =====================================================================
+   APP 33. ANIMUS FACE
+   Two eyes in SVG. Only CSS transforms and opacity move; no filters, no layout, so tracking is not slowed.
+   ===================================================================== */
 const Face = (() => {
   const insts = [];
-  let state = 'sleep', lastPick = '';
+  let state = 'sleep', lastX = 'sleep', lastC = '';
   function markup(p) {
     const eye = (side, cx) => `<g transform="translate(${cx} 60)"><g class="ex ex${side}"><g class="bw"><g class="bl"><g mask="url(#${p}m${side})"><rect class="body" x="-25" y="-31" width="50" height="62" rx="18"/></g></g></g><path class="arc" d="M-21 12Q0 -18 21 12"/></g></g>`;
     const mask = side => `<mask id="${p}m${side}" maskUnits="userSpaceOnUse" x="-44" y="-52" width="88" height="104"><rect x="-44" y="-52" width="88" height="104" fill="#fff"/><rect class="lid lid${side}" x="-48" y="-118" width="96" height="86" fill="#000"/></mask>`;
@@ -3424,6 +3774,7 @@ const Face = (() => {
     if (locked) return ['alert', 'locked'];
     if (linkTrouble) return ['alert', 'link'];                                // the arm link is down: narrowed orange eyes
     if (ui.mode === 'SLEEP' || !awake) return ['sleep', ''];
+    if (now < faceStartleUntil) return ['listen', ''];                        // just woke up: eyes pop wide open
     if (talking) return [unsure ? 'confused' : 'happy', ''];
     if (coreState === 'thinking' || faceWaiting) return ['think', ''];
     if (coreState === 'listening' || now < armedUntil) return ['listen', ''];
@@ -3437,8 +3788,21 @@ const Face = (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gazeCss = () => `translate(${gx.toFixed(2)}px,${(gy - pulse * 2.2).toFixed(2)}px) scale(${(1 + 0.08 * pulse).toFixed(3)})`;
   function beat() { realBeat = performance.now(); if (!reduce) pulse = 1; }
+
+  // ----- attention: the eyes follow what you are doing -----
+  let attn = null;
+  const mainInst = () => insts.find(i => i.main && i.active) || insts.find(i => !i.main);
+  function look(x, y, ms) { attn = {x, y, until: performance.now() + ms}; }
+  function lookAtEl(el, ms) { if (!el) return; const r = el.getBoundingClientRect(); if (r.width || r.height) look(r.left + r.width / 2, r.top + r.height / 2, ms); }
+  const TYPE_IDS = ['cmd', 'cmd2', 'jcmd', 'p-cmd'];
+  addEventListener('focusin', e => { if (TYPE_IDS.includes(e.target.id)) lookAtEl(e.target, 1500); }, true);      // glance at the box you are about to type in
+  addEventListener('input', e => { if (TYPE_IDS.includes(e.target.id)) lookAtEl(e.target, 2200); }, true);         // and keep watching it while you type
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') look(e.clientX, e.clientY, 1400); }, true);   // follow a finger on the screen
+  addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.buttons) look(e.clientX, e.clientY, 1200); }, true);
+  function glanceCam() { const b = $('peek-close'); lookAtEl(b && !b.hidden ? b : $('webcam'), 1600); }
+
   function sync() {
-    const [x, c] = pick(), stage = ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek');
+    const [x, c] = pick(), stage = ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek'), m = moodName === 'normal' ? '' : moodName, d = String(drowsy);
     state = x;
     insts.forEach(i => {
       const on = i.main ? stage : true;
@@ -3446,23 +3810,29 @@ const Face = (() => {
       i.active = on;
       if (i.svg.dataset.x !== x) i.svg.dataset.x = x;
       if (i.svg.dataset.c !== c) i.svg.dataset.c = c;
+      if (i.svg.dataset.m !== m) i.svg.dataset.m = m;
+      if (i.svg.dataset.d !== d) i.svg.dataset.d = d;
     });
+    if (x !== lastX || c !== lastC) { const px = lastX; lastX = x; lastC = c; Sfx.state(px, x, c); }
     personaSync(x);
   }
   function greet() { faceHappyUntil = performance.now() + 1800; sync(); setTimeout(sync, 1850); }
   function blinkNow() {
-    const slow = state === 'sleep';
+    const slow = state === 'sleep' || drowsy === 2, wink = !slow && moodName === 'playful' && Math.random() < .3;      // playful: now and then a wink
     insts.forEach(i => {
       if (!i.active) return;
-      i.svg.classList.add('blink'); if (slow) i.svg.classList.add('slow');
-      setTimeout(() => i.svg.classList.remove('blink', 'slow'), slow ? 1000 : 260);
+      i.svg.classList.add(wink ? 'wink' : 'blink'); if (slow) i.svg.classList.add('slow');
+      setTimeout(() => i.svg.classList.remove('blink', 'wink', 'slow'), slow ? 1000 : 400);
     });
   }
+  const BLINK_K = {calm: 1.4, mad: 1.9, playful: .7, sleepy: 1.2};
   function schedBlink() {
-    const d = state === 'sleep' ? 2600 + Math.random() * 1600 : 3900 + Math.random() * 1300;      // about every 4 to 5 seconds when awake
+    const d = (state === 'sleep' || drowsy === 2 ? 2600 + Math.random() * 1600 : 3900 + Math.random() * 1300) * (BLINK_K[moodName] || 1);      // about every 4 to 5 seconds when awake
     setTimeout(() => { if (!document.hidden) { blinkNow(); if (state !== 'sleep' && Math.random() < .12) setTimeout(blinkNow, 330); } schedBlink(); }, d);
   }
   const THINK = [[-9, -9], [9, -9], [0, -11], [-8, -7], [8, -7]];
+  const GAZE = {normal: {every: [1600, 2800], amp: [8, 4], k: .08}, calm: {every: [2800, 3700], amp: [5, 3], k: .05}, playful: {every: [900, 1300], amp: [10, 5.5], k: .14},
+    mad: {every: [600, 2000], amp: [9, 4], k: .3}, sleepy: {every: [3500, 4500], amp: [3, 2], k: .04}};      // how it glances around: lazy, bouncy or sharp
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = now - lastT;
@@ -3473,15 +3843,19 @@ const Face = (() => {
     if (!reduce && (coreState === 'speaking' || localSpeaking)) { if (now > nextBeat && now - realBeat > 600) { pulse = 1; nextBeat = now + 170 + Math.random() * 170; } }
     pulse *= Math.exp(-dt / 110); if (pulse < 0.01) pulse = 0;
     let tx = 0, ty = 0, k = .16;
-    if (state === 'neutral') {
-      const lm = liveLm();
+    const watching = attn && now < attn.until && (state === 'neutral' || state === 'listen' || state === 'offline' || state === 'low');
+    if (watching) {                                       // what you are typing in, the camera button, a finger on the screen
+      const r = mainInst().svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      tx = clamp((attn.x - cx) / 260, -1, 1) * 10; ty = clamp((attn.y - cy) / 200, -1, 1) * 6.5; k = .22;
+    } else if (state === 'neutral') {
+      const lm = liveLm(), G = GAZE[moodName] || GAZE.normal;
       if (lm) {                                           // look toward the tracked hand (HandFeed.lm[9], the middle knuckle)
         const q = lm[9];
         tx = clamp((viewMirror ? .5 - q.x : q.x - .5) * 2, -1, 1) * 10; ty = clamp((q.y - .5) * 2, -1, 1) * 6;
         wx = tx; wy = ty; nextMove = now + 1500;
-      } else {                                            // nobody in view: small, lazy glances
-        if (now > nextMove) { nextMove = now + 1600 + Math.random() * 2800; wx = (Math.random() - .5) * 8; wy = (Math.random() - .5) * 4; }
-        tx = wx; ty = wy; k = .08;
+      } else {                                            // nobody in view: glances that fit the mood
+        if (now > nextMove) { nextMove = now + G.every[0] + Math.random() * G.every[1]; wx = (Math.random() - .5) * G.amp[0]; wy = (Math.random() - .5) * G.amp[1]; }
+        tx = wx; ty = wy + drowsy * 1.5; k = G.k;
       }
     } else if (state === 'think') {
       if (now > thinkAt) { thinkAt = now + 850; thinkI = (thinkI + 1) % THINK.length; }
@@ -3498,34 +3872,48 @@ const Face = (() => {
       insts.forEach(i => { if (i.active) i.gz.style.transform = t; });
     }
   }
-  return {mount, sync, greet, beat, start() { sync(); schedBlink(); requestAnimationFrame(loop); }};
+  return {mount, sync, greet, beat, glance: glanceCam, start() { sync(); schedBlink(); requestAnimationFrame(loop); }};
 })();
 Face.mount($('face-main'), 'fm', true);
 Face.mount($('face-mini'), 'fi', false);
-faceSync = Face.sync; faceGreet = Face.greet; faceBeat = Face.beat; Face.start();
+faceSync = Face.sync; faceGreet = Face.greet; faceBeat = Face.beat; faceGlanceCam = Face.glance; Face.start();
 
-/* ---------- Persona: in Jarvis mode the hand acts out the face. It never moves on its own in LIVE mode, where your hand rules. ----------
+/* =====================================================================
+   APP 34. PERSONA
+   The hand acts out the face: thinking, answering, listening, idle moves, reactions and drowsiness.
+   ===================================================================== */
+/* In Jarvis mode the hand acts out the face. It never moves on its own in LIVE mode, where your hand rules.
    Asleep: droops, then lifts a little (see playSleepAnimation). Thinking: the fingers crack one after another. After a long think the
-   answer comes with every finger raised. Listening: fingers perk up. Puzzled: a small hmm wiggle. Nothing happening: slow movements of its own,
-   now and then a quick one. Every angle still goes through emit(), so the grip limit, half torque and the speed limit all apply. */
+   answer comes with every finger raised. Listening: fingers perk up. Puzzled: a small hmm wiggle. Nothing happening: movements of its own,
+   in a style that follows the mood: calm is slow and small, playful is random and fun, mad is jerky but kept well inside safe limits, sleepy barely moves.
+   It also reacts to what you say (wave, bow, thumbs up), droops as it gets drowsy and stretches when it wakes. Every angle still goes through emit(),
+   so the grip limit, half torque and the speed limit all apply. */
 const Persona = (() => {
-  const REST = {thumb: 140, index: 150, middle: 152, ring: 148, pinky: 140};      // relaxed and slightly open
+  const REST0 = {thumb: 140, index: 150, middle: 152, ring: 148, pinky: 140};      // relaxed and slightly open
+  const REST = {...REST0};                                       // REST0 shifted by the mood and by drowsiness
   const FULL = {thumb: 180, index: 180, middle: 180, ring: 180, pinky: 180};
   const PERK = {thumb: 150, index: 172, middle: 172, ring: 162, pinky: 152};
+  const MAD_MIN = 55;                                            // jerky moods never drive a finger below this angle, so nothing slams shut
+  const MOOD_REST = {normal: 0, calm: -8, playful: 10, mad: -25, sleepy: -35};
+  const MOOD_SLOW = {normal: 1, calm: 1.7, playful: .8, mad: .75, sleepy: 2};
+  const MOOD_AMP = {normal: 1, calm: .7, playful: 1.15, mad: .9, sleepy: .5};
   const rnd = (a, b) => a + Math.random() * (b - a);
   const env = u => Math.sin(Math.PI * u);                        // 0 at both ends, so every gesture starts and ends at rest
   const pulse = (u, c, w) => { const x = (u - c) / w; return Math.abs(x) < 1 ? .5 + .5 * Math.cos(Math.PI * x) : 0; };
   const all = f => { const o = {}; NAMES.forEach((n, i) => { o[n] = clamp(f(n, i), 0, 180); }); return o; };
   const lerp = (a, b, k) => a + (b - a) * k;
-  let cur = null, raf = 0, idleT = 0, mood = .5, lastIdle = '', state = 'sleep', thinking = false, thinkT0 = 0, settled = false, AMP = 1;
+  let cur = null, raf = 0, idleT = 0, energy = .5, lastIdle = '', state = 'sleep', thinking = false, thinkT0 = 0, settled = false, AMP = 1;
   const enabled = () => store.get('persona', '1') === '1';
-  const slow = () => (state === 'offline' || state === 'low') ? 1.7 : 1;      // lazier when the battery is low or the voice core is gone
+  const lazy = () => (state === 'offline' || state === 'low') ? 1.7 : 1;      // lazier when the battery is low or the voice core is gone
+  const slow = () => (MOOD_SLOW[moodName] || 1) * lazy() * (1 + .4 * drowsy);
+  const ampNow = () => (MOOD_AMP[moodName] || 1) * (state === 'low' ? .6 : 1);
+  function applyRest() { NAMES.forEach(n => { REST[n] = clamp(REST0[n] + (MOOD_REST[moodName] || 0) - drowsy * 12, 20, 178); }); }
   const can = () => enabled() && ui.mode === 'JARVIS' && awake && !estop && !locked && !linkTrouble && !mirror && !busy() &&
     rec.phase === 'idle' && rps.phase === 'idle' && !FingerAngles.isCalibrating() && !showMode && !animating;
   const talking = () => coreState === 'speaking' || localSpeaking;
 
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; cur = null; }
-  function play(steps, onDone) {                                  // steps: {to: pose, ms} | {gen: u => pose, ms} | {hold: ms}
+  function play(steps, onDone) {                                  // steps: {to: pose, ms} | {gen: u => pose, ms} | {hold: ms, until?: fn}
     stop(); cur = {steps, i: 0, t0: performance.now(), from: {...smooth}, onDone}; raf = requestAnimationFrame(tick);
   }
   function tick(now) {
@@ -3535,7 +3923,7 @@ const Persona = (() => {
     let a = null;
     if (st.to) a = mixAngles(cur.from, Object.assign({}, cur.from, st.to), easeIO(clamp(t / dur, 0, 1)));
     else if (st.gen) { a = st.gen(clamp(t / dur, 0, 1)); const k = clamp(t / 300, 0, 1); if (k < 1) a = mixAngles(cur.from, a, easeIO(k)); }      // ease in from wherever the hand is
-    if (a) { NAMES.forEach(n => { smooth[n] = raw[n] = a[n]; }); paintJoints(); emit(smooth, SEND_MS); }
+    if (a) { NAMES.forEach(n => { smooth[n] = raw[n] = moodName === 'mad' ? Math.max(MAD_MIN, a[n]) : a[n]; }); paintJoints(); emit(smooth, SEND_MS); }      // mad never goes below MAD_MIN, whatever the move
     if (t >= dur || (st.hold && st.until && st.until())) {
       cur.i++;
       if (cur.i >= cur.steps.length) { const cb = cur.onDone; cur = null; if (cb) cb(); return; }
@@ -3570,20 +3958,43 @@ const Persona = (() => {
       })};
       case 'fidget': { const f = [0, 1, 2, 3, 4].sort(() => Math.random() - .5).slice(0, 2), c = [rnd(1.2, 2.2), rnd(1.2, 2.2)], ph = [rnd(0, 1), rnd(0, 1)];
         return {ms: M(rnd(2000, 3200)), gen: u => all((n, i) => { const k = f.indexOf(i); return k < 0 ? REST[n] : REST[n] + (k ? 24 : 30) * AMP * Math.sin(2 * Math.PI * (c[k] * u + ph[k])) * env(u); })}; }
+      // playful
+      case 'wiggle': { const c = rnd(3, 4.5); return {ms: M(rnd(1100, 1600)), gen: u => all((n, i) => REST[n] + 32 * AMP * Math.sin(2 * Math.PI * (c * u - i * .15)) * env(u))}; }
+      case 'dance': { const beats = Math.random() < .5 ? 3 : 4; return {ms: M(rnd(2000, 2800)), gen: u => all((n, i) => REST[n] + 34 * AMP * Math.sin(Math.PI * beats * u + (i % 2 ? Math.PI : 0)) * env(u))}; }      // alternate fingers up and down
+      case 'jumble': { const f = NAMES.map(() => ({c: rnd(1.2, 3.6), a: rnd(16, 40), ph: rnd(0, 1)}));
+        return {ms: M(rnd(2200, 3600)), gen: u => all((n, i) => REST[n] + f[i].a * AMP * Math.sin(2 * Math.PI * (f[i].c * u + f[i].ph)) * env(u))}; }      // every finger on its own random rhythm
+      // mad: jerky, but small, short and never below MAD_MIN
+      case 'twitch': { const hits = Array.from({length: 5 + Math.floor(Math.random() * 4)}, () => ({t: rnd(.08, .92), f: Math.floor(Math.random() * 5), a: rnd(22, 45)}));
+        return {ms: M(rnd(1800, 3200)), gen: u => all((n, i) => { let d = 0; hits.forEach(h => { if (h.f === i) d = Math.max(d, h.a * pulse(u, h.t, .06)); }); return Math.max(MAD_MIN, REST[n] - d * AMP); })}; }
+      case 'clench': return {ms: M(rnd(1800, 2600)), gen: u => {
+        const k = u < .18 ? easeIO(u / .18) : u > .78 ? 1 - easeIO((u - .78) / .22) : 1, trem = k > .9 ? Math.sin(u * 60) * 4 : 0;
+        return all((n, i) => Math.max(MAD_MIN, REST[n] - 62 * AMP * k + trem * (i % 2 ? 1 : -1)));      // squeezes, trembles a little, lets go
+      }};
       default: return {ms: M(rnd(3800, 5200)), gen: u => all((n, i) => REST[n] - 80 * AMP * pulse(u, .5 + (i - 2) * .03, .5))};      // 'curl': the whole hand closes slowly and opens again
     }
   }
-  const GEST = [['breathe', .2], ['ripple', .18], ['drum', .1], ['stretch', .12], ['thumb', .12], ['flick', .08], ['fidget', .12], ['curl', .08]];
-  function nextGesture() {                                        // its own character: a mood that drifts, mostly slow, sometimes a quick one
-    mood = clamp(mood + rnd(-.2, .2), .15, .95);
+  const MOODCFG = {      // which gestures a mood picks from, how long it waits between them, how often one is quick, and how fast it moves
+    normal:  {g: [['breathe', .2], ['ripple', .18], ['drum', .1], ['stretch', .12], ['thumb', .12], ['flick', .08], ['fidget', .12], ['curl', .08]],
+              gap: () => rnd(3500, 11000) * (1.4 - energy), quick: () => .12 + .25 * energy, spd: [.95, 1.6], q: [.55, .8]},
+    calm:    {g: [['breathe', .35], ['ripple', .25], ['stretch', .2], ['curl', .12], ['thumb', .08]], gap: () => rnd(6000, 15000), quick: () => .03, spd: [1.3, 2.0], q: [1.0, 1.3]},
+    playful: {g: [['jumble', .22], ['wiggle', .16], ['dance', .16], ['drum', .1], ['flick', .12], ['fidget', .1], ['ripple', .08], ['thumb', .06]], gap: () => rnd(1600, 5000), quick: () => .5, spd: [.5, 1.4], q: [.45, .7]},
+    mad:     {g: [['twitch', .3], ['clench', .22], ['drumfast', .18], ['flick', .15], ['fidget', .15]], gap: () => Math.random() < .5 ? rnd(1200, 2800) : rnd(5000, 10000), quick: () => .5, spd: [.6, 1.2], q: [.5, .8]},
+    sleepy:  {g: [['breathe', .6], ['curl', .2], ['stretch', .2]], gap: () => rnd(8000, 18000), quick: () => 0, spd: [1.6, 2.4], q: [1.6, 2.4]},
+  };
+  const cfg = () => MOODCFG[moodName] || MOODCFG.normal;
+  function nextGesture() {                                        // its own character: an energy that drifts, and a style that follows the mood
+    const C = cfg();
+    energy = clamp(energy + rnd(-.2, .2), .15, .95);
     let name, tries = 0;
-    do { let r = Math.random(); name = GEST[GEST.length - 1][0]; for (const [g, w] of GEST) { if ((r -= w) < 0) { name = g; break; } } } while (name === lastIdle && ++tries < 6);
+    do { let r = Math.random(); name = C.g[C.g.length - 1][0]; for (const [g, w] of C.g) { if ((r -= w) < 0) { name = g; break; } } } while (name === lastIdle && ++tries < 6);
     lastIdle = name;
-    AMP = (.65 + .5 * mood) * (state === 'low' ? .6 : 1);
-    const quick = Math.random() < .12 + .25 * mood;
-    return build(name, (quick ? rnd(.55, .8) : rnd(.95, 1.6)) * slow());
+    AMP = ampNow() * (.65 + .5 * energy);
+    const quick = Math.random() < C.quick();
+    const spd = (quick ? rnd(C.q[0], C.q[1]) : rnd(C.spd[0], C.spd[1])) * lazy() * (1 + .4 * drowsy);
+    return name === 'drumfast' ? build('drum', spd * .6) : build(name, spd);
   }
-  function scheduleIdle(delay = rnd(3500, 11000) * (1.4 - mood)) {
+  function scheduleIdle(delay) {
+    if (delay === undefined) delay = cfg().gap();
     clearTimeout(idleT);
     idleT = setTimeout(() => {
       idleT = 0;
@@ -3594,11 +4005,39 @@ const Persona = (() => {
     }, delay);
   }
   const toRest = ms => ({to: REST, ms});
+  const afterwards = () => { settled = true; scheduleIdle(rnd(4000, 8000)); };
+
+  function ahaSteps(dur) {                                        // the answer after a long think: fingers up, held while it speaks
+    const mad = moodName === 'mad', top = mad ? {thumb: 170, index: 170, middle: 170, ring: 170, pinky: 170} : FULL;
+    const steps = [{to: top, ms: (mad ? 300 : 550) * slow()}];
+    if (moodName === 'playful') steps.push({gen: u => all(() => 180 - 18 * Math.abs(Math.sin(4 * Math.PI * u))), ms: 800});      // a little flutter at the top
+    steps.push({hold: 7000, until: () => !talking() && performance.now() - thinkT0 > dur + 1600}, toRest(1100));
+    return steps;
+  }
+  function react(kind) {                                          // one-off gestures for what you said or what just happened
+    if (!can() || thinking) return false;
+    clearTimeout(idleT); idleT = 0; applyRest(); AMP = ampNow();
+    const m = slow(); let steps;
+    switch (kind) {
+      case 'wave': steps = [{gen: u => WAVE.fn(u * WAVE.dur / 1000), ms: WAVE.dur * Math.min(m, 1.3)}, toRest(700)]; break;
+      case 'bow': steps = [{gen: u => all(n => REST[n] - 55 * AMP * env(u)), ms: 1300 * m}]; break;
+      case 'thumbs': steps = [{to: POSES['Thumb up'], ms: 450}, {hold: 800}, toRest(800)]; break;
+      case 'startle': steps = [{to: PERK, ms: 220}, {hold: 350}, toRest(700)]; break;
+      case 'yawn': { const g = build('stretch', 1.3 * m); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'mood-calm': { const g = build('stretch', 1.5); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'mood-playful': { const a = build('wiggle', .9), b = build('flick', .9); steps = [{gen: a.gen, ms: a.ms}, {gen: b.gen, ms: b.ms}]; break; }
+      case 'mood-mad': { const g = build('clench', .9); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'mood-sleepy': steps = [{to: Object.fromEntries(NAMES.map(n => [n, Math.max(30, REST[n] - 45)])), ms: 1800}, {hold: 500}, toRest(1500)]; break;
+      case 'mood-normal': steps = [{to: PERK, ms: 300}, {hold: 300}, toRest(800)]; break;
+      default: return false;
+    }
+    play(steps, afterwards); return true;
+  }
 
   function sync(x) {
     const prev = state; state = x;
     if (!can()) { stop(); clearTimeout(idleT); idleT = 0; thinking = false; settled = false; return; }
-    AMP = state === 'low' ? .6 : 1;
+    applyRest(); AMP = ampNow();
     if (x === 'think') {                                            // thinking: knuckle-cracking until the answer comes
       if (thinking) return;
       thinking = true; thinkT0 = performance.now(); clearTimeout(idleT); idleT = 0;
@@ -3607,28 +4046,75 @@ const Persona = (() => {
     }
     if (thinking) {                                                 // the answer has arrived
       const dur = performance.now() - thinkT0; thinking = false; clearTimeout(idleT); idleT = 0;
-      if (dur >= 2500) {                                            // a long think: all fingers up, held while it speaks
-        play([{to: FULL, ms: 550 * slow()}, {hold: 7000, until: () => !talking() && performance.now() - thinkT0 > dur + 1600}, toRest(1100)], () => { settled = true; scheduleIdle(rnd(4000, 8000)); }); return;
-      }
-      if (dur >= 1000) { play([{to: {thumb: 160, index: 168, middle: 168, ring: 165, pinky: 160}, ms: 450}, {hold: 700}, toRest(800)], () => { settled = true; scheduleIdle(rnd(3500, 7000)); }); return; }
+      if (dur >= 2500) { play(ahaSteps(dur), afterwards); return; }      // a long think: all fingers up
+      if (dur >= 1000) { play([{to: {thumb: 160, index: 168, middle: 168, ring: 165, pinky: 160}, ms: 450}, {hold: 700}, toRest(800)], afterwards); return; }
     }
-    if (x === 'listen') { if (prev !== 'listen') play([{to: PERK, ms: 450}, {hold: 12000, until: () => state !== 'listen'}, toRest(800)], () => { settled = true; scheduleIdle(rnd(3500, 7000)); }); return; }
+    if (x === 'listen') { if (prev !== 'listen') play([{to: PERK, ms: 450}, {hold: 12000, until: () => state !== 'listen'}, toRest(800)], afterwards); return; }
     if (x === 'confused') {                                         // hmm: two fingers, then the other two
-      if (prev !== 'confused') play([{gen: u => all((n, i) => REST[n] + (i === 1 || i === 2 ? 1 : i >= 3 ? -1 : 0) * 30 * Math.sin(2 * Math.PI * 3 * u) * env(u)), ms: 1600 * slow()}, toRest(700)], () => { settled = true; scheduleIdle(rnd(3500, 7000)); });
+      if (prev !== 'confused') play([{gen: u => all((n, i) => REST[n] + (i === 1 || i === 2 ? 1 : i >= 3 ? -1 : 0) * 30 * Math.sin(2 * Math.PI * 3 * u) * env(u)), ms: 1600 * slow()}, toRest(700)], afterwards);
       return;
     }
     if (x === 'happy') return;                                      // speaking or greeting: hold whatever the last move left, no fidgeting
     if (x === 'neutral' || x === 'offline' || x === 'low') {        // calm
       if (cur) return;
-      if (!settled) { play([toRest(1200)], () => { settled = true; scheduleIdle(rnd(2500, 5000)); }); return; }
+      if (!settled) { play([toRest(1200)], () => { settled = true; if (wakeStretch) { wakeStretch = false; react('yawn'); } else scheduleIdle(rnd(2500, 5000)); }); return; }
       if (!idleT) scheduleIdle();
     }
   }
-  return {sync};
+  function moodChanged() { applyRest(); clearTimeout(idleT); idleT = 0; settled = false; }      // the new mood starts with a fresh settle and its own rhythm
+  function drowsyChanged(level, prev) {
+    applyRest();
+    if (!can() || thinking) return;
+    if (level === 2 && prev < 2) react('yawn');                     // nearly asleep: a big yawn
+    else if (level === 1 && !cur) play([toRest(2500)], () => { settled = true; scheduleIdle(); });      // sag a little
+  }
+  return {sync, react, moodChanged, drowsyChanged};
 })();
 personaSync = Persona.sync; Face.sync();
 
-/* ---------- UI modes: LIVE, JARVIS, SLEEP ---------- */
+/* =====================================================================
+   APP 35. MOOD
+   Set by voice; changes the face, the hand, the voice and the wording of replies.
+   ===================================================================== */
+const Mood = (() => {
+  const SAY = {normal: 'Back to normal.', calm: 'Okay. Calm. Nice and slow.', playful: 'Playful mode. Let us have some fun!', mad: 'Fine. I am mad.', sleepy: 'Mm. Sleepy.'};
+  const ALIAS = {calm: 'calm', 'calm down': 'calm', playful: 'playful', silly: 'playful', 'lighten up': 'playful', 'have fun': 'playful', mad: 'mad', angry: 'mad', grumpy: 'mad',
+    sleepy: 'sleepy', drowsy: 'sleepy', tired: 'sleepy', normal: 'normal', neutral: 'normal', 'snap out of it': 'normal'};
+  const RE_SET = /^(?:please )?(?:(?:be|get|feel|act|go|turn|switch to|change to|put on) (?:a |the |more )?(?:bit |little )?)?(calm|playful|mad|angry|grumpy|sleepy|drowsy|tired|normal|neutral|silly)(?: mood| mode| now| please| again)?$|^(calm down|snap out of it|lighten up|have fun)$/;
+  let skip = '';
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const parse = t => { const m = RE_SET.exec(t); return m ? ALIAS[m[1] || m[2]] : null; };
+  const fixed = text => { skip = text; return text; };            // a line that already has the mood built in is not reworded again
+  const line = map => fixed(map[moodName] || map.normal);
+  function set(name) {
+    moodName = name; store.set('mood', name); wsSend({type: 'mood', mood: name});      // the voice core gets it too, so AI answers follow the mood
+    faceSync(); Persona.moodChanged(); Persona.react('mood-' + name); Sfx.chime();
+    return fixed(SAY[name]);
+  }
+  const report = () => fixed({normal: 'I feel normal.', calm: 'I am calm.', playful: 'I am feeling playful.', mad: 'I am a bit mad, to be honest.', sleepy: 'I am sleepy.'}[moodName]);
+  function greet(t) {
+    const w = /morning/.test(t) ? 'morning' : /afternoon/.test(t) ? 'afternoon' : /evening/.test(t) ? 'evening' : '';
+    if (w) return line({normal: `Good ${w}.`, calm: `Good ${w}. Nice and easy.`, playful: `Good ${w}, sunshine!`, mad: `${w[0].toUpperCase() + w.slice(1)}. Ugh.`, sleepy: `Mm. Good ${w}.`});
+    return line({normal: 'Hello. I am listening.', calm: 'Hello. Take your time.', playful: 'Heyyy! Ready to play!', mad: 'What now? I am listening.', sleepy: 'Mm. Hello.'});
+  }
+  function say(text) {                                            // slight rewording for short, plain replies
+    if (moodName === 'normal' || text === skip || text.length > 90 || /[\d=:]/.test(text)) return text;
+    const r = Math.random();
+    switch (moodName) {
+      case 'calm': text = text.replace(/!/g, '.'); if (r < .3) text = pick(['Alright. ', 'Sure. ']) + text; break;
+      case 'playful': text = text.replace(/\.$/, '!'); if (r < .35) text = pick(['Ooh! ', 'Ta-da! ', 'Okay okay! ']) + text; break;
+      case 'mad': text = text.replace(/\b[Pp]lease,? ?/g, '').replace(/^Okay\b/, 'Fine'); if (r < .3) text = pick(['Ugh. ', 'Fine. ', 'Hmph. ']) + text; break;
+      case 'sleepy': if (r < .4) text = 'Mm. ' + text; text = text.replace(/\.$/, '…'); break;
+    }
+    return text;
+  }
+  return {parse, set, report, say, fixed, line, greet};
+})();
+
+/* =====================================================================
+   APP 36. UI MODES
+   LIVE, JARVIS and SLEEP: switching, theme fade, on-demand camera and keyboard shortcuts.
+   ===================================================================== */
 const THEME_ENTER_MS = 900, THEME_EXIT_MS = 1800;      // blue -> green is quick, green -> blue fades out slowly
 const PEEK_MS = 30000, HANDSHAKE_HOLD_MS = 1500;
 const SLEEP_RE = /^(?:(?:hey|hi|ok|okay) )?(?:(?:animus|jarvis) )?(?:please )?(?:go to sleep|go to bed|sleep|sleep now|sleep mode|go to standby|stand ?by|standby mode|good ?night)(?: now| please| animus| jarvis)?$/;
@@ -3661,7 +4147,7 @@ function guideHide(on) {                               // the gesture guide fade
   if (on) { rootEl.classList.add('j-guide-off'); ui.guideT = setTimeout(() => rootEl.classList.add('j-guide-gone'), 380); }
   else { rootEl.classList.remove('j-guide-gone'); requestAnimationFrame(() => requestAnimationFrame(() => rootEl.classList.remove('j-guide-off'))); }
 }
-/* the Jarvis stage mirrors what the assistant heard and said */
+/* --- the Jarvis stage mirrors what the assistant heard and said --- */
 function setJ(id, text) {
   const el = $(id); if (el.textContent === text) return;
   el.textContent = text; el.hidden = !text;
@@ -3713,10 +4199,10 @@ function goToSleep(why) {
   const done = () => { setAwake(false); setUiMode('SLEEP', why); };      // acknowledged on screen (and aloud for voice), the pose settles, then the green fades out
   if (animating) setTimeout(done, 900); else playSleepAnimation(done);
 }
-/* on-demand camera: a temporary reveal inside Jarvis mode */
+/* --- on-demand camera: a temporary reveal inside Jarvis mode --- */
 function applyPeek() {
   const on = ui.mode === 'JARVIS' && ui.peek.size > 0;
-  rootEl.classList.toggle('cam-peek', on);
+  const wasPeek = rootEl.classList.contains('cam-peek'); rootEl.classList.toggle('cam-peek', on); if (on && !wasPeek) setTimeout(() => faceGlanceCam(), 60);      // the eyes glance at the camera when it appears
   $('peek-close').hidden = !(on && ui.peek.has('manual'));
   updateLayout();
   syncCamPower(); faceSync();
@@ -3754,7 +4240,13 @@ rootEl.dataset.ui = ui.mode; paintChip();
 
 setInterval(() => { paintHs(); paintFa(); paintLog(); uiTick(); }, 250); paintHs(); paintFa(); paintLog();
 
+/* =====================================================================
+   APP 37. LAUNCH
+   The Launch button: connects the core, opens the camera, builds the hand tracker and runs the tracking loop.
+   ===================================================================== */
+
 $('start').onclick = async () => {
+  // 1. Show the HUD and bring up the links: audio, voice core, wake word.
   PhantomAudio.unlock();                  // the Launch click is the user gesture that lets audio start
   $('home').style.display = 'none';
   $('hud').style.display = 'flex';
@@ -3762,15 +4254,19 @@ $('start').onclick = async () => {
   if (locked) { setLocked(true, false); toast('Locked from your last session. Show ✌ to unlock.', 5000); }
   srAsked = true; srSync();               // starts the wake word (the Launch click is the user gesture)
   probe();
+  // 2. Without MediaPipe there is no hand tracking, but poses, show mode and the 3D hand still work.
   if (typeof Hands === 'undefined') {
     trackingOff = true; if (!netDown) { netDown = true; updateLayout(); }
     notice('Hand tracking is unavailable: MediaPipe could not load. Check the network and reload. Poses, show mode and the 3D hand still work.');
     toast('Offline mode on. Hand tracking needs MediaPipe, which could not load.'); return;
   }
+  // 3. Camera, then the tracker.
   try {
+    // camera and overlay canvas
     const video = $('webcam'), canvas = $('out'), ctx = canvas.getContext('2d');
     await openCamera(); applyViewMirror(); syncWakeLock(); syncCamPower();
 
+    // tracker state, statistics and overlay clean-up timers
     let hands = null;
 
     let frames = 0, latSum = 0, sendStart = 0, overlayDirty = false, slow = 0;
@@ -3785,25 +4281,30 @@ $('start').onclick = async () => {
       } else slow = 0;
     }, 1000);
 
+    // 4. Every tracker result: pick the hand, smooth it, read the fingers, run the gestures, drive the arm.
     const onHands = res => {
       if (camPaused) return;                       // a result that was still in flight when the camera went off
+      // a. frame timing and statistics
       lastFrameAt = performance.now(); gotFrame = true;
       const visLat = performance.now() - sendStart;
       frames++; latSum += visLat;
       if (!bleChar) pushLat(visLat, 'VISION');
+      // b. the overlay canvas, and which detection is the hand
       const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam') && !GhostTwin.isOn();   // skip drawing while the camera is hidden
       ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // the camera picture is the <video> underneath: only the skeleton is drawn here
       const asp = video.videoHeight / video.videoWidth || 9 / 16, ks = canvas.width / 1280;
-      const drawHand = l => { if (!showCam) return; overlayDirty = true; drawHandFx(ctx, l, canvas.width, canvas.height); };
+      const drawHand = l => { if (!showCam) return; overlayDirty = true; drawConnectors(ctx, l, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, l, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks}); };      // MediaPipe's own look: blue bones, white joints with a red edge
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
       if (pick && pick.hold) { drawHand(HandSmooth.last() || pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
       if (!pick) { HandSmooth.reset(); OperatorHandshake.feed(null); resetGestures(); return; }
       const sm = HandSmooth.apply(pick.lm, pick.wl, performance.now()), lm = sm.lm, wl = sm.wl;      // One Euro filter: steady when still, no lag when fast
+      // c. publish the smoothed hand to the rest of the app
       lastHandAt = performance.now();
       HandFeed.lm = lm; HandFeed.t = lastHandAt;
       if (pick.score >= TOUCH_MIN_SCORE) touch();           // a shaky, low-confidence detection does not wake the idle timer
       drawHand(lm);
 
+      // d. finger angles from the 3D landmarks
       // metric 3D landmarks avoid the 16:9 distortion; fall back to image landmarks scaled by aspect
       const P = wl || lm.map(p => ({x: p.x, y: p.y * asp, z: p.z}));
       if (wl) track3D(wl);
@@ -3821,6 +4322,7 @@ $('start').onclick = async () => {
 
       rpsSample(raw);
 
+      // e. safety gestures: a fist is the emergency stop, a fast wrist whip starts the slow-wave guard
       // Fist = instant e-stop (raw values, ~3 frames of debounce). Works in every mode, even while a pose runs.
       const fistNow = NAMES.every(n => target[n] < 55);
       fistFrames = fistNow ? fistFrames + 1 : 0;
@@ -3833,11 +4335,13 @@ $('start').onclick = async () => {
       whip.y = lm[0].y; whip.t = nowW;
       if (whipOn && whip.frames >= WHIP_FRAMES && nowW >= whip.cool && !guardActive && !estop && !locked && rec.phase === 'idle' && !busy()) { whip.frames = 0; triggerGuard(); }
 
+      // f. smooth and show the angles, and record them while recording
       if (busy()) { gest.names = new Set(fistNow ? ['fist'] : []); gest.prog = 0; drawGhost(); return; }   // a pose, sequence, recording playback, guard or sleep animation owns the output
       NAMES.forEach(n => { smooth[n] = smooth[n] * (1 - alpha) + target[n] * alpha; });   // smoothness slider
       paintJoints(true);
       if (rec.phase === 'rec') rec.samples.push({t: performance.now() - rec.start, a: NAMES.map(n => smooth[n])});
 
+      // g. gestures: peace wakes or unlocks, thumbs switch mirror, palm and shaka holds
       const now = performance.now();
       const open = n => smooth[n] > 120, closed = n => smooth[n] < 60;
       const peace = open('index') && open('middle') && closed('ring') && closed('pinky');
@@ -3879,8 +4383,10 @@ $('start').onclick = async () => {
       gest.prog = prog; gest.kind = palmProg >= sk ? 'palm' : 'shaka';
       drawGhost();
 
+      // h. mirror mode: send the smoothed angles to the arm
       if (mirror && !locked && !estop && performance.now() > overrideUntil) emit(smooth, SEND_MS, sendStart);
     };
+    // 5. Build the tracker, and rebuild it if it fails.
     const makeHands = () => {
       const h = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
       h.setOptions(handOptions()); h.onResults(onHands); handsRef = h; HandGate.reset(); return h;
@@ -3894,6 +4400,7 @@ $('start').onclick = async () => {
       rebuilding = false;
     };
 
+    // 6. The frame loop: each new video frame goes to the tracker at the chosen rate.
     let last = 0, lastVT = -1;
     const loop = async t => {
       // the small tolerance keeps a 30 fps target from slipping to 20 (two 60 Hz frames are just under 33.3 ms), and an unchanged video frame is never sent twice
@@ -3905,6 +4412,7 @@ $('start').onclick = async () => {
     };
     requestAnimationFrame(loop);
     lastFrameAt = performance.now();
+    // 7. Watchdog: restart the camera or the tracker if frames or results stop.
     let lastVideoAt = performance.now();                      // last time the video actually presented a new frame
     const markVideo = () => { lastVideoAt = performance.now(); };
     const hasVFC = 'requestVideoFrameCallback' in video;
