@@ -110,12 +110,15 @@ GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API
 RUNNING = True
 LOCKED = False                          # mirrors the HUD lock (palm held 3s)
 ESTOP = False                           # mirrors the HUD emergency stop
-MOOD = "normal"                          # set by the HUD (be calm, be playful, be mad, be sleepy); it flavours AI answers
+MOOD = "normal"                          # set by the HUD (precision, experiment, caution, brief, sleepy, curious, bored); it flavours AI answers
 MOOD_STYLE = {
-    "calm": " Current mood: calm. Speak softly and gently, with no exclamation marks.",
-    "playful": " Current mood: playful. Be light-hearted and a little jokey, but still brief and correct.",
-    "mad": " Current mood: grumpy. Be curt and a bit sarcastic, never rude or hurtful, and still helpful and brief.",
+    "precision": " Current mode: precision. Answer in one or two short, exact sentences with numbers and units where they help. No filler, no jokes.",
+    "experiment": " Current mode: experiment. Be playful and chatty and narrate what you try, but never suggest moves that could overshoot or damage the hardware.",
+    "caution": " Current mode: caution. Be blunt and direct. State warnings and limits plainly, and never encourage risky moves.",
+    "brief": " Current mode: brief. Answer in the fewest words possible, ideally one short sentence.",
     "sleepy": " Current mood: sleepy. Sound drowsy, with short sentences, but still be helpful.",
+    "curious": " Current mood: curious. Sound intrigued, and ask a short follow-up question when it fits, but answer first.",
+    "bored": " Current mood: bored. Sound a bit flat and unimpressed, brief, never rude, and still correct and helpful.",
 }
 WAKE_EVENT = threading.Event()          # set by the HUD (peace-sign gesture)
 COMMANDS = queue.Queue()                # text commands typed in the HUD
@@ -453,7 +456,7 @@ def handle_ws_message(msg):
     elif kind == "mood":
         global MOOD
         mood = str(msg.get("mood", "normal"))
-        MOOD = mood if mood in ("normal", "calm", "playful", "mad", "sleepy") else "normal"
+        MOOD = mood if mood in ("normal", "precision", "experiment", "caution", "brief", "sleepy", "curious", "bored") else "normal"
     elif kind == "lock":
         LOCKED = bool(msg.get("on"))
         print(f"\n[ANIMUS]: HUD {'LOCKED' if LOCKED else 'UNLOCKED'}", flush=True)
@@ -653,7 +656,7 @@ HUD_RE = re.compile(
     r"|wake up|wake|wakeup|come online"
     r"|(?:show|open|display|bring up|turn on|see|hide|close|dismiss|turn off|remove) (?:me )?(?:the |my )?(?:camera|cam|camera feed|video feed|live feed)"
     r"|(?:i need|i want|give me|let me see) (?:the |my )?(?:camera|cam)(?: feed| back)?"
-    r"|(?:(?:be|get|feel|act|go) (?:a |more )?)?(?:calm|playful|mad|angry|grumpy|sleepy|drowsy|normal|silly)(?: mood| mode)?|calm down|snap out of it|lighten up"
+    r"|(?:(?:be|get|feel|act|go|turn|switch to|change to|put on|enter|start|use) (?:a |the |more )?(?:bit |little )?(?:precision|precise|focus|focused|experiment|experimental|sandbox|caution|cautious|guarded|careful|brief|quiet|minimal|sleepy|drowsy|tired|curious|bored|normal|neutral|calm|playful|silly|mad|angry|grumpy|nervous|anxious|scared)(?: mood| mode| now| please| again)?)|(?:precision|precise|focus|focused|experiment|experimental|sandbox|caution|cautious|guarded|careful|brief|quiet|minimal|sleepy|drowsy|tired|curious|bored|normal|neutral|calm|playful|silly|mad|angry|grumpy|nervous|anxious|scared) (?:mood|mode)|calm|playful|mad|angry|grumpy|sleepy|drowsy|tired|normal|neutral|silly|nervous|anxious|scared|curious|bored|calm down|snap out of it|lighten up|have fun|keep it (?:short|brief)|(?:stay|keep|remain) (?:in )?(?:a |the )?(?:precision|precise|experiment|caution|cautious|brief|calm|playful|mad|angry|grumpy|sleepy|normal|nervous|curious|bored)(?: mood| mode)?|status|readout|system status|confirm|(?:start |run |begin |give me |show me )?(?:a |the )?(?:short |quick |full |long )?(?:demo|tour|walkthrough)(?: mode)?|show off|show me everything|(?:stop|end|exit|quit) (?:the )?(?:demo|tour|walkthrough)|be yourself|be natural|act natural|auto(?:matic)? mood(?: on| off)?|mood swings (?:on|off)|stop changing moods?|no mood swings|(?:go|move|be|get) (?:slower|faster)|slow down|speed up|slower|faster|take it slow|ease off|too fast|pick up the pace|hurry up|be gentle|gentle mode|go gentle|be strong|full strength|full power|(?:what|how) (?:is )?(?:the )?(?:speed limit|grip limit)|how fast|how strong|(?:follow|watch|track) (?:my |the )?(?:cursor|mouse)|(?:stop (?:following|watching|tracking)|(?:do not|dont) (?:follow|watch|track)|ignore) (?:my |the )?(?:cursor|mouse)"
     r"|sounds? (?:on|off)|(?:what|which) mood(?: are you in| are you| is it)?|how are you feeling"
     r"|thanks|thank you|good job|well done|nice work|great job|good morning|good afternoon|good evening|goodbye|bye|hello|hi|hey"
     r"|(?:mirror|mirroring)(?: on| off| mode)?|(?:start|stop|turn on|turn off|enable|disable) mirror(?:ing)?(?: mode)?"

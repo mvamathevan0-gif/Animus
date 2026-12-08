@@ -29,6 +29,7 @@
        15. AR GHOST TWIN, PHANTOM AUDIO, OPERATOR HANDSHAKE
        16. UI MODES
        17. ANIMUS FACE
+       18. DEMO OVERLAY
 
      PART 2. MARKUP  (the body)
         1. BACKGROUND
@@ -40,6 +41,7 @@
         7. PHONE UI
         8. CENTRE HUB
         9. WAKE AURA
+       10. DEMO OVERLAY
 
      PART 3. STANDALONE MODULES  (the first script block)
         1. GHOST TWIN
@@ -83,9 +85,12 @@
        32. SMALL SOUNDS
        33. ANIMUS FACE
        34. PERSONA
-       35. MOOD
-       36. UI MODES
-       37. LAUNCH
+       35. VOICE LIMITS
+       36. SAFETY GUARD
+       37. DEMO MODE
+       38. OPERATING MODES AND FEELINGS
+       39. UI MODES
+       40. LAUNCH
 
      ===================================================================== -->
 <html lang="en">
@@ -619,13 +624,17 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
 .afc[data-c="low"]{--face:#ffb020}
 .afc[data-x="offline"]{--sx:.95;--sy:.6;--lid:7;--op:.5}
 .afc .gz{transform-origin:110px 60px}
-.afc[data-m="calm"][data-x="neutral"],.afc[data-m="calm"][data-x="listen"]{--lid:6;--op:.92}
-.afc[data-m="playful"][data-x="neutral"]{--sx:1.06;--sy:1.1;--ty:-2}
-.afc[data-m="mad"][data-x="neutral"],.afc[data-m="mad"][data-x="listen"]{--sy:.92;--lid:13;--lr:14}
+.afc[data-m="precision"][data-x="neutral"],.afc[data-m="precision"][data-x="listen"]{--lid:6;--op:.92}
+.afc[data-m="experiment"][data-x="neutral"]{--sx:1.06;--sy:1.1;--ty:-2}
+.afc[data-m="caution"][data-x="neutral"],.afc[data-m="caution"][data-x="listen"]{--sy:.92;--lid:13;--lr:14}
 .afc[data-m="sleepy"][data-x="neutral"],.afc[data-m="sleepy"][data-x="listen"]{--lid:22;--ty:5;--op:.8}
+.afc[data-m="brief"][data-x="neutral"]{--sy:.88;--lid:8;--op:.85}
+.afc[data-m="curious"][data-x="neutral"] .exL{--sy:1.16;--er:-5;--ty:-2}
+.afc[data-m="curious"][data-x="neutral"] .exR{--er:-9}
+.afc[data-m="bored"][data-x="neutral"]{--lid:16;--ty:3;--op:.85}
 .afc[data-d="1"][data-x="neutral"]{--lid:9;--ty:3;--op:.9}
 .afc[data-d="2"][data-x="neutral"]{--lid:19;--ty:6;--op:.78}
-.afc[data-m="calm"].blink .bl{animation-duration:.45s}
+.afc[data-m="precision"].blink .bl{animation-duration:.45s}
 .afc.wink .exR .bl{animation:afc-blink .3s ease-in-out}
 .afc .ex{transform:translateY(calc(var(--ty) * 1px)) scale(var(--sx),var(--sy)) rotate(calc(var(--s) * var(--er) * 1deg));opacity:var(--op);transition:transform .5s var(--ease),opacity .6s var(--ease)}
 .afc .exL,.afc .lidL{--s:1}
@@ -640,6 +649,21 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
 @media(prefers-reduced-motion:reduce){.afc *{transition-duration:.01ms!important;animation:none!important}}
 .mini-face{display:block;width:44px;flex:none}
 .assistant .head .hl{display:flex;align-items:center;gap:10px}
+/* ===================================================================
+   CSS 18. DEMO OVERLAY
+   The caption card shown while the demo tour runs.
+   =================================================================== */
+#demo{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);width:min(760px,calc(100vw - 28px));z-index:90;background:rgba(3,10,22,.94);border:1px solid var(--accent);border-radius:16px;padding:14px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#demo[hidden]{display:none}
+#demo .demo-top{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#demo-step{font:600 11px/1 var(--mono);letter-spacing:.2em;color:var(--accent);white-space:nowrap}
+#demo-bar{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
+#demo-fill{display:block;height:100%;width:0;background:var(--accent);transition:width .6s var(--ease)}
+#demo button{background:transparent;color:var(--text);border:1px solid var(--line2);border-radius:999px;padding:5px 12px;font-size:12px}
+#demo button:hover{border-color:var(--accent)}
+#demo-title{font-size:18px;font-weight:650;margin-bottom:4px}
+#demo-text{font-size:14px;line-height:1.5;color:var(--text);opacity:.85}
+body.phone #demo{bottom:96px;padding:10px 14px 12px}
 </style>
 </head>
 <body>
@@ -709,7 +733,7 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
         <div class="slider"><label for="sens">Sensitivity</label><output id="sens-v">1.0×</output><input type="range" id="sens" min="1" max="10" step="1" value="5"></div>
         <div class="slider"><label for="smo">Smoothness</label><output id="smo-v">65%</output><input type="range" id="smo" min="0" max="90" step="5" value="65"></div>
         <div class="slider"><label for="grip">Grip limit</label><output id="grip-v">100%</output><input type="range" id="grip" min="30" max="100" step="5" value="100"></div>
-        <div class="slider"><label for="slew">Speed limit</label><output id="slew-v">900°/s</output><input type="range" id="slew" min="200" max="1800" step="100" value="900"></div>
+        <div class="slider"><label for="slew">Speed limit</label><output id="slew-v">900°/s</output><input type="range" id="slew" min="200" max="1800" step="50" value="900"></div>
         <button class="switch" id="whip-toggle" type="button" aria-pressed="true" title="Flash green and wave slowly when the hand moves up and down very fast"><span class="track"></span><span>Hand-whip guard</span></button>
         <p class="note">A very fast up and down hand motion flashes the screen green and runs a slow wave for 3 seconds.</p>
       </div>
@@ -969,6 +993,16 @@ body.phone #peek-close{top:calc(env(safe-area-inset-top) + 12px)}
       </section>
     </div>
   </div>
+  <!-- =====================================================================
+       HTML 10. DEMO OVERLAY
+       Caption card for the demo tour: step counter, progress bar, Skip and Stop.
+       ===================================================================== -->
+  <div id="demo" hidden role="status" aria-live="polite">
+    <div class="demo-top"><span id="demo-step">DEMO</span><span id="demo-bar"><i id="demo-fill"></i></span><button id="demo-skip" type="button">Skip</button><button id="demo-stop" type="button">Stop</button></div>
+    <div id="demo-title"></div>
+    <div id="demo-text"></div>
+  </div>
+
   <!-- =====================================================================
        HTML 9. WAKE AURA
        Ring around the screen edge when the wake word is heard.
@@ -1915,14 +1949,25 @@ let awake = false, estop = false, mirror = false, attract = false, animating = f
 let showMode = false, offlineForced = false, netDown = !navigator.onLine, trackingOff = false;
 let locked = store.get('locked', '0') === '1';
 let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
-const MOOD_NAMES = ['normal', 'calm', 'playful', 'mad', 'sleepy'];
+const MOOD_NAMES = ['normal', 'precision', 'experiment', 'caution', 'brief', 'sleepy', 'curious', 'bored'];
+const MODE_PROFILE = {      // the four operating modes. speed and grip are CEILINGS on top of the sliders: leaving the mode gives the sliders back unchanged
+  precision:  {label: 'Precision',  speed: 450, grip: 80,  still: true,  terse: 2, say: 'Slow and exact, with no surprise movement.'},
+  experiment: {label: 'Experiment', speed: 900, grip: 100, still: false, chatty: true, say: 'Quick and expressive, and the safety limits stay on.'},
+  caution:    {label: 'Caution',    speed: 300, grip: 60,  still: true,  blunt: true, confirm: true, say: 'Tight limits, and big moves need your confirmation.'},
+  brief:      {label: 'Brief',      speed: 600, grip: 80,  still: true,  terse: 1, minimal: true, say: 'Minimal replies and conservative defaults.'},
+};
 let moodName = store.get('mood', 'normal'); if (!MOOD_NAMES.includes(moodName)) moodName = 'normal';
-let drowsy = 0, faceStartleUntil = 0, wakeStretch = false, faceGlanceCam = () => {};      // drowsy: 0 awake, 1 sleepy, 2 nearly asleep
+let moodEvent = () => {}, limitNote = () => {};      // filled in by the Mood and Guard modules      // filled in by the Mood module: the first paint can run an e-stop before that module exists
+let demoRunning = false, demoShield = false, demoAbort = () => {};      // the demo tour (it may press the emergency stop itself)
+let drowsy = 0, feelEnergy = .7, faceDaydreamUntil = 0, faceStartleUntil = 0, wakeStretch = false, faceGlanceCam = () => {};      // drowsy: 0 awake, 1 sleepy, 2 nearly asleep
 let personaSync = () => {}, faceSync = () => {}, faceGreet = () => {}, faceBeat = () => {}, faceWaiting = false, faceHappyUntil = 0, faceUnsureUntil = 0;
 const UNSURE_RE = /\b(i cannot|i can't|i could not|i couldn't|i did not|i didn't|i don't know|i do not know|i am not sure|i'm not sure|not sure|no idea|unable to|i'm sorry|i am sorry|sorry,)/i;
 let linkTrouble = false, bleFails = 0, coreLost = false, mirrorT = 0;      // safety net, voice-core loss, timed mirror
 let armPos = null, slewGoal = null, slewT = 0;                                 // last pose commanded to the arm, and the pose a speed-limited move is heading for      // the face module (further down) fills these in
 let camPaused = false, camBusy = false;      // Jarvis mode switches the camera off
+const profile = () => MODE_PROFILE[moodName] || null;
+const effSlew = () => { const p = profile(); return p ? Math.min(slewDps, p.speed) : slewDps; };      // the speed limit actually in force
+const effGrip = () => { const p = profile(); return p ? Math.min(gripPct, p.grip) : gripPct; };       // the grip limit actually in force
 let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gripPct = +store.get('grip', 100), slewDps = +store.get('slew', 900), gain = 1, alpha = 0.35;
 const smooth = {thumb:180, index:180, middle:180, ring:180, pinky:180};   // filtered output (what the arm gets)
 const raw = {...smooth};                                                  // unfiltered tracking
@@ -2362,7 +2407,8 @@ function setReply(text, src) {           // src: local | core | error
   if (text === 'Thinking…' && src === 'core') faceWaiting = true;      // the face looks around until the reply lands
   else {
     faceWaiting = false;
-    if (src === 'error' || UNSURE_RE.test(text.replace(/’/g, "'"))) { faceUnsureUntil = performance.now() + 4500; setTimeout(faceSync, 4600); }      // a reply that admits it is stuck gets the puzzled face, not the happy one
+    if (src === 'warn') { /* a limit note or a safety prompt: the face stays as it is */ }
+    else if (src === 'error' || UNSURE_RE.test(text.replace(/’/g, "'"))) { faceUnsureUntil = performance.now() + 4500; setTimeout(faceSync, 4600); }      // a reply that admits it is stuck gets the puzzled face, not the happy one
     else { faceHappyUntil = performance.now() + 1800; setTimeout(faceSync, 1850); }
   }
   faceSync();
@@ -2395,12 +2441,13 @@ function startTimedCamera(ms) {
   setPeek('manual', true, d);
   return 'Camera on for ' + fmtDur(d) + '. It switches itself off again.';
 }
-function speakLocal(text) {
+function speakLocal(text, force) {
+  if (!force && profile() && profile().minimal && text.length > 40) return;      // brief mode: only short confirmations are spoken
   if (!('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const v = {calm: [.9, .95], playful: [1.1, 1.2], mad: [1.12, .85], sleepy: [.8, .85]}[moodName]; if (v) { u.rate = v[0]; u.pitch = v[1]; }      // the voice follows the mood
+    const v = {precision: [.95, 1], experiment: [1.1, 1.2], caution: [1.05, .85], brief: [1.15, 1], sleepy: [.8, .85], curious: [1, 1.1], bored: [.85, .9]}[moodName]; if (v) { u.rate = v[0]; u.pitch = v[1]; }      // the voice follows the mood
     u.onstart = () => { localSpeaking = true; faceSync(); };
     u.onboundary = () => faceBeat();                    // one beat per spoken word, when the browser reports word boundaries
     u.onend = u.onerror = () => { localSpeaking = false; speakEndAt = performance.now(); faceSync(); };
@@ -2465,14 +2512,16 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, mirror me for 20 seconds, be calm, be playful, be mad, be sleepy, sounds off, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, mirror me for 20 seconds, precision mode, experiment mode, caution mode, brief mode, status, demo, sounds off, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
+  const ga = Guard.answer(t); if (ga !== null) return ga;      // confirm / yes / cancel, while a question is waiting
+  const dm = Demo.handle(t); if (dm !== null) return dm;         // demo, short demo, stop demo, next
   const words = t.split(' ').length;
   // games
   if (/\b(rock[ -]?paper[ -]?scissors?|rps|ro[ -]?sham[ -]?bo)\b/.test(t)) {       // before the typed-sign list, which would read "rock" as the horns sign
     if (/\b(stop|cancel|quit|end|exit)\b/.test(t)) return rpsCancel() ? 'Game cancelled.' : 'No game is running.';
-    return rpsStart();
+    return Guard.gate('The game', null, () => rpsStart()) || rpsStart();
   }
   // sleep and Jarvis mode
   if (SLEEP_RE.test(t)) { goToSleep('voice'); return Mood.fixed(/good ?night|night night/.test(t) ? 'Good night.' : 'Going to sleep.'); }      // the closing animation is the slow droop
@@ -2480,15 +2529,17 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (t === 'mode' && ui.mode === 'JARVIS') return 'Jarvis mode is on.';       // what is left of “Jarvis mode” after the wake word
   if (JARVIS_OFF_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'Jarvis mode is not on.'; setUiMode('LIVE', 'command'); return 'Back to the normal view.'; }
   // mood, sounds and idle movement
-  const mn = Mood.parse(t); if (mn) return Mood.set(mn);
-  if (/\b(?:what|which) mood\b|\bhow are you feeling\b|^mood$/.test(t)) return Mood.report();
+  const mr = Mood.handle(t); if (mr !== null) return mr;           // be calm, stay mad, be yourself, what mood are you in ...
+  const lim = Limits.handle(t); if (lim !== null) return lim;      // go slower, be gentle, what is the speed limit ...
+  if (/^(?:follow|watch|track) (?:my |the )?(?:cursor|mouse)$/.test(t)) { store.set('cursor', '1'); return 'Okay. My eyes will follow your cursor.'; }
+  if (/^(?:stop (?:following|watching|tracking)|(?:do not|dont|don t) (?:follow|watch|track)|ignore) (?:my |the )?(?:cursor|mouse)$/.test(t)) { store.set('cursor', '0'); Face.unlook(); return 'Okay. I will leave your cursor alone.'; }
   if (/^(?:sounds? off|mute sounds?|turn sounds off|no sounds?)$/.test(t)) { store.set('sfx', '0'); return 'Sounds off.'; }
   if (/^(?:sounds? on|unmute sounds?|turn sounds on)$/.test(t)) { store.set('sfx', '1'); Sfx.chime(); return 'Sounds on.'; }
   if (/^(?:be still|hold still|stay still|stop fidgeting|no idle moves|stop the idle moves)$/.test(t)) { store.set('persona', '0'); return 'Staying still. Say fidget when you want me to move again.'; }
   if (/^(?:fidget|come alive|move around|idle moves on|you can move(?: again)?)$/.test(t)) { store.set('persona', '1'); return 'Okay, I will move on my own again.'; }
   // camera and mirror, with or without a time limit
   const durMs = parseDur(t);
-  if (durMs && !/\b(off|stop)\b/.test(t) && (/\bmirror(ing)?\b/.test(t) || /\b(follow|copy)\b.*\bhand\b/.test(t))) return startTimedMirror(durMs);
+  if (durMs && !/\b(off|stop)\b/.test(t) && (/\bmirror(ing)?\b/.test(t) || /\b(follow|copy)\b.*\bhand\b/.test(t))) return Guard.gate('Mirroring', null, () => startTimedMirror(durMs)) || startTimedMirror(durMs);
   if (durMs && /\b(camera|cam)\b/.test(t) && /\b(show|open|display|see|need|want|turn on|bring up)\b/.test(t)) return startTimedCamera(durMs);
   if (CAM_SHOW_RE.test(t)) { if (ui.mode !== 'JARVIS') return 'The camera is already showing.'; setPeek('manual', true, PEEK_MS); return 'Here is the camera. Say hide camera when you are done.'; }
   if (CAM_HIDE_RE.test(t)) { if (!ui.peek.has('manual')) return ui.mode === 'JARVIS' ? 'The camera is already hidden.' : 'The camera is showing.'; setPeek('manual', false); return 'Camera hidden.'; }
@@ -2503,10 +2554,10 @@ function localIntent(t) {                 // commands the screen can run itself;
   }
   if (/\b(record|recording)\b/.test(t) && !/\bplay\b/.test(t)) { if (!showMode) setShowMode(true); recStart(); return 'Recording starts after a 3 second countdown. Move your hand.'; }
   if (/\bplay\b.*\b(recording|clip)\b/.test(t)) return playClip() ? 'Playing the recording.' : 'There is no recording yet.';
-  if (/\bplay\b.*\b(sequence|routine)\b|\brun (the )?sequence\b/.test(t)) { if (!showMode) setShowMode(true); return playSeq() ? 'Playing the sequence.' : 'The sequence is empty.'; }
+  if (/\bplay\b.*\b(sequence|routine)\b|\brun (the )?sequence\b/.test(t)) { if (!seq.length) return 'The sequence is empty.'; const g = Guard.gate('The sequence', null, () => { if (!showMode) setShowMode(true); playSeq(); }); if (g) return g; if (!showMode) setShowMode(true); return playSeq() ? 'Playing the sequence.' : 'The sequence is empty.'; }
   // lock, mirror and emergency stop
   if (/\b(lock|lock down)\b/.test(t) && words <= 4) { playSleepAnimation(() => setLocked(true), [LOCK_POSE]); return 'Locking.'; }
-  if (/\bmirror(ing)?\b/.test(t)) { const off = /\b(off|stop|disable)\b/.test(t); setMirror(!off); return off ? 'Mirror off.' : (estop ? 'Mirror stays off while the emergency stop is active.' : 'Mirror on. The arm follows your hand.'); }
+  if (/\bmirror(ing)?\b/.test(t)) { const off = /\b(off|stop|disable)\b/.test(t); const g = off || estop ? null : Guard.gate('Mirroring', null, () => setMirror(true)); if (g) return g; setMirror(!off); return off ? 'Mirror off.' : (estop ? 'Mirror stays off while the emergency stop is active.' : 'Mirror on. The arm follows your hand.'); }
   if (/\b(emergency stop|e stop|estop|halt|stop everything|stop the (hand|arm))\b/.test(t)) { setEstop(true); return 'Emergency stop. Press Resume on screen to clear it.'; }
   if (/\bresume\b/.test(t)) return estop ? 'For safety, clear the emergency stop with the Resume button.' : 'Nothing to resume.';
   // typed signs and poses
@@ -2514,8 +2565,10 @@ function localIntent(t) {                 // commands the screen can run itself;
     const hit = POSE_WORDS.find(([re]) => re.test(t));
     if (hit) {
       if (estop) return 'Emergency stop is active. Resume first.';
+      const gated = Guard.gate(`The ${hit[1]} pose`, POSES[hit[1]], () => applyPose(hit[1], true));
+      if (gated) return gated;
       applyPose(hit[1], true);
-      return `${hit[1]}. Copying it on the ${isOffline() && !showMode ? '3D' : '2D'} hand${bleChar ? ' and the arm' : ''}.`;
+      return Mood.poseLine(hit[1], `${hit[1]}. Copying it on the ${isOffline() && !showMode ? '3D' : '2D'} hand${bleChar ? ' and the arm' : ''}.`);
     }
   }
   // settings and help
@@ -2534,8 +2587,8 @@ function smartLocal(t) {                  // facts and small talk that need no i
   if (/\b(latency|how fast)\b/.test(t)) return latHist.length ? `Latency is ${Math.round(latHist[latHist.length - 1])} milliseconds, ${latSrc === 'VISION' ? 'vision only' : 'vision to Bluetooth'}.` : 'No latency samples yet. Show your hand to the camera.';
   if (/\b(who are you|your name|what are you)\b/.test(t)) return 'I am Animus, the voice and vision assistant for this robotic hand.';
   if (/^(?:hi|hello|hey|hey there|hi there|good morning|good afternoon|good evening|morning)$/.test(t)) { Persona.react('wave'); return Mood.greet(t); }
-  if (/\b(?:thanks|thank you|cheers)\b/.test(t)) { Persona.react('bow'); return Mood.line({normal: 'You are welcome.', calm: 'Of course. Anytime.', playful: 'Anytime, buddy!', mad: 'Yeah, yeah. You are welcome.', sleepy: 'Mm. Sure.'}); }
-  if (/^(?:good job|well done|nice work|great job|nice one|nicely done|awesome|brilliant)$/.test(t)) { Persona.react('thumbs'); return Mood.line({normal: 'Thank you.', calm: 'Thank you. That is kind.', playful: 'I know, right?', mad: 'Hmph. About time.', sleepy: 'Mm. Thanks.'}); }
+  if (/\b(?:thanks|thank you|cheers)\b/.test(t)) { Persona.react('bow'); Mood.event('praise'); return Mood.line({normal: 'You are welcome.', calm: 'Of course. Anytime.', playful: 'Anytime, buddy!', mad: 'Yeah, yeah. You are welcome.', sleepy: 'Mm. Sure.'}); }
+  if (/^(?:good job|well done|nice work|great job|nice one|nicely done|awesome|brilliant)$/.test(t)) { Persona.react('thumbs'); Mood.event('praise'); return Mood.line({normal: 'Thank you.', calm: 'Thank you. That is kind.', playful: 'I know, right?', mad: 'Hmph. About time.', sleepy: 'Mm. Thanks.'}); }
   if (/^(?:goodbye|bye|bye bye|see you|see you later)$/.test(t)) { Persona.react('wave'); return Mood.line({normal: 'Goodbye.', calm: 'Goodbye. Take care.', playful: 'Bye bye! Come back soon!', mad: 'Finally. Bye.', sleepy: 'Mm. Bye.'}); }
   const c = calc(t); if (c !== null) return t.replace(/^(what is|what s|whats|calculate|compute|how much is)\s+/, '') + ' = ' + c;
   return null;
@@ -2556,7 +2609,12 @@ function runCommand(raw, source = 'typed') {
   pushHistory(raw.trim());
   const faq = isQuestion(t) ? animusFaq(t) : null;
   const reply = faq !== null ? faq : wakeJ ? jarvisOnReply() : localIntent(t);
-  const out0 = reply !== null ? reply : smartLocal(t), out = out0 === null ? null : Mood.say(out0);
+  const tn = Mood.tone(t), short = t.split(' ').length <= 8;
+  let out0 = reply !== null ? reply : smartLocal(t);
+  let solo = false;      // a reply made only from the tone of the message: nothing to put a prefix on
+  if (out0 === null && tn.kind && short) { out0 = Mood.line({normal: 'Thank you.', precision: 'Noted. Thank you.', experiment: 'Aww, thanks!', caution: 'Noted. Thanks.', brief: 'Thanks.', sleepy: 'Mm. Thanks.'}); solo = true; }
+  if (out0 === null && tn.harsh && short) { out0 = tn.suffix || Mood.fixed('Understood. I will keep it simple. Tell me what to do.'); solo = true; }
+  const out = out0 === null ? null : (solo ? out0 : (tn.prefix || '') + Mood.say(out0) + (tn.suffix ? ' ' + tn.suffix : ''));
   if (out !== null) { setReply(out, 'local'); if (source === 'voice') speakLocal(out); return; }
   if (wsOpen()) {
     coreSentAt = performance.now();
@@ -2725,7 +2783,7 @@ function setBt(ok, name = '') {
 }
 function armLinkLost() {                  // the arm stopped answering: hold the last pose, stop everything that could move it, and say so
   if (linkTrouble) return;
-  linkTrouble = true;
+  linkTrouble = true; moodEvent('linklost');
   runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false);
   slewGoal = null; clearTimeout(slewT);
   const msg = 'Lost the arm connection. Holding the last pose. Nothing will move until it is back.';
@@ -2784,9 +2842,11 @@ $('bt-btn').onclick = async () => {
 let lastSent = null, lastSentAt = 0, overrideUntil = 0;   // overrideUntil: camera mirroring is held off until this time (the rock paper scissors throw sets it)
 // Grip limit: a soft end-stop. Fingers close normally until they reach the limit, then stop there (100% = no limit).
 function limitGrip(a) {
-  if (gripPct >= 100) return a;
-  const floor = 180 * (1 - gripPct / 100), o = {};
-  Object.keys(a).forEach(n => { o[n] = Math.max(a[n], floor); });
+  const g = effGrip();
+  if (g >= 100) return a;
+  const floor = 180 * (1 - g / 100), o = {}; let held = false;
+  Object.keys(a).forEach(n => { o[n] = Math.max(a[n], floor); if (o[n] > a[n] + 5) held = true; });
+  if (held && gripPct > g) limitNote('grip');      // the mode's cap, not your slider, is what held the fingers back
   return o;
 }
 function emit(angles, minMs = SEND_MS, frameT0) {
@@ -2798,10 +2858,12 @@ function emit(angles, minMs = SEND_MS, frameT0) {
 // a jump in tracking or the first command after a lost link eases in instead of slamming. A move the limit cut short keeps going on a timer.
 function sendArm(goal, now, frameT0) {
   let angles = goal, clipped = false;
-  if (armPos && slewDps < SLEW_OFF) {
-    const step = slewDps * Math.min(0.1, Math.max(0.02, (now - lastSentAt) / 1000));      // never more than 100 ms of travel in one send, so a jump after an idle moment is still cut
+  const cap = effSlew();
+  if (armPos && cap < SLEW_OFF) {
+    const step = cap * Math.min(0.1, Math.max(0.02, (now - lastSentAt) / 1000));      // never more than 100 ms of travel in one send, so a jump after an idle moment is still cut
     angles = {};
     NAMES.forEach(n => { const d = goal[n] - armPos[n]; if (Math.abs(d) > step) { angles[n] = armPos[n] + Math.sign(d) * step; clipped = true; } else angles[n] = goal[n]; });
+    if (clipped && slewDps > cap) limitNote('speed');      // the mode's cap is the binding limit: say so
   }
   const changed = !lastSent || NAMES.some(n => Math.abs(angles[n] - lastSent[n]) > 1);
   if (!changed && now - lastSentAt < KEEPALIVE_MS) return;
@@ -2820,7 +2882,10 @@ function slewStep() { slewT = 0; if (slewGoal && !estop && !locked && bleChar) s
 function applyCommandPose(angles) {
   if (estop || locked) return;
   touch();
-  runPlay([{type: 'pose', angles, dur: 900, name: 'Voice pose'}], 'Pose');
+  const go = () => runPlay([{type: 'pose', angles, dur: 900, name: 'Voice pose'}], 'Pose');
+  const g = Guard.gate('That pose', angles, go);      // Caution mode: a big move from the voice core waits for you to confirm
+  if (g) { setReply(g, 'warn'); return; }
+  go();
 }
 
 /* =====================================================================
@@ -2867,7 +2932,7 @@ function setEstop(on, notify = true) {
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
-  if (on) { runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); slewGoal = null; clearTimeout(slewT); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
+  if (on) { moodEvent('estop'); if (demoRunning && !demoShield) demoAbort(); runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); slewGoal = null; clearTimeout(slewT); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
   renderState();
   if (notify) wsSend({type: 'estop', on});
 }
@@ -2877,7 +2942,7 @@ function setAwake(on, notify = true) {
   const was = awake; awake = on;
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
-  if (on && !was) { faceGreet(); faceStartleUntil = performance.now() + 900; setTimeout(faceSync, 950); wakeStretch = true; setTimeout(() => { wakeStretch = false; }, 8000); }      // waking: eyes pop open, then the hand stretches
+  if (on && !was) { faceGreet(); faceStartleUntil = performance.now() + 900; setTimeout(faceSync, 950); wakeStretch = !Mood.willGreet(); setTimeout(() => { wakeStretch = false; }, 8000); setTimeout(() => Mood.dayGreeting(), 2800); }      // waking: eyes pop open, then the hand stretches
   if (!on) { setMirror(false); if (showMode) setShowMode(false); }
   if (!on && ui.mode === 'JARVIS') setUiMode('SLEEP', 'asleep');     // the arm went to sleep (idle, lock or command): leave Jarvis
   if (on && ui.mode === 'SLEEP') setUiMode('LIVE', 'awake');
@@ -3725,7 +3790,8 @@ const HandSmooth = (() => {
 const Sfx = (() => {
   let ac = null;
   const on = () => store.get('sfx', '1') === '1';
-  const T = {normal: ['sine', 1, 1], calm: ['sine', .85, .7], playful: ['triangle', 1.25, 1], mad: ['square', .8, .5], sleepy: ['sine', .7, .6]};      // the mood changes the sound too
+  const night = () => { const h = new Date().getHours(); return (h >= 22 || h < 6) ? .5 : 1; };      // quieter late at night
+  const T = {normal: ['sine', 1, 1], precision: ['sine', 1, .6], experiment: ['triangle', 1.25, 1], caution: ['square', .8, .5], brief: ['sine', 1, .4], sleepy: ['sine', .7, .6], curious: ['sine', 1.2, .8], bored: ['sine', .75, .5]};      // the mode changes the sound too
   function arm() {      // browsers only allow sound after a tap or key press
     try { if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); } if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); } catch {}
   }
@@ -3734,11 +3800,11 @@ const Sfx = (() => {
     if (!ac || ac.state !== 'running' || !on()) return;
     const [type, fm, gm] = T[moodName] || T.normal, t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.value = f * fm;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * gm, t + .012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * gm * night(), t + .012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .03);
   }
   const tick = () => tone(1500, 0, .045, .035);
-  const chime = () => { tone(660, 0, .16); tone(880, .11, .22); if (moodName === 'playful') tone(1320, .22, .22); };
+  const chime = () => { tone(660, 0, .16); tone(880, .11, .22); if (moodName === 'experiment') tone(1320, .22, .22); };
   const hmm = () => { tone(520, 0, .16); tone(390, .13, .24); };
   const alert = () => { tone(220, 0, .16, .07); tone(220, .24, .16, .07); };
   function state(prev, x, c) {
@@ -3784,7 +3850,7 @@ const Face = (() => {
     if (coreLost || isOffline()) return ['offline', ''];                      // the voice core dropped, or there is no internet: dim, flat eyes
     return ['neutral', ''];
   }
-  let gx = 0, gy = 0, sx = 0, sy = 0, wx = 0, wy = 0, nextMove = 0, lastT = 0, thinkI = 0, thinkAt = 0, pulse = 0, sp = 0, nextBeat = 0, realBeat = -1e9;
+  let gx = 0, gy = 0, sx = 0, sy = 0, wx = 0, wy = 0, nextMove = 0, lastT = 0, thinkI = 0, thinkAt = 0, pulse = 0, sp = 0, nextBeat = 0, realBeat = -1e9, rollUntil = 0;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gazeCss = () => `translate(${gx.toFixed(2)}px,${(gy - pulse * 2.2).toFixed(2)}px) scale(${(1 + 0.08 * pulse).toFixed(3)})`;
   function beat() { realBeat = performance.now(); if (!reduce) pulse = 1; }
@@ -3792,13 +3858,17 @@ const Face = (() => {
   // ----- attention: the eyes follow what you are doing -----
   let attn = null;
   const mainInst = () => insts.find(i => i.main && i.active) || insts.find(i => !i.main);
-  function look(x, y, ms) { attn = {x, y, until: performance.now() + ms}; }
+  function look(x, y, ms, kind) { attn = {x, y, until: performance.now() + ms, kind}; }
   function lookAtEl(el, ms) { if (!el) return; const r = el.getBoundingClientRect(); if (r.width || r.height) look(r.left + r.width / 2, r.top + r.height / 2, ms); }
   const TYPE_IDS = ['cmd', 'cmd2', 'jcmd', 'p-cmd'];
   addEventListener('focusin', e => { if (TYPE_IDS.includes(e.target.id)) lookAtEl(e.target, 1500); }, true);      // glance at the box you are about to type in
   addEventListener('input', e => { if (TYPE_IDS.includes(e.target.id)) lookAtEl(e.target, 2200); }, true);         // and keep watching it while you type
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') look(e.clientX, e.clientY, 1400); }, true);   // follow a finger on the screen
-  addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.buttons) look(e.clientX, e.clientY, 1200); }, true);
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || e.buttons) look(e.clientX, e.clientY, 1200, 'finger');
+    else if (e.pointerType === 'mouse' && store.get('cursor', '1') === '1') look(e.clientX, e.clientY, 6000, 'cursor');      // follow the mouse pointer, and relax after six quiet seconds
+  }, true);
+  document.addEventListener('mouseleave', () => { if (attn && attn.kind === 'cursor') attn = null; });      // the pointer left the window
   function glanceCam() { const b = $('peek-close'); lookAtEl(b && !b.hidden ? b : $('webcam'), 1600); }
 
   function sync() {
@@ -3818,21 +3888,22 @@ const Face = (() => {
   }
   function greet() { faceHappyUntil = performance.now() + 1800; sync(); setTimeout(sync, 1850); }
   function blinkNow() {
-    const slow = state === 'sleep' || drowsy === 2, wink = !slow && moodName === 'playful' && Math.random() < .3;      // playful: now and then a wink
+    const slow = state === 'sleep' || drowsy === 2, wink = !slow && moodName === 'experiment' && Math.random() < .3;      // experiment: now and then a wink
     insts.forEach(i => {
       if (!i.active) return;
       i.svg.classList.add(wink ? 'wink' : 'blink'); if (slow) i.svg.classList.add('slow');
       setTimeout(() => i.svg.classList.remove('blink', 'wink', 'slow'), slow ? 1000 : 400);
     });
   }
-  const BLINK_K = {calm: 1.4, mad: 1.9, playful: .7, sleepy: 1.2};
+  const BLINK_K = {precision: 1.4, caution: 1.9, experiment: .7, brief: 1.5, sleepy: 1.2, curious: .8, bored: 1.6};
   function schedBlink() {
     const d = (state === 'sleep' || drowsy === 2 ? 2600 + Math.random() * 1600 : 3900 + Math.random() * 1300) * (BLINK_K[moodName] || 1);      // about every 4 to 5 seconds when awake
     setTimeout(() => { if (!document.hidden) { blinkNow(); if (state !== 'sleep' && Math.random() < .12) setTimeout(blinkNow, 330); } schedBlink(); }, d);
   }
   const THINK = [[-9, -9], [9, -9], [0, -11], [-8, -7], [8, -7]];
-  const GAZE = {normal: {every: [1600, 2800], amp: [8, 4], k: .08}, calm: {every: [2800, 3700], amp: [5, 3], k: .05}, playful: {every: [900, 1300], amp: [10, 5.5], k: .14},
-    mad: {every: [600, 2000], amp: [9, 4], k: .3}, sleepy: {every: [3500, 4500], amp: [3, 2], k: .04}};      // how it glances around: lazy, bouncy or sharp
+  const GAZE = {normal: {every: [1600, 2800], amp: [8, 4], k: .08}, precision: {every: [2800, 3700], amp: [5, 3], k: .05}, experiment: {every: [900, 1300], amp: [10, 5.5], k: .14},
+    caution: {every: [600, 2000], amp: [9, 4], k: .3}, brief: {every: [3500, 4500], amp: [3, 2], k: .04}, sleepy: {every: [3500, 4500], amp: [3, 2], k: .04},
+    curious: {every: [900, 1600], amp: [10, 5], k: .12}, bored: {every: [2500, 3000], amp: [6, 3], k: .05}};      // how it glances around: lazy, bouncy or sharp
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = now - lastT;
@@ -3843,8 +3914,10 @@ const Face = (() => {
     if (!reduce && (coreState === 'speaking' || localSpeaking)) { if (now > nextBeat && now - realBeat > 600) { pulse = 1; nextBeat = now + 170 + Math.random() * 170; } }
     pulse *= Math.exp(-dt / 110); if (pulse < 0.01) pulse = 0;
     let tx = 0, ty = 0, k = .16;
-    const watching = attn && now < attn.until && (state === 'neutral' || state === 'listen' || state === 'offline' || state === 'low');
-    if (watching) {                                       // what you are typing in, the camera button, a finger on the screen
+    const dreaming = now < faceDaydreamUntil && state !== 'sleep' && state !== 'alert';
+    const watching = attn && now < attn.until && (state === 'neutral' || state === 'listen' || state === 'offline' || state === 'low' || state === 'happy');
+    if (dreaming) { tx = -7; ty = -6; k = .04; }          // a daydream: eyes drift slowly up and to the side
+    else if (watching) {                                  // what you are typing in, the camera button, a finger on the screen
       const r = mainInst().svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       tx = clamp((attn.x - cx) / 260, -1, 1) * 10; ty = clamp((attn.y - cy) / 200, -1, 1) * 6.5; k = .22;
     } else if (state === 'neutral') {
@@ -3856,6 +3929,8 @@ const Face = (() => {
       } else {                                            // nobody in view: glances that fit the mood
         if (now > nextMove) { nextMove = now + G.every[0] + Math.random() * G.every[1]; wx = (Math.random() - .5) * G.amp[0]; wy = (Math.random() - .5) * G.amp[1]; }
         tx = wx; ty = wy + drowsy * 1.5; k = G.k;
+        if (moodName === 'bored' && now > rollUntil && Math.random() < .0009) rollUntil = now + 1400;      // now and then it rolls its eyes
+        if (now < rollUntil) { const ph = (rollUntil - now) / 1400 * 6.283; tx = 8 * Math.cos(ph); ty = -5 * Math.sin(ph); k = .25; }
       }
     } else if (state === 'think') {
       if (now > thinkAt) { thinkAt = now + 850; thinkI = (thinkI + 1) % THINK.length; }
@@ -3872,7 +3947,9 @@ const Face = (() => {
       insts.forEach(i => { if (i.active) i.gz.style.transform = t; });
     }
   }
-  return {mount, sync, greet, beat, glance: glanceCam, start() { sync(); schedBlink(); requestAnimationFrame(loop); }};
+  const unlook = () => { if (attn && attn.kind === 'cursor') attn = null; };
+  const lookAt = (x, y, ms = 1200) => look(x, y, ms, 'demo');
+  return {mount, sync, greet, beat, glance: glanceCam, unlook, lookAt, start() { sync(); schedBlink(); requestAnimationFrame(loop); }};
 })();
 Face.mount($('face-main'), 'fm', true);
 Face.mount($('face-mini'), 'fi', false);
@@ -3893,10 +3970,9 @@ const Persona = (() => {
   const REST = {...REST0};                                       // REST0 shifted by the mood and by drowsiness
   const FULL = {thumb: 180, index: 180, middle: 180, ring: 180, pinky: 180};
   const PERK = {thumb: 150, index: 172, middle: 172, ring: 162, pinky: 152};
-  const MAD_MIN = 55;                                            // jerky moods never drive a finger below this angle, so nothing slams shut
-  const MOOD_REST = {normal: 0, calm: -8, playful: 10, mad: -25, sleepy: -35};
-  const MOOD_SLOW = {normal: 1, calm: 1.7, playful: .8, mad: .75, sleepy: 2};
-  const MOOD_AMP = {normal: 1, calm: .7, playful: 1.15, mad: .9, sleepy: .5};
+  const MOOD_REST = {normal: 0, experiment: 10, sleepy: -35, curious: 5, bored: -15};
+  const MOOD_SLOW = {normal: 1, experiment: .8, sleepy: 2, curious: .9, bored: 1.4};
+  const MOOD_AMP = {normal: 1, experiment: 1.15, sleepy: .5, curious: 1, bored: .8};
   const rnd = (a, b) => a + Math.random() * (b - a);
   const env = u => Math.sin(Math.PI * u);                        // 0 at both ends, so every gesture starts and ends at rest
   const pulse = (u, c, w) => { const x = (u - c) / w; return Math.abs(x) < 1 ? .5 + .5 * Math.cos(Math.PI * x) : 0; };
@@ -3908,7 +3984,7 @@ const Persona = (() => {
   const slow = () => (MOOD_SLOW[moodName] || 1) * lazy() * (1 + .4 * drowsy);
   const ampNow = () => (MOOD_AMP[moodName] || 1) * (state === 'low' ? .6 : 1);
   function applyRest() { NAMES.forEach(n => { REST[n] = clamp(REST0[n] + (MOOD_REST[moodName] || 0) - drowsy * 12, 20, 178); }); }
-  const can = () => enabled() && ui.mode === 'JARVIS' && awake && !estop && !locked && !linkTrouble && !mirror && !busy() &&
+  const can = () => enabled() && !(profile() && profile().still) && ui.mode === 'JARVIS' && awake && !estop && !locked && !linkTrouble && !mirror && !busy() &&
     rec.phase === 'idle' && rps.phase === 'idle' && !FingerAngles.isCalibrating() && !showMode && !animating;
   const talking = () => coreState === 'speaking' || localSpeaking;
 
@@ -3923,7 +3999,7 @@ const Persona = (() => {
     let a = null;
     if (st.to) a = mixAngles(cur.from, Object.assign({}, cur.from, st.to), easeIO(clamp(t / dur, 0, 1)));
     else if (st.gen) { a = st.gen(clamp(t / dur, 0, 1)); const k = clamp(t / 300, 0, 1); if (k < 1) a = mixAngles(cur.from, a, easeIO(k)); }      // ease in from wherever the hand is
-    if (a) { NAMES.forEach(n => { smooth[n] = raw[n] = moodName === 'mad' ? Math.max(MAD_MIN, a[n]) : a[n]; }); paintJoints(); emit(smooth, SEND_MS); }      // mad never goes below MAD_MIN, whatever the move
+    if (a) { NAMES.forEach(n => { smooth[n] = raw[n] = a[n]; }); paintJoints(); emit(smooth, SEND_MS); }
     if (t >= dur || (st.hold && st.until && st.until())) {
       cur.i++;
       if (cur.i >= cur.steps.length) { const cb = cur.onDone; cur = null; if (cb) cb(); return; }
@@ -3963,35 +4039,32 @@ const Persona = (() => {
       case 'dance': { const beats = Math.random() < .5 ? 3 : 4; return {ms: M(rnd(2000, 2800)), gen: u => all((n, i) => REST[n] + 34 * AMP * Math.sin(Math.PI * beats * u + (i % 2 ? Math.PI : 0)) * env(u))}; }      // alternate fingers up and down
       case 'jumble': { const f = NAMES.map(() => ({c: rnd(1.2, 3.6), a: rnd(16, 40), ph: rnd(0, 1)}));
         return {ms: M(rnd(2200, 3600)), gen: u => all((n, i) => REST[n] + f[i].a * AMP * Math.sin(2 * Math.PI * (f[i].c * u + f[i].ph)) * env(u))}; }      // every finger on its own random rhythm
-      // mad: jerky, but small, short and never below MAD_MIN
-      case 'twitch': { const hits = Array.from({length: 5 + Math.floor(Math.random() * 4)}, () => ({t: rnd(.08, .92), f: Math.floor(Math.random() * 5), a: rnd(22, 45)}));
-        return {ms: M(rnd(1800, 3200)), gen: u => all((n, i) => { let d = 0; hits.forEach(h => { if (h.f === i) d = Math.max(d, h.a * pulse(u, h.t, .06)); }); return Math.max(MAD_MIN, REST[n] - d * AMP); })}; }
-      case 'clench': return {ms: M(rnd(1800, 2600)), gen: u => {
-        const k = u < .18 ? easeIO(u / .18) : u > .78 ? 1 - easeIO((u - .78) / .22) : 1, trem = k > .9 ? Math.sin(u * 60) * 4 : 0;
-        return all((n, i) => Math.max(MAD_MIN, REST[n] - 62 * AMP * k + trem * (i % 2 ? 1 : -1)));      // squeezes, trembles a little, lets go
-      }};
+      // curious and bored
+      case 'probe': return {ms: M(rnd(2000, 3000)), gen: u => { const k = Math.pow(env(u), .7);      // the index finger reaches out and wiggles, the others fold in
+        return all((n, i) => n === 'index' ? REST.index + (178 - REST.index) * k + 8 * AMP * Math.sin(4 * Math.PI * u) * k : n === 'thumb' ? REST.thumb - 40 * AMP * k : REST[n] - 55 * AMP * k); }};
+      case 'sigh': return {ms: M(rnd(3500, 5000)), gen: u => all(n => REST[n] - 45 * AMP * pulse(u, .45, .55))};      // the whole hand sags and recovers
       default: return {ms: M(rnd(3800, 5200)), gen: u => all((n, i) => REST[n] - 80 * AMP * pulse(u, .5 + (i - 2) * .03, .5))};      // 'curl': the whole hand closes slowly and opens again
     }
   }
   const MOODCFG = {      // which gestures a mood picks from, how long it waits between them, how often one is quick, and how fast it moves
     normal:  {g: [['breathe', .2], ['ripple', .18], ['drum', .1], ['stretch', .12], ['thumb', .12], ['flick', .08], ['fidget', .12], ['curl', .08]],
               gap: () => rnd(3500, 11000) * (1.4 - energy), quick: () => .12 + .25 * energy, spd: [.95, 1.6], q: [.55, .8]},
-    calm:    {g: [['breathe', .35], ['ripple', .25], ['stretch', .2], ['curl', .12], ['thumb', .08]], gap: () => rnd(6000, 15000), quick: () => .03, spd: [1.3, 2.0], q: [1.0, 1.3]},
-    playful: {g: [['jumble', .22], ['wiggle', .16], ['dance', .16], ['drum', .1], ['flick', .12], ['fidget', .1], ['ripple', .08], ['thumb', .06]], gap: () => rnd(1600, 5000), quick: () => .5, spd: [.5, 1.4], q: [.45, .7]},
-    mad:     {g: [['twitch', .3], ['clench', .22], ['drumfast', .18], ['flick', .15], ['fidget', .15]], gap: () => Math.random() < .5 ? rnd(1200, 2800) : rnd(5000, 10000), quick: () => .5, spd: [.6, 1.2], q: [.5, .8]},
+    experiment: {g: [['jumble', .22], ['wiggle', .16], ['dance', .16], ['drum', .1], ['flick', .12], ['fidget', .1], ['ripple', .08], ['thumb', .06]], gap: () => rnd(1600, 5000), quick: () => .5, spd: [.5, 1.4], q: [.45, .7]},
     sleepy:  {g: [['breathe', .6], ['curl', .2], ['stretch', .2]], gap: () => rnd(8000, 18000), quick: () => 0, spd: [1.6, 2.4], q: [1.6, 2.4]},
+    curious: {g: [['probe', .3], ['ripple', .2], ['fidget', .15], ['thumb', .15], ['wiggle', .1], ['flick', .1]], gap: () => rnd(2500, 7000), quick: () => .25, spd: [.8, 1.4], q: [.6, .9]},
+    bored:   {g: [['drumslow', .3], ['sigh', .25], ['thumb', .2], ['flick', .1], ['curl', .15]], gap: () => rnd(3000, 8000), quick: () => .05, spd: [1.2, 1.9], q: [1.0, 1.3]},
   };
   const cfg = () => MOODCFG[moodName] || MOODCFG.normal;
   function nextGesture() {                                        // its own character: an energy that drifts, and a style that follows the mood
     const C = cfg();
-    energy = clamp(energy + rnd(-.2, .2), .15, .95);
+    energy = clamp(.5 * energy + .5 * feelEnergy + rnd(-.12, .12), .15, .95);      // the movement energy follows how energetic it feels (time of day included)
     let name, tries = 0;
     do { let r = Math.random(); name = C.g[C.g.length - 1][0]; for (const [g, w] of C.g) { if ((r -= w) < 0) { name = g; break; } } } while (name === lastIdle && ++tries < 6);
     lastIdle = name;
     AMP = ampNow() * (.65 + .5 * energy);
     const quick = Math.random() < C.quick();
     const spd = (quick ? rnd(C.q[0], C.q[1]) : rnd(C.spd[0], C.spd[1])) * lazy() * (1 + .4 * drowsy);
-    return name === 'drumfast' ? build('drum', spd * .6) : build(name, spd);
+    return name === 'drumslow' ? build('drum', spd * 1.5) : build(name, spd);
   }
   function scheduleIdle(delay) {
     if (delay === undefined) delay = cfg().gap();
@@ -4008,9 +4081,8 @@ const Persona = (() => {
   const afterwards = () => { settled = true; scheduleIdle(rnd(4000, 8000)); };
 
   function ahaSteps(dur) {                                        // the answer after a long think: fingers up, held while it speaks
-    const mad = moodName === 'mad', top = mad ? {thumb: 170, index: 170, middle: 170, ring: 170, pinky: 170} : FULL;
-    const steps = [{to: top, ms: (mad ? 300 : 550) * slow()}];
-    if (moodName === 'playful') steps.push({gen: u => all(() => 180 - 18 * Math.abs(Math.sin(4 * Math.PI * u))), ms: 800});      // a little flutter at the top
+    const steps = [{to: FULL, ms: 550 * slow()}];
+    if (moodName === 'experiment') steps.push({gen: u => all(() => 180 - 18 * Math.abs(Math.sin(4 * Math.PI * u))), ms: 800});      // a little flutter at the top
     steps.push({hold: 7000, until: () => !talking() && performance.now() - thinkT0 > dur + 1600}, toRest(1100));
     return steps;
   }
@@ -4024,11 +4096,14 @@ const Persona = (() => {
       case 'thumbs': steps = [{to: POSES['Thumb up'], ms: 450}, {hold: 800}, toRest(800)]; break;
       case 'startle': steps = [{to: PERK, ms: 220}, {hold: 350}, toRest(700)]; break;
       case 'yawn': { const g = build('stretch', 1.3 * m); steps = [{gen: g.gen, ms: g.ms}]; break; }
-      case 'mood-calm': { const g = build('stretch', 1.5); steps = [{gen: g.gen, ms: g.ms}]; break; }
-      case 'mood-playful': { const a = build('wiggle', .9), b = build('flick', .9); steps = [{gen: a.gen, ms: a.ms}, {gen: b.gen, ms: b.ms}]; break; }
-      case 'mood-mad': { const g = build('clench', .9); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'mood-experiment': { const a = build('wiggle', .9), b = build('flick', .9); steps = [{gen: a.gen, ms: a.ms}, {gen: b.gen, ms: b.ms}]; break; }
       case 'mood-sleepy': steps = [{to: Object.fromEntries(NAMES.map(n => [n, Math.max(30, REST[n] - 45)])), ms: 1800}, {hold: 500}, toRest(1500)]; break;
       case 'mood-normal': steps = [{to: PERK, ms: 300}, {hold: 300}, toRest(800)]; break;
+      case 'mood-curious': { const g = build('probe', 1); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'mood-bored': { const g = build('sigh', 1); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'hiccup': steps = [{gen: u => all(n => REST[n] - 22 * AMP * (pulse(u, .25, .09) + pulse(u, .55, .09))), ms: 1100}]; break;      // two tiny jolts
+      case 'daydream': { const g = build('ripple', 2); steps = [{gen: g.gen, ms: g.ms}]; break; }
+      case 'showoff': { const g = build('dance', .9); steps = [{gen: g.gen, ms: g.ms}, toRest(500)]; break; }
       default: return false;
     }
     play(steps, afterwards); return true;
@@ -4073,46 +4148,456 @@ const Persona = (() => {
 personaSync = Persona.sync; Face.sync();
 
 /* =====================================================================
-   APP 35. MOOD
-   Set by voice; changes the face, the hand, the voice and the wording of replies.
+   APP 35. VOICE LIMITS
+   "Go slower", "go faster", "be gentle", "full strength": the speed and grip limits by voice, with the sliders following.
    ===================================================================== */
-const Mood = (() => {
-  const SAY = {normal: 'Back to normal.', calm: 'Okay. Calm. Nice and slow.', playful: 'Playful mode. Let us have some fun!', mad: 'Fine. I am mad.', sleepy: 'Mm. Sleepy.'};
-  const ALIAS = {calm: 'calm', 'calm down': 'calm', playful: 'playful', silly: 'playful', 'lighten up': 'playful', 'have fun': 'playful', mad: 'mad', angry: 'mad', grumpy: 'mad',
-    sleepy: 'sleepy', drowsy: 'sleepy', tired: 'sleepy', normal: 'normal', neutral: 'normal', 'snap out of it': 'normal'};
-  const RE_SET = /^(?:please )?(?:(?:be|get|feel|act|go|turn|switch to|change to|put on) (?:a |the |more )?(?:bit |little )?)?(calm|playful|mad|angry|grumpy|sleepy|drowsy|tired|normal|neutral|silly)(?: mood| mode| now| please| again)?$|^(calm down|snap out of it|lighten up|have fun)$/;
-  let skip = '';
-  const pick = a => a[Math.floor(Math.random() * a.length)];
-  const parse = t => { const m = RE_SET.exec(t); return m ? ALIAS[m[1] || m[2]] : null; };
-  const fixed = text => { skip = text; return text; };            // a line that already has the mood built in is not reworded again
-  const line = map => fixed(map[moodName] || map.normal);
-  function set(name) {
-    moodName = name; store.set('mood', name); wsSend({type: 'mood', mood: name});      // the voice core gets it too, so AI answers follow the mood
-    faceSync(); Persona.moodChanged(); Persona.react('mood-' + name); Sfx.chime();
-    return fixed(SAY[name]);
+
+const Limits = (() => {
+  const SPEEDS = [200, 300, 450, 600, 900, 1200];                 // by voice the limit never passes 1200: "no limit" stays a slider-only choice
+  const near = v => SPEEDS.reduce((b, sp, i) => Math.abs(sp - v) < Math.abs(SPEEDS[b] - v) ? i : b, 0);
+  function put(grip, speed) {
+    if (grip !== undefined) { gripPct = grip; store.set('grip', gripPct); }
+    if (speed !== undefined) { slewDps = speed; store.set('slew', slewDps); }
+    $('grip').value = gripPct; $('slew').value = slewDps; applySliders();      // the sliders follow the voice
   }
-  const report = () => fixed({normal: 'I feel normal.', calm: 'I am calm.', playful: 'I am feeling playful.', mad: 'I am a bit mad, to be honest.', sleepy: 'I am sleepy.'}[moodName]);
-  function greet(t) {
-    const w = /morning/.test(t) ? 'morning' : /afternoon/.test(t) ? 'afternoon' : /evening/.test(t) ? 'evening' : '';
-    if (w) return line({normal: `Good ${w}.`, calm: `Good ${w}. Nice and easy.`, playful: `Good ${w}, sunshine!`, mad: `${w[0].toUpperCase() + w.slice(1)}. Ugh.`, sleepy: `Mm. Good ${w}.`});
-    return line({normal: 'Hello. I am listening.', calm: 'Hello. Take your time.', playful: 'Heyyy! Ready to play!', mad: 'What now? I am listening.', sleepy: 'Mm. Hello.'});
-  }
-  function say(text) {                                            // slight rewording for short, plain replies
-    if (moodName === 'normal' || text === skip || text.length > 90 || /[\d=:]/.test(text)) return text;
-    const r = Math.random();
-    switch (moodName) {
-      case 'calm': text = text.replace(/!/g, '.'); if (r < .3) text = pick(['Alright. ', 'Sure. ']) + text; break;
-      case 'playful': text = text.replace(/\.$/, '!'); if (r < .35) text = pick(['Ooh! ', 'Ta-da! ', 'Okay okay! ']) + text; break;
-      case 'mad': text = text.replace(/\b[Pp]lease,? ?/g, '').replace(/^Okay\b/, 'Fine'); if (r < .3) text = pick(['Ugh. ', 'Fine. ', 'Hmph. ']) + text; break;
-      case 'sleepy': if (r < .4) text = 'Mm. ' + text; text = text.replace(/\.$/, '…'); break;
+  const speedText = () => slewDps >= SLEW_OFF ? 'The speed limit is off.' : 'Speed limit ' + slewDps + ' degrees a second.';
+  const SLOWER = /^(?:(?:go|move|be|get) slower|slow down|slower|take it slow|ease off|too fast)$/;
+  const FASTER = /^(?:(?:go|move|be|get) faster|speed up|faster|pick up the pace|hurry up|not so slow)$/;
+  const GENTLE = /^(?:be gentle|gentle mode|go gentle|gentle|softer)$/;
+  const STRONG = /^(?:be strong|full strength|full power|normal strength|not so gentle|stop being gentle)$/;
+  const ASK = /\b(?:speed limit|how fast|how strong|grip limit|how gentle)\b/;
+  const capNote = () => { const p = profile(); return p && (p.speed < slewDps || p.grip < gripPct) ? ` ${p.label} mode caps speed at ${p.speed} and grip at ${p.grip}.` : ''; };
+  function run(t) {                                               // the reply, or null when it is not a limits phrase
+    if (SLOWER.test(t)) {
+      if (slewDps >= SLEW_OFF) { put(undefined, SPEEDS[SPEEDS.length - 1]); return 'Slower. ' + speedText(); }
+      const i = near(slewDps); if (i === 0) return 'That is as slow as I go. ' + speedText();
+      put(undefined, SPEEDS[i - 1]); return 'Slower. ' + speedText();
     }
-    return text;
+    if (FASTER.test(t)) {
+      if (slewDps >= SLEW_OFF) return speedText();
+      const i = near(slewDps); if (i >= SPEEDS.length - 1) return 'That is as fast as I go by voice. Use the slider for more. ' + speedText();
+      put(undefined, SPEEDS[i + 1]); return 'Faster. ' + speedText();
+    }
+    if (GENTLE.test(t)) { put(60, slewDps >= SLEW_OFF || slewDps > 450 ? 450 : slewDps); return 'Gentle mode. Grip 60 percent. ' + speedText(); }
+    if (STRONG.test(t)) { put(100, 900); return 'Full strength. Grip 100 percent. ' + speedText(); }
+    if (ASK.test(t)) return 'Grip ' + gripPct + ' percent. ' + speedText();
+    return null;
   }
-  return {parse, set, report, say, fixed, line, greet};
+  const handle = t => { const r = run(t); return r === null ? null : r + capNote(); };
+  return {handle, put};
 })();
 
 /* =====================================================================
-   APP 36. UI MODES
+   APP 36. SAFETY GUARD
+   Caution mode asks you to confirm big moves; a limit that changes what the hand does is announced plainly.
+   ===================================================================== */
+
+const Guard = (() => {
+  const BIG = 100;                                               // degrees of travel on one finger that makes a move "big"
+  let pending = null, pendTimer = 0, lastNote = -1e9;
+  const clear = () => { pending = null; clearTimeout(pendTimer); pendTimer = 0; };
+  function bigMove(target) {                                     // two or more fingers travelling 100 degrees or more (no target: always big)
+    if (!target) return true;
+    return NAMES.filter(n => typeof target[n] === 'number' && Math.abs(target[n] - smooth[n]) >= BIG).length >= 2;
+  }
+  function offer(prompt, go, done, ms = 10000) {                 // ask, then run go() when you say confirm or yes
+    clear(); pending = {go, done}; pendTimer = setTimeout(clear, ms);
+    return Mood.fixed(prompt);
+  }
+  function gate(label, target, go) {                             // null: go ahead. Otherwise the reply that asks you to confirm first
+    const p = profile();
+    if (!p || !p.confirm || !bigMove(target)) return null;
+    return offer(`Caution. ${label} is a big move. Say confirm to run it, or cancel.`, go, 'Confirmed. Running it.');
+  }
+  function answer(t) {                                           // confirm, yes, cancel ... only while something is waiting
+    const yes = /^(?:confirm|confirmed|do it|go ahead|proceed|run it|yes confirm)$/.test(t) || (pending && /^(?:yes|yep|yeah|ok|okay|sure)$/.test(t));
+    if (yes) {
+      if (!pending) return Mood.fixed('Nothing to confirm.');
+      const p = pending; clear(); p.go(); return Mood.fixed(p.done || 'Confirmed.');
+    }
+    if (pending && /^(?:cancel|cancel that|no|nope|never mind|abort)$/.test(t)) { clear(); return Mood.fixed('Cancelled.'); }
+    return null;
+  }
+  function note(kind) {                                          // blunt and direct: say why a limit just changed what the hand did
+    const p = profile(), now = performance.now();
+    if (!p || now - lastNote < 8000) return;
+    lastNote = now;
+    const text = kind === 'grip' ? `Limit: ${p.label} mode caps grip at ${p.grip} percent, so the fingers will not close fully.` : `Limit: ${p.label} mode caps speed at ${p.speed} degrees a second, so that move is slowed down.`;
+    setReply(Mood.fixed(text), 'warn'); if (p.blunt) speakLocal(text);
+  }
+  limitNote = note;
+  return {gate, offer, answer, note, pending: () => !!pending};
+})();
+
+/* =====================================================================
+   APP 37. DEMO MODE
+   "Demo" (about three and a half minutes) or "short demo" (about one minute): a captioned tour of every feature and safety net, using the real commands.
+   Stop, Esc or the emergency stop ends it, and everything it changed is put back.
+   ===================================================================== */
+
+const Demo = (() => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let token = 0, skip = false, saved = null, short = false, ownLink = false;      // ownLink: the tour itself showed the link-loss alert
+  const say = c => runCommand(c, 'typed');                        // the tour types the real commands, so what you see is what the system does
+  async function w(ms) {                                          // wait; Skip cuts the step, Stop ends the tour
+    const t = token, end = performance.now() + ms * (short ? .5 : 1);
+    while (performance.now() < end) { if (t !== token) throw 'stop'; if (skip) throw 'skip'; await sleep(50); }
+  }
+  const core = state => onCore({type: 'state', state});
+  const START = /^(?:(?:start|run|begin|play|give me|show me|do) )?(?:a |the |an )?(?:(short|quick|60 second|one minute|full|long|whole|complete) )?(?:demo|tour|walkthrough|walk through|presentation)(?: mode)?(?: please)?$|^show (?:me )?everything$|^show off$/;
+
+  function build() {                                              // [id, short?, minimum ms, title, caption, action, cleanup]
+    return [
+      {short: 1, ms: 6000, title: 'Project Animus', text: 'A voice and vision assistant that moves a robotic hand. One rule drives the design: when a machine moves on its own, it must show what it is doing and stay safe.',
+        act: async () => { if (!awake) setAwake(true, false); if (ui.mode !== 'JARVIS') enterJarvis('demo'); store.set('persona', '1'); store.set('sfx', '1'); Limits.put(100, 900); say('be normal'); await w(1500); }},
+      {short: 1, ms: 7000, title: 'Jarvis mode', text: 'Jarvis drives the hand, not you. The camera and hand tracking are off, so nothing follows your hand unless you ask for it.', act: async () => { await w(2500); }},
+      {ms: 8000, title: 'Camera on request', text: 'Ask for the camera and it comes on for a set time, then switches itself off again.', act: async () => { say('show the camera for 5 seconds'); await w(6500); }},
+      {ms: 6000, title: 'Listening', text: 'When it is listening, the eyes widen and the fingers perk up.', act: async () => { core('listening'); await w(2800); }, cleanup: () => core('idle')},
+      {short: 1, ms: 9000, title: 'Thinking, then answering', text: 'While it thinks, the fingers crack one after another. After a long think, the answer arrives with every finger raised.',
+        act: async () => { core('thinking'); await w(3800); onCore({type: 'reply', text: 'Here is your answer.'}); core('speaking'); await w(2800); }, cleanup: () => core('idle')},
+      {ms: 7000, title: 'Four operating modes', text: 'Each mode has a job and changes behavior, not just looks: speed and grip caps, how big moves are handled, and how replies sound.', act: async () => { await w(1500); }},
+      {short: 1, ms: 10000, title: 'Precision mode', text: 'For calibration and delicate tests: slow (speed cap 450), tight grip (80), no surprise movement, and short exact readouts.',
+        act: async () => { say('precision mode'); await w(1800); say('make a fist'); await w(2800); say('status'); await w(2200); }},
+      {short: 1, ms: 9000, title: 'Experiment mode', text: 'For trying gestures and messing around: quick, expressive and playful, while the safety limits stay on.',
+        act: async () => { say('experiment mode'); await w(1800); say('peace sign'); await w(2600); say('open hand'); await w(2200); }},
+      {short: 1, ms: 12000, title: 'Caution mode', text: 'For pinch points, guest hands and recovery: speed cap 300, grip 60, and big moves wait until you say confirm.',
+        act: async () => { say('caution mode'); await w(1800); say('make a fist'); await w(3500); say('confirm'); await w(3200); }},
+      {ms: 7000, title: 'Brief mode', text: 'For background standby: bare-minimum replies, little speech, conservative defaults.', act: async () => { say('brief mode'); await w(1500); say('hello'); await w(2200); }},
+      {ms: 9000, title: 'A small emotion model', text: 'Under the modes sit drives: energy follows the clock, risk rises after safety events, boredom and curiosity follow what you do.',
+        act: async () => { say('be yourself'); await w(2500); say('what mood are you in'); await w(3200); }},
+      {ms: 10000, title: 'Time of day', text: 'It is perky in the morning and sleepy at night, with a good-morning wave on the first wake of the day.',
+        act: async () => { Mood.fastForward(9); say('how are you feeling'); await w(3200); Mood.fastForward(23); say('how are you feeling'); await w(3400); }, cleanup: () => Mood.fastForward(null)},
+      {ms: 12000, title: 'Drowsy, asleep, awake', text: 'Before auto-sleep the eyes droop and the hand sags. Sleep droops the fingers; waking is a startle and a stretch.',
+        act: async () => {
+          const lim = AUTO_SLEEP_MS * 5;
+          lastActive = performance.now() - lim * .65; await w(2500); lastActive = performance.now() - lim * .9; await w(2500);
+          say('good night'); await w(4800); setAwake(true, false); enterJarvis('demo'); await w(3600);
+        }, cleanup: () => touch()},
+      {ms: 9000, title: 'It reacts to you', text: 'Thanks gets a bow, hello a wave, good job a thumbs up.', act: async () => { say('be normal'); await w(800); say('thanks'); await w(2800); say('hello'); await w(2800); say('good job'); await w(2600); }},
+      {ms: 10000, title: 'It reads your tone', text: 'Praise warms it up. If you sound frustrated twice, it offers Precision mode instead of arguing.',
+        act: async () => { say('this is useless'); await w(2400); say('this is broken'); await w(3600); say('cancel'); await w(1500); }},
+      {ms: 9000, title: 'Limits by voice', text: 'Speed and grip answer to your voice: go slower, be gentle, full strength. The sliders follow, and the mode caps sit on top.',
+        act: async () => { say('go slower'); await w(1800); say('be gentle'); await w(1800); say('full strength'); await w(1600); }},
+      {short: 1, ms: 8000, title: 'Emergency stop', text: 'The button, Ctrl+Z, your voice, or a fist when the camera is on. It halts everything at once, and only Resume clears it.',
+        act: async () => { demoShield = true; setEstop(true); await w(3200); setEstop(false); demoShield = false; await w(1200); }, cleanup: () => { if (demoShield && estop) setEstop(false); demoShield = false; }},      // only ever releases an e-stop the tour pressed itself
+      {short: 1, ms: 10000, title: 'Link-loss safety net', text: 'If Bluetooth drops, or five writes fail, it holds the last pose, stops everything that could move the arm, shows an orange alert and says so. It eases back in.',
+        act: async () => { armLinkLost(); ownLink = true; await w(4500); armLinkBack(); ownLink = false; await w(1500); }, cleanup: () => { if (ownLink) { armLinkBack(); ownLink = false; } }},
+      {ms: 7000, title: 'Guest hands', text: 'An unrecognised hand gets half torque automatically, and Caution mode takes over while it is on the controls.', act: async () => { await w(1000); }},
+      {ms: 8000, title: 'Small sounds', text: 'A tick when it starts thinking, a chime with the answer, a low tone if the link drops. Quieter at night.',
+        act: async () => { Sfx.tick(); await w(900); Sfx.chime(); await w(1300); Sfx.alert(); await w(1500); }},
+      {ms: 9000, title: 'The eyes follow you', text: 'Your cursor, the text box while you type, a finger on a touchscreen, and your tracked hand.',
+        act: async () => { const W = innerWidth, H = innerHeight; for (const [x, y] of [[W * .1, H * .15], [W * .9, H * .15], [W * .9, H * .85], [W * .1, H * .85], [W * .5, H * .5]]) { Face.lookAt(x, y, 1400); await w(1100); } }},
+      {ms: 8000, title: 'The voice core', text: 'animus.py adds the wake word, speech and AI answers. The current mode is sent along, so even AI answers follow it. Without it, local commands still work.', act: async () => { await w(500); }},
+      {short: 1, ms: 8000, title: 'The point', text: 'Limits and the emergency stop always win. One HTML file and one Python file, with numbered sections. Thank you for watching.', act: async () => { await w(1000); }},
+    ];
+  }
+  function show(i, total, st) {
+    $('demo-step').textContent = `DEMO ${i + 1}/${total}`; $('demo-fill').style.width = (100 * (i + 1) / total) + '%';
+    $('demo-title').textContent = st.title; $('demo-text').textContent = st.text;
+  }
+  function narrate(text) {
+    try { speechSynthesis.cancel(); } catch {}
+    if (store.get('demoVoice', '1') === '1') speakLocal(text, true);
+  }
+  function finish(why) {                                          // put everything back the way it was
+    if (!demoRunning) return;
+    const mineEstop = demoShield && estop;                        // never release an emergency stop or a link alert the tour did not cause
+    demoRunning = false; demoShield = false; $('demo').hidden = true;
+    try { speechSynthesis.cancel(); } catch {}
+    if (mineEstop) setEstop(false);
+    if (ownLink) { armLinkBack(); ownLink = false; }
+    core('idle');
+    Mood.restore(saved.mood); Limits.put(saved.grip, saved.slew);
+    store.set('persona', saved.persona); store.set('sfx', saved.sfx); store.set('lastDay', saved.lastDay);
+    if (saved.mode !== 'JARVIS' && ui.mode === 'JARVIS') setUiMode('LIVE', 'demo over');
+    toast(why || 'Demo finished.', 3000);
+  }
+  async function run(kind) {
+    if (demoRunning) return;
+    short = kind === 'short';
+    saved = {mood: Mood.snapshot(), grip: gripPct, slew: slewDps, persona: store.get('persona', '1'), sfx: store.get('sfx', '1'), lastDay: store.get('lastDay', ''), mode: ui.mode};
+    demoRunning = true; Mood.markGreeted(); skip = false;
+    const t = ++token, steps = build().filter(st => !short || st.short);
+    $('demo').hidden = false;
+    try {
+      for (let i = 0; i < steps.length; i++) {
+        if (t !== token) throw 'stop';
+        const st = steps[i]; skip = false; show(i, steps.length, st); touch(); narrate(st.text);
+        const minMs = Math.max(st.ms, st.text.length * 70) * (short ? .55 : 1), began = performance.now();
+        try {
+          await st.act();
+          while (!skip && performance.now() - began < minMs) { if (t !== token) throw 'stop'; await sleep(60); }      // keep the card up long enough to read
+        } catch (e) { if (e !== 'skip') throw e; }
+        finally { if (st.cleanup) st.cleanup(); }
+      }
+      if (t === token) finish('Demo finished.');
+    } catch (e) { if (e !== 'stop') { console.warn('demo', e); if (t === token) finish('The demo hit a problem and stopped.'); } }
+  }
+  function stop(why) { if (!demoRunning) return false; token++; finish(why || 'Demo stopped.'); return true; }
+  demoAbort = () => stop('Demo stopped by the emergency stop.');
+  $('demo-skip').onclick = () => { skip = true; };
+  $('demo-stop').onclick = () => stop();
+  addEventListener('keydown', e => { if (!demoRunning) return; if (e.key === 'Escape') stop(); else if (e.key === 'ArrowRight') skip = true; });
+  function handle(t) {                                            // the tour's own phrases; null when it is not one
+    let m = START.exec(t);
+    if (m) {
+      if (demoRunning) return 'The demo is already running. Say stop demo to end it.';
+      const quick = /short|quick|60|one minute/.test(m[1] || '');
+      run(quick ? 'short' : 'full');
+      return quick ? 'Starting the short demo, about a minute. Say stop demo to end it.' : 'Starting the full demo, about three and a half minutes. Say stop demo to end it, or next to skip a step.';
+    }
+    if (/^(?:stop|end|exit|quit|cancel) (?:the )?(?:demo|tour|walkthrough)$/.test(t)) return stop() ? 'Demo stopped.' : 'No demo is running.';
+    if (demoRunning && /^(?:next|skip|skip that|next step)$/.test(t)) { skip = true; return 'Skipping.'; }
+    if (/^demo (?:silent|quiet|mute|without voice|voice off)$/.test(t)) { store.set('demoVoice', '0'); return 'The demo will stay silent.'; }
+    if (/^demo (?:voice on|with voice|narrate)$/.test(t)) { store.set('demoVoice', '1'); return 'The demo will talk you through it.'; }
+    return null;
+  }
+  return {handle, run, stop, active: () => demoRunning};
+})();
+
+/* =====================================================================
+   APP 38. OPERATING MODES AND FEELINGS
+   Four operating modes with a job (Precision, Experiment, Caution, Brief), set by voice, plus a few drives (energy, risk, boredom, curiosity)
+   that start Caution, Sleepy, Bored or Curious by themselves. Also tone reading and the first-wake greeting.
+   ===================================================================== */
+const Mood = (() => {
+  const WORD = 'precision|precise|focus|focused|experiment|experimental|sandbox|caution|cautious|guarded|careful|brief|quiet|minimal|sleepy|drowsy|tired|curious|bored|normal|neutral|calm|playful|silly|mad|angry|grumpy|nervous|anxious|scared';
+  const ALIAS = {precision: 'precision', precise: 'precision', focus: 'precision', focused: 'precision', calm: 'precision', 'calm down': 'precision',
+    experiment: 'experiment', experimental: 'experiment', sandbox: 'experiment', playful: 'experiment', silly: 'experiment', 'lighten up': 'experiment', 'have fun': 'experiment',
+    caution: 'caution', cautious: 'caution', guarded: 'caution', careful: 'caution', mad: 'caution', angry: 'caution', grumpy: 'caution', nervous: 'caution', anxious: 'caution', scared: 'caution',
+    brief: 'brief', quiet: 'brief', minimal: 'brief', 'keep it short': 'brief', 'keep it brief': 'brief',
+    sleepy: 'sleepy', drowsy: 'sleepy', tired: 'sleepy', curious: 'curious', bored: 'bored', normal: 'normal', neutral: 'normal', 'snap out of it': 'normal'};
+  const FEEL = {normal: 'normal', sleepy: 'sleepy', curious: 'curious', bored: 'bored'};
+  // a mode needs a verb ("be precise") or the word "mode"; the old one-word moods still work on their own
+  const RE_VERB = new RegExp('^(?:please )?(?:be|get|feel|act|go|turn|switch to|change to|put on|enter|start|use) (?:a |the |more )?(?:bit |little )?(' + WORD + ')(?: mood| mode| now| please| again)?$');
+  const RE_MODE = new RegExp('^(' + WORD + ') (?:mood|mode)$');
+  const RE_BARE = /^(calm|playful|mad|angry|grumpy|sleepy|drowsy|tired|normal|neutral|silly|nervous|anxious|scared|curious|bored|calm down|snap out of it|lighten up|have fun|keep it short|keep it brief)$/;
+  const RE_STAY = new RegExp('^(?:stay|remain|keep) (?:in )?(?:a |the )?(' + WORD + ')(?: mood| mode)?$');
+  const RE_AUTO = /^(?:be yourself|be natural|act natural|auto(?:matic)? mood(?: on)?|mood swings on|feel free)$/;
+  const RE_AUTO_OFF = /^(?:auto(?:matic)? mood off|mood swings off|stop changing moods?|no mood swings)$/;
+  const RE_STATUS = /^(?:status|readout|read out|report|finger angles|angles|what are the angles|system status)$/;
+  const MANUAL_MS = 10 * 60 * 1000;                              // "precision mode" holds for ten minutes, "stay in precision mode" until "be yourself"
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const pct = x => Math.round(clamp(x, 0, 1) * 100);
+  const nums = a => NAMES.map(n => Math.round(a[n])).join(' ');      // thumb to pinky
+
+  // ----- inner drives, each 0..1. Events push them, time pulls them back. Only Caution, Sleepy, Bored and Curious ever start by themselves. -----
+  const F = {energy: .7, risk: 0, boredom: 0, curiosity: 0};
+  const cause = {risk: '', curious: ''};
+  let bond = clamp(+store.get('bond', 0) || 0, 0, 100);          // grows a little with every day you use it and every thank you
+  let manual = store.get('mood', ''), manualPerm = store.get('moodPerm', '0') === '1', manualUntil = +store.get('moodUntil', 0) || 0;
+  let T = 0, changedAt = -1e9, cand = '', candSince = 0, reason = '', quirkIn = rnd(420, 900), handSeenAt = -1e9, wasSeen = false, lastSaved = -1e9, skip = '';
+  let clockHour = null, ff = false, frustration = 0, frustAt = -1e9;
+  const autoOn = () => store.get('auto', '1') === '1';
+  const manualActive = () => !!manual && MOOD_NAMES.includes(manual) && (manualPerm || Date.now() < manualUntil);
+  function clearManual() { manual = ''; manualPerm = false; store.set('mood', ''); store.set('moodPerm', '0'); }
+  const now = () => { const d = new Date(); if (clockHour !== null) d.setHours(clockHour, 0, 0, 0); return d; };      // the demo can move the clock
+
+  // ----- time of day: energy follows the clock (perky in the morning, a dip after lunch, sleepy at night) -----
+  const ENERGY = [[0, .25], [5, .3], [8, .9], [12, .8], [14, .7], [15.5, .55], [17, .7], [20, .6], [22, .35], [24, .25]];
+  function energyAt(d) {
+    const h = d.getHours() + d.getMinutes() / 60;
+    for (let i = 1; i < ENERGY.length; i++) { const [h1, e1] = ENERGY[i]; if (h <= h1) { const [h0, e0] = ENERGY[i - 1]; return e0 + (e1 - e0) * (h - h0) / (h1 - h0); } }
+    return .25;
+  }
+  F.energy = energyAt(now()); feelEnergy = F.energy;
+
+  function want() {                                              // [mood, why]; the first rule that applies wins
+    if (manualActive()) return [manual, 'you asked'];
+    if (!autoOn()) return ['normal', ''];
+    if (F.risk > .4) return ['caution', cause.risk || 'something went wrong'];      // recovering after an error, or a hand it does not know
+    if (F.energy < .3 || drowsy >= 1) return ['sleepy', F.energy < .3 ? 'it is late' : 'it has been quiet for a long time'];
+    if (F.boredom > .6) return ['bored', 'nobody has talked to me for a while'];
+    if (F.curiosity > .4) return ['curious', cause.curious || 'something new showed up'];
+    return ['normal', ''];
+  }
+  function refreshTip() {
+    const el = $('face-mini'); if (!el) return;
+    const p = profile();
+    el.title = `Mode: ${p ? p.label : moodName} | energy ${pct(F.energy)}% | risk ${pct(F.risk)}% | boredom ${pct(F.boredom)}% | curiosity ${pct(F.curiosity)}%` + (p ? ` | speed cap ${p.speed} | grip cap ${p.grip}` : '');
+  }
+  function applyMood(name, how) {
+    if (name === moodName) return;
+    moodName = name; changedAt = T; wsSend({type: 'mood', mood: name});      // the voice core gets it too, so AI answers follow the mode
+    faceSync(); Persona.moodChanged();
+    if (how === 'manual') { Persona.react('mood-' + name); Sfx.chime(); }
+    else if (!ff && awake && !locked && ui.mode !== 'SLEEP') toast(name === 'caution' ? 'Caution mode on: ' + reason + '.' : 'Feeling ' + (FEEL[name] || name), 3600);      // a mode of its own: a quiet note, no speech
+    refreshTip();
+  }
+  function event(kind) {
+    switch (kind) {
+      case 'praise': bond = Math.min(100, bond + 1); store.set('bond', String(bond)); break;
+      case 'estop': F.risk = Math.min(1, F.risk + .6); cause.risk = 'the emergency stop was pressed'; break;
+      case 'linklost': F.risk = Math.min(1, F.risk + .6); cause.risk = 'I lost the arm for a moment'; break;
+      case 'camera': F.curiosity = Math.min(1, F.curiosity + .5); cause.curious = 'the camera came on'; break;
+      case 'hand': F.curiosity = Math.min(1, F.curiosity + .4); cause.curious = 'a hand showed up'; break;
+    }
+  }
+  function quirk(name) {                                         // small unprompted moments, Jarvis mode only (Persona.react checks)
+    if (isSpeaking() || coreState === 'thinking' || faceWaiting) return false;
+    if (!name) name = pick(moodName === 'experiment' ? ['showoff', 'hiccup'] : ['daydream', 'hiccup']);
+    if (name === 'hiccup') { if (Persona.react('hiccup')) { toast('Excuse me.', 2200); return true; } }
+    else if (name === 'showoff') { if (Persona.react('showoff')) { toast('Watch this.', 2400); return true; } }
+    else if (name === 'daydream') {
+      if (Persona.react('daydream')) {
+        faceDaydreamUntil = performance.now() + 4200; faceSync();
+        setTimeout(() => { toast('Oh, sorry. I drifted off.', 2600); faceStartleUntil = performance.now() + 700; faceSync(); Persona.react('startle'); }, 4300);
+        return true;
+      }
+    }
+    return false;
+  }
+  function tick(dt = 1) {
+    T += dt;
+    F.energy += (energyAt(now()) - F.energy) * Math.min(1, .01 * dt);
+    F.risk = Math.max(0, F.risk - .004 * dt);                     // a scare fades in about two and a half minutes
+    F.curiosity = Math.max(0, F.curiosity - .01 * dt);
+    feelEnergy = F.energy;
+    const idle = (performance.now() - lastActive) / 1000, here = awake && !locked && ui.mode !== 'SLEEP' && !isSpeaking() && coreState !== 'thinking';
+    F.boredom = here ? clamp((idle - 60) / 120, 0, 1) : Math.max(0, F.boredom - .02 * dt);      // a minute of silence, then it creeps up
+    const seen = !!liveLm();
+    if (seen && !wasSeen && T - handSeenAt > 60) event('hand');
+    if (seen) handSeenAt = T; wasSeen = seen;
+    try {                                                         // a hand it does not recognise on the controls keeps it in Caution
+      const hs = OperatorHandshake.getState();
+      if (hs.calibrated && hs.mode === 'GUEST' && hs.hand && !hs.override) { F.risk = Math.max(F.risk, .45); cause.risk = 'a hand I do not recognise is on the controls'; }
+    } catch {}
+    if (manual && !manualActive()) clearManual();
+    const [w, why] = want(), urgent = manualActive() || w === 'caution';
+    if (w === moodName) cand = '';
+    else {
+      if (w !== cand) { cand = w; candSince = T; }
+      if (urgent || (T - candSince >= 4 && T - changedAt >= 25)) { reason = why; applyMood(w, 'auto'); cand = ''; }      // calm changes need a few seconds and a 25 second minimum stay
+    }
+    if (!ff && !demoRunning && awake && ui.mode === 'JARVIS') { quirkIn -= dt; if (quirkIn <= 0) { quirkIn = rnd(420, 900); quirk(); } }
+    if (awake && T - lastSaved > 30) { lastSaved = T; store.set('lastSeen', String(Date.now())); }
+    if (Math.floor(T) % 5 === 0) refreshTip();
+  }
+  let lastTick = performance.now();
+  setInterval(() => { const n = performance.now(); tick(Math.min(10, (n - lastTick) / 1000)); lastTick = n; }, 1000);
+  if (manual && !manualActive()) clearManual();
+  { const w = want(); moodName = w[0]; reason = w[1]; }
+  refreshTip();
+
+  // ----- the demo moves the clock and fast-forwards, then puts everything back -----
+  const snapshot = () => ({manual: manualActive() ? manual : '', perm: manualPerm, until: manualUntil, auto: store.get('auto', '1')});
+  function restore(snap) {
+    clockHour = null;
+    if (snap.manual) { manual = snap.manual; manualPerm = snap.perm; manualUntil = snap.until; store.set('mood', manual); store.set('moodPerm', manualPerm ? '1' : '0'); store.set('moodUntil', String(manualUntil)); }
+    else clearManual();
+    store.set('auto', snap.auto); F.risk = 0; F.boredom = 0; F.curiosity = 0;
+    ff = true; const [w, why] = want(); reason = why; applyMood(w, 'auto'); ff = false;      // back to the right mode at once, quietly
+  }
+  function fastForward(hour) { clockHour = hour; ff = true; for (let i = 0; i < 400; i++) tick(1); ff = false; refreshTip(); }
+
+  // ----- first wake of the day -----
+  const today = () => { const d = now(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const dayPart = h => h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : h >= 18 && h < 22 ? 'evening' : 'late';
+  const willGreet = () => store.get('lastDay', '') !== today() && dayPart(now().getHours()) !== 'late';      // a greeting wave replaces the wake-up stretch
+  function dayGreeting() {
+    if (!awake || locked || store.get('lastDay', '') === today()) return;
+    const away = Date.now() - (+store.get('lastSeen', 0) || Date.now()), part = dayPart(now().getHours());
+    store.set('lastDay', today()); bond = Math.min(100, bond + 4); store.set('bond', String(bond));
+    if (part === 'morning') { F.energy = Math.min(1, F.energy + .1); feelEnergy = F.energy; }
+    const hello = {morning: 'Good morning.', afternoon: 'Good afternoon.', evening: 'Good evening.', late: 'Up late, huh?'}[part];
+    const text = hello + (bond > 40 && away > 18 * 3600 * 1000 ? ' Good to see you again.' : '');
+    setReply(fixed(text), 'local'); speakLocal(text);
+    Persona.react(part === 'late' ? 'yawn' : 'wave');
+  }
+
+  // ----- what it says -----
+  function fixed(text) { skip = text; return text; }              // a line that already has the mode built in is not reworded again
+  const line = map => fixed(map[moodName] || map.normal);
+  function sayFor(name) {
+    const p = MODE_PROFILE[name];
+    if (p) return `${p.label} mode. ${p.say} Speed cap ${p.speed}, grip cap ${p.grip}.`;
+    return {normal: 'Back to normal.', sleepy: 'Mm. Sleepy.', curious: 'Ooh. Now I am curious about everything.', bored: 'Sigh. Fine. Bored.'}[name];
+  }
+  function set(name, perm) {
+    manual = name; manualPerm = !!perm; manualUntil = Date.now() + MANUAL_MS;
+    store.set('mood', name); store.set('moodPerm', perm ? '1' : '0'); store.set('moodUntil', String(manualUntil));
+    applyMood(name, 'manual');
+    return fixed(sayFor(name) + (perm ? ' Until you say be yourself.' : ''));
+  }
+  function parse(t) {                                             // a mode name, or null
+    let m = RE_VERB.exec(t) || RE_MODE.exec(t);
+    if (m) return ALIAS[m[1]];
+    return RE_BARE.test(t) ? ALIAS[t] : null;
+  }
+  function handle(t) {                                            // every mode phrase; null when it is not one
+    if (RE_AUTO.test(t)) { store.set('auto', '1'); clearManual(); return fixed('Okay. I will feel what I feel.'); }
+    if (RE_AUTO_OFF.test(t)) { store.set('auto', '0'); return fixed('No more mood swings. I will stay as I am.'); }
+    const m = RE_STAY.exec(t); if (m) return set(ALIAS[m[1]], true);
+    const name = parse(t); if (name) return set(name, false);
+    if (RE_STATUS.test(t)) return status();
+    if (/\b(?:what|which) (?:mood|mode)\b|\bhow are you feeling\b|^mood$/.test(t)) return report();
+    return null;
+  }
+  function report() {                                             // the mode, why, the caps in force, and the energy
+    const p = profile();
+    const base = p ? `${p.label} mode. ${p.say}` : {normal: 'I feel normal.', sleepy: 'I am sleepy.', curious: 'I am curious.', bored: 'I am bored.'}[moodName];
+    const why = manualActive() && manual === moodName ? 'You asked for it.' : reason ? 'Probably because ' + reason + '.' : '';
+    return fixed([base, why, p ? `Speed cap ${p.speed}, grip cap ${p.grip}.` : '', `Energy ${pct(F.energy)} percent.`].filter(Boolean).join(' '));
+  }
+  function status() {                                             // exact numbers, no chatter
+    const p = profile(), sp = effSlew() >= SLEW_OFF ? 'off' : Math.round(effSlew()) + ' degrees a second';
+    return fixed(`Angles ${nums(smooth)}, thumb to pinky. Speed limit ${sp}. Grip ${effGrip()} percent. Mode ${p ? p.label : moodName}. Arm ${bleChar ? 'connected' : 'not connected'}.` + (estop ? ' Emergency stop active.' : '') + (linkTrouble ? ' Arm link lost.' : ''));
+  }
+  function poseLine(name, plain) {                                // what it says after copying a pose, by mode
+    const p = profile(), a = POSES[name];
+    if (!p) return plain;
+    if (p.minimal) return fixed('OK.');
+    if (p.terse && a) return fixed(`${name}. Angles ${nums(a)}. Speed cap ${p.speed}, grip cap ${p.grip}.`);      // precision: an exact readout
+    if (p.chatty && a) return fixed(`${pick(['Ooh, ', 'Ta-da! ', 'Okay okay, '])}${name}! Fingers at ${nums(a)}. Try another?`);
+    if (p.blunt) return fixed(`${name}. Speed capped at ${p.speed}, grip at ${p.grip}.`);
+    return plain;
+  }
+  function greet(t) {
+    const w = /morning/.test(t) ? 'morning' : /afternoon/.test(t) ? 'afternoon' : /evening/.test(t) ? 'evening' : '';
+    if (w) return line({normal: `Good ${w}.`, precision: `Good ${w}.`, experiment: `Good ${w}, sunshine!`, caution: `Good ${w}. Stay clear of the hand.`, brief: `${w[0].toUpperCase() + w.slice(1)}.`, sleepy: `Mm. Good ${w}.`, curious: `Good ${w}! What are we doing today?`, bored: `Good ${w}. Finally.`});
+    return line({normal: 'Hello. I am listening.', precision: 'Hello. Ready.', experiment: 'Heyyy! Ready to play!', caution: 'Hello. Caution mode is on.', brief: 'Hi.', sleepy: 'Mm. Hello.', curious: 'Hello! What is that? Never mind. I am listening.', bored: 'Oh. You are here. Hello.'});
+  }
+  function terse(text, sentences) {                               // precision keeps two sentences, brief keeps one
+    text = text.replace(/^(?:Okay|Sure|Alright|Fine|Mm)[.,!]?\s+/i, '');
+    return text.split(/(?<=[.!?])\s+/).slice(0, sentences).join(' ');
+  }
+  function say(text) {                                            // rewording by mode
+    const p = profile();
+    if (p && p.terse && text !== skip) return terse(text, p.terse);
+    if (moodName === 'normal' || text === skip || text.length > 90 || /[\d=:]/.test(text)) return text;
+    const r = Math.random();
+    switch (moodName) {
+      case 'experiment': text = text.replace(/\.$/, '!'); if (r < .35) text = pick(['Ooh! ', 'Ta-da! ', 'Okay okay! ']) + text; break;
+      case 'caution': text = text.replace(/\b[Pp]lease,? ?/g, '').replace(/^Okay\b/, 'Noted'); if (r < .25) text = pick(['Careful. ', 'Noted. ']) + text; break;
+      case 'sleepy': if (r < .4) text = 'Mm. ' + text; text = text.replace(/\.$/, '…'); break;
+      case 'curious': if (r < .35) text = pick(['Ooh. ', 'Interesting. ', 'Hm! ']) + text; break;
+      case 'bored': if (r < .4) text = pick(['Sigh. ', 'Yeah. ', 'Mm-hm. ']) + text; break;
+    }
+    return text;
+  }
+
+  // ----- tone: praise warms it up; a second frustrated message in two minutes offers Precision mode -----
+  const KIND = /\b(?:great|awesome|amazing|perfect|brilliant|love it|well done|good job|nice work|thank you|thanks|you are the best|fantastic)\b/;
+  const HARSH = /\b(?:stupid|useless|idiot|dumb|hate (?:this|you|it)|shut up|terrible|worst|garbage|junk|broken|this sucks|ugh|why (?:won t|will not|can t|cannot) you|not working|doesn t work)\b/;
+  function tone(t) {                                              // {kind}, {harsh, prefix?, suffix?} or {}
+    if (KIND.test(t)) { event('praise'); return {kind: true}; }
+    if (HARSH.test(t)) {
+      frustration = (T - frustAt < 120 ? frustration : 0) + 1; frustAt = T;
+      const worth = moodName !== 'precision' && moodName !== 'brief' && moodName !== 'caution';
+      if (frustration >= 2 && worth) return {harsh: true, suffix: Guard.offer('You sound frustrated. Precision mode keeps replies short and exact. Say yes to switch, or ignore me.', () => set('precision', false), 'Precision mode on.')};
+      return {harsh: true, prefix: 'Understood. '};
+    }
+    return {};
+  }
+  moodEvent = event;
+  const markGreeted = () => store.set('lastDay', today());
+  return {handle, parse, set, report, status, poseLine, say, fixed, line, greet, event, quirk, tick, tone, dayGreeting, willGreet, snapshot, restore, fastForward, markGreeted,
+    state: () => ({...F, mood: moodName, bond, reason, manual: manualActive() ? manual : ''})};
+})();
+
+/* =====================================================================
+   APP 39. UI MODES
    LIVE, JARVIS and SLEEP: switching, theme fade, on-demand camera and keyboard shortcuts.
    ===================================================================== */
 const THEME_ENTER_MS = 900, THEME_EXIT_MS = 1800;      // blue -> green is quick, green -> blue fades out slowly
@@ -4202,7 +4687,7 @@ function goToSleep(why) {
 /* --- on-demand camera: a temporary reveal inside Jarvis mode --- */
 function applyPeek() {
   const on = ui.mode === 'JARVIS' && ui.peek.size > 0;
-  const wasPeek = rootEl.classList.contains('cam-peek'); rootEl.classList.toggle('cam-peek', on); if (on && !wasPeek) setTimeout(() => faceGlanceCam(), 60);      // the eyes glance at the camera when it appears
+  const wasPeek = rootEl.classList.contains('cam-peek'); rootEl.classList.toggle('cam-peek', on); if (on && !wasPeek) { setTimeout(() => faceGlanceCam(), 60); moodEvent('camera'); }      // the eyes glance at the camera when it appears
   $('peek-close').hidden = !(on && ui.peek.has('manual'));
   updateLayout();
   syncCamPower(); faceSync();
@@ -4241,7 +4726,7 @@ rootEl.dataset.ui = ui.mode; paintChip();
 setInterval(() => { paintHs(); paintFa(); paintLog(); uiTick(); }, 250); paintHs(); paintFa(); paintLog();
 
 /* =====================================================================
-   APP 37. LAUNCH
+   APP 40. LAUNCH
    The Launch button: connects the core, opens the camera, builds the hand tracker and runs the tracking loop.
    ===================================================================== */
 
