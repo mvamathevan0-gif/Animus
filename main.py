@@ -713,7 +713,7 @@ def process_command(text, typed=False):
         HISTORY.clear()
         save_memory()
         return "Memory cleared."
-    if cmd in ("status", "system status"):
+    if not CLIENTS and cmd in ("status", "system status"):      # with the HUD connected it answers, with the finger angles, speed and grip
         return f"All core systems nominal. HUD {'connected' if CLIENTS else 'not connected'}. {ai_summary()}."
     if TIME_RE.match(cmd):
         return f"The current time is {time.strftime('%I:%M %p')}."
