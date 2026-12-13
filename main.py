@@ -376,6 +376,12 @@ class HudHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         self.send_error(404)
+    def do_HEAD(self):                  # same rule as GET: without this, HEAD would reveal the size of any file in this folder (.env, the memory file)
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            self.path = "/index.html"
+            return super().do_HEAD()
+        self.send_error(404)
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")      # always serve the latest index.html
         super().end_headers()
@@ -672,6 +678,10 @@ AI_CHECK_RE = re.compile(r"\b(test|check)\b.*\b(ai|api|keys?)\b")
 TIME_RE = re.compile(r"^(what time is it|what time is|what time|time)( now)?$")
 REMEMBER_RE = re.compile(r"^\s*(?:please\s+)?remember(?:\s+that)?\s+(.+?)[.!?]*\s*$", re.I)
 
+def is_estop_request(cmd):
+    """True for "emergency stop", "e stop" and friends. A long QUESTION that merely mentions it ("how does the emergency stop work") is not an order to stop."""
+    return bool(ESTOP_RE.search(cmd)) and not (QUESTION_RE.match(cmd) and len(cmd.split()) > 4)
+
 def process_command(text, typed=False):
     global RUNNING, ESTOP
     if len(text.strip()) < 2:
@@ -687,7 +697,7 @@ def process_command(text, typed=False):
     if SHUTDOWN_RE.match(cmd) or (typed and cmd in ("shutdown", "quit", "exit")):
         RUNNING = False
         return "Shutting down ANIMUS systems."
-    if ESTOP_RE.search(cmd):
+    if is_estop_request(cmd):
         ESTOP = True
         push("estop")
         return "Emergency stop sent."
