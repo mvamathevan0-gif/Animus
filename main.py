@@ -11,6 +11,9 @@ Health:  http://localhost:8000/health shows which keys and models are working (n
 """
 import os
 import re
+import hmac
+import socket
+import secrets
 import sys
 import json
 import time
@@ -368,7 +371,7 @@ class HudHandler(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
         if path == "/health":
             body = json.dumps({"ok": True, "version": "3.3", "hud_clients": len(CLIENTS), "locked": LOCKED,
-                               "estop": ESTOP, "env_found": ENV_FOUND, "ai": public_ai()}).encode()
+                               "estop": ESTOP, "remote": REMOTE["on"], "env_found": ENV_FOUND, "ai": public_ai()}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -464,24 +467,32 @@ def handle_ws_message(msg):
         mood = str(msg.get("mood", "normal"))
         MOOD = mood if mood in ("normal", "precision", "experiment", "caution", "brief", "sleepy", "curious", "bored") else "normal"
     elif kind == "lock":
-        LOCKED = bool(msg.get("on"))
+        LOCKED = msg.get("on") is True
         print(f"\n[ANIMUS]: HUD {'LOCKED' if LOCKED else 'UNLOCKED'}", flush=True)
     elif kind == "estop":
-        ESTOP = bool(msg.get("on"))
+        ESTOP = msg.get("on") is True
         print(f"\n[ANIMUS]: E-STOP {'ACTIVE' if ESTOP else 'cleared'}", flush=True)
+    elif kind == "status":
+        remote_status(msg)
+    elif kind == "remote_enable":                      # the Phone remote switch in the HUD. It starts servers, so it must not run on the event loop's thread.
+        threading.Thread(target=_remote_toggle, args=(msg.get("on") is True,), daemon=True).start()
 
 async def ws_handler(ws):
     CLIENTS.add(ws)
     print("\n[ANIMUS WS]: HUD connected.", flush=True)
     try:
         await ws.send(json.dumps({"type": "hello", "wake_word": "hey jarvis", "ai": public_ai()}))
+        await ws.send(json.dumps({"type": "remote_state", **remote_state()}))
         async for raw in ws:
             try:
                 msg = json.loads(raw)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, RecursionError):
                 continue
             if isinstance(msg, dict):
-                handle_ws_message(msg)
+                try:
+                    handle_ws_message(msg)
+                except Exception:                      # one bad message must not drop the HUD's connection
+                    log.exception("bad message from the HUD")
     except websockets.exceptions.ConnectionClosed:
         pass
     finally:
@@ -501,6 +512,295 @@ def start_ws():
         except OSError as e:
             print(f"[ANIMUS Core] Could not start the WebSocket on port {WS_PORT}: {e}")
     threading.Thread(target=run, daemon=True).start()
+
+# =====================================================================
+# 5b. PHONE REMOTE  (off until you turn it on: the "Phone remote" switch in the HUD, or start with --remote)
+# A phone on the same Wi-Fi can drive the HUD: a stop button, poses, modes, speed and grip, a touchpad for the pointer, typed commands.
+# It is a relay, not a back door:
+#   - it listens on the network only while it is on, and it makes a new secret link every time you turn it on
+#   - the phone has to send that secret within 5 seconds of connecting; 5 wrong tries lock that address out for a minute
+#   - the phone can only send the short list of messages below. It CAN stop the arm. It can NOT resume after a stop, unlock, launch programs or change keys
+#   - the HUD still checks everything it is asked: locks, the emergency stop, and the speed and grip limits all apply
+# The link is plain http on your own network, so use your home Wi-Fi or your phone's hotspot, not a public network.
+# =====================================================================
+REMOTE_HTTP_PORT, REMOTE_WS_PORT = 8001, 8766
+REMOTE_AUTH_SECONDS = 5.0                  # the phone must prove it knows the secret this fast
+REMOTE_MAX_CLIENTS = 3
+REMOTE_MAX_FAILS, REMOTE_LOCKOUT_SECONDS = 5, 60.0
+REMOTE_RATE, REMOTE_BURST = 40.0, 60.0     # messages per second, and how many may arrive at once
+REMOTE_POSES = ("fist", "open", "peace", "point", "pinch", "wave", "thumbs up", "rock", "shaka", "love", "count")
+REMOTE_MODES = ("normal", "precision", "experiment", "caution", "brief")
+REMOTE_UI = ("pinch_on", "pinch_off", "diag_open", "diag_close", "zoom_in", "zoom_out", "zoom_reset")
+# words a phone may not type: they would undo a safety stop, unlock, stop this program, or write into its memory
+REMOTE_BLOCKED_RE = re.compile(r"\b(unlock|resume|override|clear|release|shut ?down|power off|quit|exit|remember|forget|reset)\b", re.I)
+
+REMOTE = {"on": False, "token": "", "url": "", "qr": "", "http": None, "ws": None, "fails": {}}
+REMOTE_CLIENTS = set()                     # authenticated phones (only touched from the event loop thread)
+
+def lan_ips():
+    """This computer's private IPv4 addresses, best guess first. No packet is sent."""
+    ips = []
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ips.append(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.append(info[4][0])
+    except OSError:
+        pass
+    seen, out = set(), []
+    for ip in ips:
+        if ip not in seen and not ip.startswith("127.") and not ip.startswith("169.254."):
+            seen.add(ip)
+            out.append(ip)
+    return out
+
+def remote_qr(url):
+    """A QR code as an SVG data address, if the optional 'segno' package is installed. Otherwise empty: the HUD shows the link as text."""
+    try:
+        import segno
+        return segno.make(url, error="m").svg_data_uri(scale=5, border=2, dark="#06121f", light="#ffffff")
+    except Exception:
+        return ""
+
+def _locked_out(ip):
+    n, until = REMOTE["fails"].get(ip, (0, 0.0))
+    return n >= REMOTE_MAX_FAILS and time.monotonic() < until
+
+def _fail(ip):
+    n, until = REMOTE["fails"].get(ip, (0, 0.0))
+    if time.monotonic() >= until and n >= REMOTE_MAX_FAILS:
+        n = 0                                   # an old lockout has run out: start counting again
+    n += 1
+    REMOTE["fails"][ip] = (n, time.monotonic() + REMOTE_LOCKOUT_SECONDS)
+    if len(REMOTE["fails"]) > 200:              # never grow without bound
+        REMOTE["fails"].clear()
+    log.warning("remote: bad token from %s (%d)", ip, n)
+
+class RemoteHandler(http.server.BaseHTTPRequestHandler):
+    """Serves exactly one page, remote.html, and only at /r/<the secret>. Everything else is a 404."""
+    server_version = "Animus"
+    sys_version = ""
+    def _page(self, head_only=False):
+        ip = self.client_address[0]
+        parts = self.path.split("?")[0].split("/")
+        if len(parts) != 3 or parts[0] != "" or parts[1] != "r" or not REMOTE["on"]:
+            return self.send_error(404)
+        if _locked_out(ip):
+            return self.send_error(429)
+        if not hmac.compare_digest(parts[2].encode("utf-8", "ignore"), REMOTE["token"].encode()):
+            _fail(ip)
+            return self.send_error(404)
+        try:
+            body = (BASE_DIR / "remote.html").read_bytes().replace(b"__WS_PORT__", str(REMOTE_WS_PORT).encode())
+        except OSError:
+            return self.send_error(503, "remote.html is missing: put it next to animus.py")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src ws: wss:; img-src data:")
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(body)
+    def do_GET(self): self._page()
+    def do_HEAD(self): self._page(head_only=True)
+    def log_message(self, *a): pass
+
+def _remote_broadcast(payload):
+    """Send to every phone. Safe to call from any thread."""
+    if ws_loop is None or not REMOTE_CLIENTS:
+        return
+    data = json.dumps(payload)
+    async def _send():
+        await asyncio.gather(*[c.send(data) for c in list(REMOTE_CLIENTS)], return_exceptions=True)
+    asyncio.run_coroutine_threadsafe(_send(), ws_loop)
+
+def remote_state():
+    return {"on": REMOTE["on"], "url": REMOTE["url"], "qr": REMOTE["qr"], "clients": len(REMOTE_CLIENTS)}
+
+def _push_remote_state():
+    push("remote_state", **remote_state())
+
+def _clip(v, n):
+    return "".join(ch for ch in str(v) if ch.isprintable())[:n]
+
+def remote_status(msg):
+    """HUD -> phones: a small, cleaned-up status. Nothing from the HUD is passed on as it came."""
+    if not REMOTE_CLIENTS:
+        return
+    rows = []
+    for r in (msg.get("rows") or [])[:8]:
+        if isinstance(r, (list, tuple)) and len(r) >= 3:
+            rows.append([_clip(r[0], 14), _clip(r[1], 16), _clip(r[2], 6)])
+    def num(k):
+        try: return int(max(0, min(99999, float(msg.get(k) or 0))))
+        except (TypeError, ValueError): return 0
+    _remote_broadcast({"type": "status", "estop": bool(msg.get("estop")), "locked": bool(msg.get("locked")), "awake": bool(msg.get("awake")),
+                       "view": _clip(msg.get("view", ""), 12), "jarvis": _clip(msg.get("jarvis", ""), 12), "mood": _clip(msg.get("mood", ""), 14),
+                       "lat": num("lat"), "fps": num("fps"), "pinch": bool(msg.get("pinch")), "rows": rows, "say": _clip(msg.get("say", ""), 160)})
+
+def handle_remote_message(msg):
+    """One validated message from a phone. Returns a reply dict for that phone, or None."""
+    global ESTOP
+    t = msg.get("type")
+    if t == "ping":
+        return {"type": "pong", "t": msg.get("t")}
+    if t == "estop":                                   # only ever ON. Clearing a stop is done at the computer.
+        ESTOP = True
+        print("\n[ANIMUS]: E-STOP from the phone", flush=True)
+        log.warning("remote: e-stop")
+        push("estop", on=True)
+        _remote_broadcast({"type": "status", "estop": True})
+        return None
+    if t == "pose" and msg.get("name") in REMOTE_POSES:
+        push("remote_cmd", kind="pose", name=msg["name"])
+    elif t == "mode" and msg.get("name") in REMOTE_MODES:
+        push("remote_cmd", kind="mode", name=msg["name"])
+    elif t == "ui" and msg.get("action") in REMOTE_UI:
+        push("remote_cmd", kind="ui", action=msg["action"])
+    elif t == "say":
+        text = _clip(msg.get("text", ""), 200).strip()
+        if not text:
+            return None
+        if REMOTE_BLOCKED_RE.search(text):
+            return {"type": "error", "reason": "The phone cannot send that word. Do it at the computer."}
+        push("remote_cmd", kind="say", text=text)
+    elif t == "pointer":
+        def n(k):
+            try: return max(-300, min(300, int(float(msg.get(k) or 0))))
+            except (TypeError, ValueError): return 0
+        push("remote_cmd", kind="pointer", dx=n("dx"), dy=n("dy"))
+    elif t == "press" and msg.get("state") in ("down", "up", "tap"):
+        push("remote_cmd", kind="press", state=msg["state"])
+    elif t == "limits":
+        def pct(k, lo):
+            try: return max(lo, min(100, int(float(msg[k]))))
+            except (KeyError, TypeError, ValueError): return None
+        grip, speed = pct("grip", 20), pct("speed", 5)
+        if grip is not None or speed is not None:
+            push("remote_cmd", kind="limits", grip=grip, speed=speed)
+    else:
+        return {"type": "error", "reason": "not allowed"}
+    return None
+
+async def remote_ws(ws):
+    ip = ws.remote_address[0] if ws.remote_address else "?"
+    if _locked_out(ip):
+        await ws.close(1008, "locked out")
+        return
+    if len(REMOTE_CLIENTS) >= REMOTE_MAX_CLIENTS:
+        await ws.close(1013, "too many phones")
+        return
+    try:                                                # the first message has to be the secret, quickly
+        msg = json.loads(await asyncio.wait_for(ws.recv(), REMOTE_AUTH_SECONDS))
+        good = (isinstance(msg, dict) and msg.get("type") == "auth" and REMOTE["on"] and
+                hmac.compare_digest(str(msg.get("token", "")).encode("utf-8", "ignore"), REMOTE["token"].encode()))
+    except Exception:
+        good = False
+    if not good:
+        _fail(ip)
+        await ws.close(1008, "bad token")
+        return
+    REMOTE["fails"].pop(ip, None)
+    REMOTE_CLIENTS.add(ws)
+    print(f"\n[ANIMUS REMOTE]: phone connected ({ip}).", flush=True)
+    log.info("remote: phone connected %s", ip)
+    _push_remote_state()
+    tokens, last = REMOTE_BURST, time.monotonic()
+    try:
+        await ws.send(json.dumps({"type": "welcome", "estop": ESTOP, "locked": LOCKED, "poses": list(REMOTE_POSES), "modes": list(REMOTE_MODES)}))
+        async for raw in ws:
+            now = time.monotonic()
+            tokens = min(REMOTE_BURST, tokens + (now - last) * REMOTE_RATE)
+            last = now
+            if tokens < 1:                              # too fast: drop it (a stop is never dropped, see below)
+                try:
+                    if json.loads(raw).get("type") == "estop":
+                        handle_remote_message({"type": "estop"})
+                except Exception:
+                    pass
+                continue
+            tokens -= 1
+            try:
+                msg = json.loads(raw)
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(msg, dict):
+                continue
+            reply = handle_remote_message(msg)
+            if reply:
+                await ws.send(json.dumps(reply))
+    except websockets.exceptions.ConnectionClosed:
+        pass
+    finally:
+        REMOTE_CLIENTS.discard(ws)
+        print("\n[ANIMUS REMOTE]: phone disconnected.", flush=True)
+        _push_remote_state()
+
+def remote_start():
+    """Start listening for phones. Call from any thread except the event loop's own. Returns (ok, message)."""
+    if websockets is None or ws_loop is None:
+        return False, "The WebSocket part is not running."
+    if REMOTE["on"]:
+        return True, ""
+    ips = lan_ips() or ["127.0.0.1"]
+    try:
+        httpd = http.server.ThreadingHTTPServer(("0.0.0.0", REMOTE_HTTP_PORT), RemoteHandler)
+    except OSError as e:
+        return False, f"Port {REMOTE_HTTP_PORT} is busy ({e})."
+    origins = [f"http://{ip}:{REMOTE_HTTP_PORT}" for ip in ips] + [f"http://localhost:{REMOTE_HTTP_PORT}", f"http://127.0.0.1:{REMOTE_HTTP_PORT}"]
+    async def _serve():
+        return await websockets.serve(remote_ws, "0.0.0.0", REMOTE_WS_PORT, origins=origins, max_size=4096, ping_interval=15, ping_timeout=10)
+    try:
+        server = asyncio.run_coroutine_threadsafe(_serve(), ws_loop).result(8)
+    except Exception as e:
+        httpd.server_close()
+        return False, f"Could not open port {REMOTE_WS_PORT} ({e})."
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    token = secrets.token_urlsafe(6)
+    url = f"http://{ips[0]}:{REMOTE_HTTP_PORT}/r/{token}"
+    REMOTE.update(on=True, token=token, url=url, qr=remote_qr(url), http=httpd, ws=server, fails={})
+    print(f"\n[ANIMUS REMOTE]: ON. Open this on your phone (same Wi-Fi):\n    {url}", flush=True)
+    log.info("remote: on")
+    _push_remote_state()
+    return True, url
+
+def remote_stop():
+    """Stop listening and drop every phone. Call from any thread except the event loop's own."""
+    if not REMOTE["on"]:
+        return
+    REMOTE["on"] = False
+    server, httpd = REMOTE["ws"], REMOTE["http"]
+    REMOTE.update(token="", url="", qr="", http=None, ws=None)
+    async def _close():
+        server.close()
+        await asyncio.gather(*[c.close(1001, "remote off") for c in list(REMOTE_CLIENTS)], return_exceptions=True)
+        await server.wait_closed()
+    try:
+        asyncio.run_coroutine_threadsafe(_close(), ws_loop).result(8)
+    except Exception:
+        pass
+    try:
+        httpd.shutdown()
+        httpd.server_close()
+    except Exception:
+        pass
+    print("\n[ANIMUS REMOTE]: OFF.", flush=True)
+    log.info("remote: off")
+    _push_remote_state()
+
+def _remote_toggle(on):
+    ok, msg = remote_start() if on else (True, remote_stop())
+    if not ok:
+        print(f"\n[ANIMUS REMOTE]: {msg}", flush=True)
+        push("remote_state", on=False, url="", qr="", clients=0, error=str(msg))
 
 # =====================================================================
 # 6. SPEECH OUTPUT
@@ -958,6 +1258,8 @@ def main():
     load_memory()
     start_http()
     start_ws()
+    if "--remote" in args or os.environ.get("ANIMUS_REMOTE") == "1":
+        remote_start()
     print(f"[ANIMUS Core] HUD: {HUD_URL}   WS: ws://localhost:{WS_PORT}   Health: {HUD_URL.rsplit('/', 1)[0]}/health")
     log.info("started")
 
@@ -978,6 +1280,7 @@ def main():
         pass
     finally:
         print("\n[ANIMUS Core] Stopping...")
+        remote_stop()
         save_memory()
         if voice:
             voice.close()

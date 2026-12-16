@@ -91,7 +91,8 @@
        37. DEMO MODE
        38. OPERATING MODES AND FEELINGS
        39. UI MODES
-       40. SPATIAL GESTURES AND DIAGNOSTIC HUD
+       40. SPATIAL GESTURES, RADIAL MENU AND DIAGNOSTIC HUD
+       40B. PHONE REMOTE (HUD side; the relay is section 5b of animus.py)
        41. LAUNCH
 
      ===================================================================== -->
@@ -738,6 +739,24 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .gx-chip.prog{border-color:var(--accent)}
 .gx-down{transform:scale(.96);box-shadow:0 0 0 2px var(--accent)}
 .gx-x{width:auto!important;min-width:26px;padding:0 6px!important;font:600 11px/1 var(--mono)!important}
+
+.remote-pair{margin:8px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(56,189,248,.05);font-size:12.5px;display:grid;gap:6px;justify-items:start}
+.remote-pair[hidden]{display:none}
+.remote-url{font:12px/1.4 var(--mono);color:var(--accent);word-break:break-all;user-select:all;-webkit-user-select:all}
+#remote-err{color:var(--warn)}.remote-note{color:var(--dim);font-size:11.5px}
+#remote-qr{background:#fff;border-radius:8px;padding:4px}
+
+.gx-radial{position:absolute;width:0;height:0;pointer-events:none}
+.gx-radial[hidden]{display:none}
+.gx-rring{position:absolute;left:-120px;top:-120px;width:240px;height:240px;border-radius:50%;border:1px solid var(--line2);background:radial-gradient(circle,rgba(3,10,22,.9) 0 46px,rgba(3,10,22,.74) 47px);box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 30px var(--glow);transform:scale(.6);opacity:0;transition:transform .16s var(--ease),opacity .12s}
+.gx-radial.open .gx-rring{transform:none;opacity:1}
+.gx-rc{position:absolute;left:-44px;top:-44px;width:88px;height:88px;display:flex;align-items:center;justify-content:center;text-align:center;font:600 11px/1.25 var(--mono);letter-spacing:.06em;color:var(--text)}
+.gx-ri{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:1px solid var(--line2);background:rgba(16,40,63,.95);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text);transition:transform .1s,border-color .1s,background .1s;transform:scale(.9)}
+.gx-ri b{font-size:20px;line-height:1}.gx-ri span{font:600 9px/1.1 var(--mono);letter-spacing:.04em;margin-top:3px;max-width:58px;text-align:center}
+.gx-ri.sel{transform:scale(1.18);border-color:var(--accent);background:rgba(56,189,248,.28);box-shadow:0 0 18px var(--glow)}
+.gx-ri.danger{border-color:var(--danger)}.gx-ri.danger b,.gx-ri.danger span{color:var(--danger)}.gx-ri.danger.sel{background:rgba(255,77,94,.3);box-shadow:0 0 18px var(--danger)}
+.gx-rdot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);pointer-events:none}
+.gx-radial.fire .gx-ri.sel{transform:scale(1.4);opacity:0;transition:transform .2s,opacity .2s}
 </style>
 </head>
 <body>
@@ -849,6 +868,8 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           <button class="switch" id="trk-attract" type="button" aria-pressed="true" style="margin-top:6px"><span class="track"></span><span>Idle demo moves the arm</span></button>
           <button class="switch" id="trk-fast" type="button" aria-pressed="true" style="margin-top:6px"><span class="track"></span><span>Fast tracking (less smoothing, skeleton looks ahead)</span></button>
           <button class="switch" id="trk-pinch" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Pinch mode (fold four fingers down and up twice)</span></button>
+          <button class="switch" id="trk-remote" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Phone remote (shows a link to open on your phone)</span></button>
+          <div id="remote-pair" class="remote-pair" hidden><img id="remote-qr" alt="QR code for the phone link" width="150" height="150" hidden><div id="remote-url" class="remote-url"></div><div id="remote-n"></div><div id="remote-err"></div><div class="remote-note">Same Wi-Fi only. A new link every time you turn it on. A phone can stop the arm, but it cannot resume it, unlock it, or press the Bluetooth, microphone or erase buttons.</div></div>
           <p class="note">Auto speed-up lowers the quality if frames per second stay low. High accuracy and Ignore bystanders (tracks two hands) are more precise but slower.</p>
         </div>
         <div>
@@ -1794,7 +1815,12 @@ const HandGate = (() => {
   const d2 = (a, b, asp) => Math.hypot(a.x - b.x, (a.y - b.y) * asp);
   let active = null, cand = {x: 0, y: 0, n: 0}, info = {state: 'searching', hands: 0, score: 0, why: ''};
 
+  const okPt = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.z === undefined || Number.isFinite(p.z)) && p.x > -0.5 && p.x < 1.5 && p.y > -0.5 && p.y < 1.5;
   function check(lm, wl, score, asp) {
+    if (!Array.isArray(lm) || lm.length < 21) return 'incomplete hand';                  // MediaPipe always sends 21 points; anything else is a glitch and must never reach the filters
+    for (let i = 0; i < 21; i++) if (!okPt(lm[i])) return 'bad landmarks';
+    if (wl && wl.length >= 21) for (let i = 0; i < 21; i++) { const p = wl[i]; if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return 'bad landmarks'; }
+    if (!Number.isFinite(score)) score = 1;
     if (score < CFG.MIN_SCORE) return 'low confidence';
     const palm = d2(lm[0], lm[9], asp);
     if (!(palm >= CFG.MIN_PALM)) return 'too small';
@@ -1814,7 +1840,8 @@ const HandGate = (() => {
     active = null; cand.n = 0; info.state = 'searching'; info.score = 0; return null;
   }
   function select(res, asp, now) {
-    const L = res.multiHandLandmarks || [], W = res.multiHandWorldLandmarks || [], H = res.multiHandedness || [];
+    if (!res || typeof res !== 'object') return lose(now);
+    const L = Array.isArray(res.multiHandLandmarks) ? res.multiHandLandmarks : [], W = Array.isArray(res.multiHandWorldLandmarks) ? res.multiHandWorldLandmarks : [], H = Array.isArray(res.multiHandedness) ? res.multiHandedness : [];
     info.hands = L.length; info.why = '';
     const cands = [];
     L.forEach((lm, i) => {
@@ -2046,7 +2073,9 @@ let camPaused = false, camBusy = false;      // Jarvis mode switches the camera 
 const profile = () => MODE_PROFILE[moodName] || null;
 const effSlew = () => { const p = profile(); return p ? Math.min(slewDps, p.speed) : slewDps; };      // the speed limit actually in force
 const effGrip = () => { const p = profile(); return p ? Math.min(gripPct, p.grip) : gripPct; };       // the grip limit actually in force
-let sens = +store.get('sens', 5), smoothPct = +store.get('smo', 65), gripPct = +store.get('grip', 100), slewDps = +store.get('slew', 1200), gain = 1;
+// Saved numbers are checked before anything uses them: a corrupted or hand-edited browser store must never turn the speed or grip limit into NaN, zero or "no limit".
+const numIn = (v, d, lo, hi) => { if (v === null || v === undefined || String(v).trim() === '') return d; const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+let sens = numIn(store.get('sens', 5), 5, 1, 10), smoothPct = numIn(store.get('smo', 65), 65, 0, 90), gripPct = numIn(store.get('grip', 100), 100, 30, 100), slewDps = numIn(store.get('slew', 1200), 1200, 200, 1800), gain = 1;
 const smooth = {thumb:180, index:180, middle:180, ring:180, pinky:180};   // filtered output (what the arm gets)
 const raw = {...smooth};                                                  // unfiltered tracking
 const disp = {...smooth};                                                 // what the on-screen hands show (frozen during the emergency stop)
@@ -2476,6 +2505,7 @@ function setTranscriptMarked(toks, i, len) {   // highlights the wake word insid
 }
 let corePending = null;
 function setReply(text, src) {           // src: local | core | error
+  text = String(text == null ? '' : text).slice(0, 2000);      // a reply is always text, however it arrived
   clearTimeout(corePending);
   [['reply', null], ['rp2', null]].forEach(([id]) => { const e = $(id); e.hidden = false; e.dataset.src = src; e.textContent = text; });
   const lab = {local: 'Answered on this screen', core: 'From the voice core', error: 'Something went wrong'}[src];
@@ -2589,7 +2619,7 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
-const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, show diagnostics, spatial gestures off, pinch mode on, pinch easy or firm, pinch debug on, fast tracking off, enlarge diagnostics, mirror me for 20 seconds, precision mode, experiment mode, caution mode, brief mode, status, demo, sounds off, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
+const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, show diagnostics, spatial gestures off, phone remote on, pinch mode on, pinch easy or firm, pinch debug on, fast tracking off, enlarge diagnostics, mirror me for 20 seconds, precision mode, experiment mode, caution mode, brief mode, status, demo, sounds off, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
   const ga = Guard.answer(t); if (ga !== null) return ga;      // confirm / yes / cancel, while a question is waiting
@@ -2599,6 +2629,7 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/^(?:hide|close|dismiss) (?:the )?diagnostics?(?: panel| hud| window)?$/.test(t)) return SpatialHud.close() ? 'Diagnostics closed.' : 'Diagnostics are not open.';
   if (/^(?:turn |switch )?(?:spatial |pinch )(?:gestures?|controls?|hud) (on|off)$/.test(t)) { const on = /on$/.test(t); store.set('gx', on ? '1' : '0'); SpatialHud.setEnabled(on); return on ? 'Spatial gestures are on.' : 'Spatial gestures are off. Say show diagnostics to open the panel by voice.'; }
   { const m = /^pinch (?:sensitivity )?(easy|easier|normal|firm|firmer|harder)$/.exec(t); if (m) { const l = {easier: 'easy', firmer: 'firm', harder: 'firm'}[m[1]] || m[1]; SpatialHud.setSensitivity(l); store.set('gxSens', l); return 'Pinch sensitivity: ' + l + '.'; } }
+  { const m = /^(?:turn |switch )?phone remote(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !PhoneRemote.state.on; PhoneRemote.set(want); return 'Phone remote ' + (want ? 'starting. The link is in the tracking settings.' : 'off.'); } }
   { const m = /^(?:turn |switch )?pinch mode(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !SpatialHud.mode; if (!SpatialHud.enabled) return 'Spatial gestures are off. Say spatial gestures on first.'; SpatialHud.setMode(want, 'voice'); return 'Pinch mode ' + (SpatialHud.mode ? 'on' : 'off') + '.'; } }
   { const m = /^(?:turn |switch )?(?:fast tracking|less lag|low lag) (on|off)$/.exec(t); if (m) { store.set('fast', m[1] === 'on' ? '1' : '0'); HandSmooth.setProfile(m[1] === 'on' ? 'fast' : 'steady'); paintTrk(); return 'Fast tracking ' + m[1] + '. ' + (m[1] === 'on' ? 'Less smoothing, and the skeleton looks ahead.' : 'Back to the steady smoothing.'); } }
   { const m = /^(enlarge|bigger|grow|zoom in|shrink|smaller|zoom out|reset size|normal size)(?: the)?(?: diagnostics?(?: panel| hud| window)?)?$/.exec(t);
@@ -2796,13 +2827,14 @@ function connectWS() {
     toast('Voice core linked.');
   };
   ws.onclose = () => {
-    $('core-dot').classList.remove('ok'); $('core-txt').textContent = 'Voice core offline'; renderConn();
+    $('core-dot').classList.remove('ok'); $('core-txt').textContent = 'Voice core offline'; renderConn(); PhoneRemote.onState({on: false});      // the phone remote lives in the core: it is gone, and nothing it held stays held
     if (wasLinked) { wasLinked = false; coreLost = true; faceSync(); toast('Voice core disconnected. Local commands still work.'); if (corePending) setReply('The voice core disconnected before it answered.', 'error'); }
     wsRetryT = setTimeout(connectWS, 1500);
   };
-  ws.onmessage = e => { stats.msgs++; try { onCore(JSON.parse(e.data)); } catch {} };
+  ws.onmessage = e => { stats.msgs++; try { onCore(JSON.parse(e.data)); } catch (err) { console.warn('core message', err); } };
 }
 function onCore(m) {
+  if (!m || typeof m !== 'object' || typeof m.type !== 'string') return;           // anything that is not a message is ignored
   if (m.type === 'state') {
     if (m.state === 'listening' && coreState !== 'listening') flashWake();
     coreState = m.state;
@@ -2816,6 +2848,8 @@ function onCore(m) {
   else if (m.type === 'lock') { if (m.on !== locked) setLocked(m.on, false); }
   else if (m.type === 'ghost') setGhost(!!m.on);
   else if (m.type === 'hand_command') applyCommandPose(m.angles);
+  else if (m.type === 'remote_state') PhoneRemote.onState(m);      // the Phone remote (APP 40B)
+  else if (m.type === 'remote_cmd') PhoneRemote.onCmd(m);
 }
 
 /* =====================================================================
@@ -2943,7 +2977,14 @@ function emit(angles, minMs = SEND_MS, frameT0) {
 }
 // Speed limit: no finger may be commanded faster than slewDps degrees a second from where the arm was last told to be, so a bad pose,
 // a jump in tracking or the first command after a lost link eases in instead of slamming. A move the limit cut short keeps going on a timer.
+function cleanAngles(a, fallback) {       // five finite angles clamped to 0..180, or null. A bad number takes the fallback's value (the arm's last known position), or the whole thing is refused.
+  if (!a || typeof a !== 'object') return null;
+  const o = {};
+  for (const n of NAMES) { let v = +a[n]; if (!Number.isFinite(v)) v = fallback ? +fallback[n] : NaN; if (!Number.isFinite(v)) return null; o[n] = Math.max(0, Math.min(180, v)); }
+  return o;
+}
 function sendArm(goal, now, frameT0) {
+  goal = cleanAngles(goal, armPos || lastSent); if (!goal) return;
   let angles = goal, clipped = false;
   const cap = effSlew();
   if (armPos && cap < SLEW_OFF) {
@@ -2967,6 +3008,7 @@ function sendArm(goal, now, frameT0) {
 }
 function slewStep() { slewT = 0; if (slewGoal && !estop && !locked && bleChar) sendArm(slewGoal, performance.now()); }
 function applyCommandPose(angles) {
+  angles = cleanAngles(angles); if (!angles) return;                      // the voice core sent something that is not five angles
   if (estop || locked) return;
   touch();
   const go = () => runPlay([{type: 'pose', angles, dur: 900, name: 'Voice pose'}], 'Pose');
@@ -3019,9 +3061,16 @@ function setEstop(on, notify = true) {
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
-  if (on) { moodEvent('estop'); if (demoRunning && !demoShield) demoAbort(); runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); slewGoal = null; clearTimeout(slewT); bleBusy = false; bleWrite('STOP\n'); }   // firmware should halt on STOP and on a missed keepalive
+  if (on) { moodEvent('estop'); if (demoRunning && !demoShield) demoAbort(); runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); slewGoal = null; clearTimeout(slewT); sendStop(); }   // firmware should halt on STOP and on a missed keepalive
   renderState();
   if (notify) wsSend({type: 'estop', on});
+}
+let stopRetryT = 0;
+function sendStop(tries = 0) {            // a stop that the Bluetooth stack drops is tried again (at 0.12, 0.25, 0.5 and 1 s) until the arm has it or the stop is cleared
+  clearTimeout(stopRetryT);
+  if (!estop || !bleChar) return;
+  bleBusy = false;
+  bleWrite('STOP\n').then(ok => { if (!ok && estop && bleChar && tries < 4) stopRetryT = setTimeout(() => sendStop(tries + 1), [120, 250, 500, 1000][tries]); });
 }
 const IDLE_HINT = 'Show ✌, or say “Hey Animus”.';
 function setAwake(on, notify = true) {
@@ -3873,7 +3922,7 @@ const HandSmooth = (() => {
     for (let i = 0; i < n; i++) {
       const q = pts[i], a = f.p[i], d = f.d[i], vv = f.v[i], s0 = q.x, s1 = q.y, s2 = q.z || 0, o = {x: 0, y: 0, z: 0};
       for (let k = 0; k < 3; k++) {
-        const v = k === 0 ? s0 : k === 1 ? s1 : s2, prev = a[k];
+        const prev = a[k], v0 = k === 0 ? s0 : k === 1 ? s1 : s2, v = Number.isFinite(v0) ? v0 : prev;      // a bad number holds the last good one
         d[k] += ad * ((v - prev) / dt - d[k]);                                  // smoothed speed
         a[k] += al(f.minCut + f.beta * Math.abs(d[k]), dt) * (v - prev);          // the faster it moves, the less it is smoothed
         let r = a[k];
@@ -3910,6 +3959,8 @@ const AngleSmooth = (() => {
   return {
     step(n, v, t) {
       const s = st[n];
+      if (!Number.isFinite(v)) return Number.isFinite(s.out) ? s.out : 90;      // a bad reading changes nothing
+      if (!Number.isFinite(s.x) || !Number.isFinite(s.dx)) s.x = null;           // and a filter that somehow went bad starts again from the output
       if (s.x === null) { s.x = s.out = smooth[n]; s.dx = 0; s.t = t; }      // start from where the output already is: no jump
       const dt = clamp((t - s.t) / 1000, .004, .25); s.t = t;
       s.dx += al(.8, dt) * ((v - s.x) / dt - s.dx);
@@ -4293,8 +4344,8 @@ const Limits = (() => {
   const SPEEDS = [200, 300, 450, 600, 900, 1200];                 // by voice the limit never passes 1200: "no limit" stays a slider-only choice
   const near = v => SPEEDS.reduce((b, sp, i) => Math.abs(sp - v) < Math.abs(SPEEDS[b] - v) ? i : b, 0);
   function put(grip, speed) {
-    if (grip !== undefined) { gripPct = grip; store.set('grip', gripPct); }
-    if (speed !== undefined) { slewDps = speed; store.set('slew', slewDps); }
+    if (grip !== undefined) { gripPct = numIn(grip, gripPct, 30, 100); store.set('grip', gripPct); }          // same ranges as the sliders, whoever asks
+    if (speed !== undefined) { slewDps = numIn(speed, slewDps, 200, 1800); store.set('slew', slewDps); }
     $('grip').value = gripPct; $('slew').value = slewDps; applySliders();      // the sliders follow the voice
   }
   const speedText = () => slewDps >= SLEW_OFF ? 'The speed limit is off.' : 'Speed limit ' + slewDps + ' degrees a second.';
@@ -4448,6 +4499,10 @@ const Demo = (() => {
     await v.glide(g.r - 12, g.b - 12, 700); await v.hold(250); v.pinch(true); await v.hold(250);
     await v.glide(g.r + 50, g.b + 40, 800); await v.hold(300); v.pinch(false); await v.hold(500);
   }
+  async function vRadial() {                                       // thumb + middle pinch, flick up and to the right (Diagnostics: harmless), let go
+    modeOn(); const {w: W, h: H, l, t} = lay(), R = V().radial, x = l + W * 0.45, y = t + H * 0.6;
+    R.open(x, y); await w(700, false); R.move(x + 40, y - 40); await w(250, false); R.move(x + 78, y - 78); await w(900, false); R.release(); await w(700, false);
+  }
   async function vSweep() { await openHud(); await w(300, false); V().sweep(1); await w(1000, false); }
 
   function build() {
@@ -4486,9 +4541,14 @@ const Demo = (() => {
         pre: openHud, turn: {cam: true, prompt: 'Pinch the + button, or pull the corner grip.', test: () => gx('click', d => d.el && /^zoom/.test(d.el.dataset.act || '')) || gx('scale'), wait: 20000}, act: vEnlarge, cleanup: vEnd}),
       S(2, {short: 1, needs: 'live', ms: 10000, title: 'Dwell, lock, then pinch', text: 'Hold your pinch point over SELF-TEST. A ring fills in under half a second and locks the spot. Now pinch: it clicks exactly where it locked, even if your fingers drift while closing.', spot: ['.gx-panel'],
         pre: openHud, turn: {prompt: 'Hover SELF-TEST until the ring locks green, then pinch.', cam: true, test: () => gx('click', d => d.el && d.el.dataset.act === 'selftest'), wait: 20000}, act: vClick, cleanup: vEnd}),
+      S(2, {short: 1, needs: 'live', ms: 11000, title: 'Radial menu: thumb and middle finger', text: 'Touch your thumb to your MIDDLE fingertip, with your index finger held up and apart. A ring of eight actions opens around your hand: the emergency stop at the top, then diagnostics, mirror, record, show mode, Jarvis, the 2D hand, and Pinch Mode off. Flick toward one and let go to choose it. Let go in the middle to cancel.',
+        pre: async () => { modeOn(); SpatialHud.close(); await w(300, false); },
+        turn: {cam: true, prompt: 'Pinch thumb to middle finger, flick toward an item, let go (or let go in the middle to cancel).', test: () => gx('radial-open'), wait: 22000}, act: vRadial, cleanup: () => { vEnd(); try { V().radial.release(); } catch {} SpatialHud.close(); }}),
       S(2, {short: 1, needs: 'live', ms: 8000, title: 'Sweep to dismiss', text: 'Swipe an open hand sideways, fast. The panel flies off with the speed of your hand and the clean camera view returns. It works even with Pinch Mode off. Sideways only, mostly inside the frame, with a short cooldown so the end of the swipe cannot trigger anything.',
         pre: openHud, turn: {prompt: 'Swipe your open hand quickly sideways.', cam: true, test: () => gx('dismiss'), wait: 18000}, act: vSweep, cleanup: () => { vEnd(); SpatialHud.close(); }}),
-      S(2, {needs: 'live', ms: 6000, title: 'Voice and mouse work too', text: 'Say show diagnostics, hide diagnostics, pinch mode on or off, enlarge diagnostics. For testing without a camera, open the page with ?gx=mouse: click to pinch, wheel to scale, Shift and arrow keys to sweep.',
+      S(2, {ms: 10000, title: 'Your phone as a remote', text: 'Turn on Phone remote in the tracking settings (animus.py must be running). A link and a QR code appear: open it on a phone on the same Wi-Fi. The phone has a big emergency stop button, a touchpad for the pointer, poses, modes, speed and grip limits, typed commands and live status. It can stop the arm, but it cannot resume it, unlock it, or press the Bluetooth, microphone or erase buttons. The link is new every time you turn it on.', spot: ['#trk-remote'],
+        turn: {prompt: 'Optional: turn on Phone remote and open the link on your phone.', test: () => PhoneRemote.state.clients > 0, wait: 25000}, act: async () => { await w(1500); }}),
+      S(2, {needs: 'live', ms: 6000, title: 'Voice and mouse work too', text: 'Say show diagnostics, hide diagnostics, pinch mode on or off, enlarge diagnostics. For testing without a camera, open the page with ?gx=mouse: click to pinch, right button for the radial menu, wheel to scale, Shift and arrow keys to sweep.',
         turn: {prompt: 'Say or type: show diagnostics', test: () => heard(/diagnostic/), wait: 12000}, act: async () => { say('show diagnostics'); await w(2200); say('hide diagnostics'); await w(800); }, cleanup: () => SpatialHud.close()}),
 
       /* ===== JARVIS ===== */
@@ -5070,6 +5130,7 @@ setInterval(() => { paintHs(); paintFa(); paintLog(); uiTick(); }, 250); paintHs
      - pinch in empty space of the camera view: the diagnostic HUD opens there (drag it, and enlarge it by moving closer or by the corner grip or the + and - buttons)
      - pinch a button or switch: it presses (like a touchscreen: it fires when you let go, if you are still on it); pinch a slider and drag to set it
      - hold the pointer on a control until the ring fills (about 400 ms): the spot locks, and the next pinch clicks exactly there
+     - thumb and MIDDLE finger pinch: a radial menu opens around your hand. Flick toward an item and let go to choose it; let go in the middle to cancel.
      - open hand, fast sideways sweep: the HUD is flung away and the clean camera view returns (it works with Pinch Mode off, too)
 
    How it is built (read it top to bottom):
@@ -5093,7 +5154,7 @@ const SpatialHud = (() => {
     ANCHOR_LAG_MS: 70,                     // a pinch lands where the pointer was this long before the fingers closed
     OTHER_OPEN: 1,                         // a pinch needs this many of middle/ring/pinky extended (a closed fist is the emergency stop)
     EXTENDED: 1.5,                         // a finger counts as extended when its tip is this many palm lengths from the wrist
-    CUR_MIN_CUT: 1.6, CUR_BETA: 0.015,     // One-Euro filter on the pointer: steady when slow, quick when fast
+    CUR_MIN_CUT: 1.6, CUR_BETA: 0.03, CUR_DCUT: 6,   // One-Euro filter on the pointer: steady when slow, quick when fast (a quick speed estimate, so it opens up the moment you move)
     POINTER_THUMB_W: 0.15,                 // the pointer sits on the index tip, pulled this far toward the thumb tip. (The middle of the two drifts by half of the thumb's travel while you close the pinch; the index tip barely moves.)
     // --- the pointer covers the whole screen: this part of the camera picture is stretched to fill it, so the edges of the picture need not be reached
     REACH: {x: [0.12, 0.88], y: [0.10, 0.80]},
@@ -5110,6 +5171,8 @@ const SpatialHud = (() => {
     ZOOM_STEP: 1.25, GRIP_PX: 36,          // the + and - buttons; the corner grip is this big (panel pixels)
     // --- the finger flick that switches Pinch Mode (angles: 180 open .. 0 closed; "closed" needs all four fingers down, "open" all four up)
     FLICK: {CLOSED: 85, OPEN: 110, MIN_PHASE_MS: 40, MAX_PHASE_MS: 800, WINDOW_MS: 1800, OPEN_FIRST_MS: 150, COOLDOWN_MS: 1500},
+    // --- radial menu: a second pinch, thumb to MIDDLE fingertip, with the index finger held up and apart
+    RADIAL: {INDEX_UP: 1.45, SEP: 0.12, DEAD_PALM: 0.35, DEAD_MIN: 36, HYST_DEG: 9, MIN_MS: 80, MAX_ITEMS: 8},
     // --- sweep (speeds are in palm lengths per second, so they do not depend on distance)
     SWEEP: {V_MIN: 2.6, V_MAX: 40, HORIZ: 1.9, TRAVEL: 0.8, WINDOW_MS: 240, MIN_DT_MS: 60, MARGIN: 0.03, MIN_INSIDE: 17, AGE_MS: 250,
             COOLDOWN_MS: 800, REARM_V: 1.2, REARM_MS: 120, AFTER_PINCH_MS: 450, OPEN_GRACE_MS: 150},
@@ -5298,13 +5361,13 @@ const SpatialHud = (() => {
      --------------------------------------------------------------- */
   function createMachine(cfg, view, host) {
     const lay = view.lay;
-    const pinch = createPinch(cfg), sweep = createSweep(cfg.SWEEP), flick = createFlick(cfg.FLICK);
-    const fx = oneEuro(cfg.CUR_MIN_CUT, cfg.CUR_BETA), fy = oneEuro(cfg.CUR_MIN_CUT, cfg.CUR_BETA);
+    const pinch = createPinch(cfg), pinchM = createPinch(cfg), sweep = createSweep(cfg.SWEEP), flick = createFlick(cfg.FLICK);
+    const fx = oneEuro(cfg.CUR_MIN_CUT, cfg.CUR_BETA, cfg.CUR_DCUT), fy = oneEuro(cfg.CUR_MIN_CUT, cfg.CUR_BETA, cfg.CUR_DCUT), fmx = oneEuro(cfg.CUR_MIN_CUT, cfg.CUR_BETA, cfg.CUR_DCUT), fmy = oneEuro(cfg.CUR_MIN_CUT, cfg.CUR_BETA, cfg.CUR_DCUT);
     const listeners = [];
     const out = {blocksHolds: false};              // handed back to the app every frame
     let state = 'NO_HAND', modeOn = false, lastFeed = 0, blockUntil = 0, virtualUntil = 0, lastFlickCount = 0;
-    let dwell = null, lock = null, grab = null, press = null, hover = {kind: 'empty'}, probeAt = 0, probeX = -1e9, probeY = -1e9;
-    const cur = {x: 0, y: 0, palmLen: 0.2, palmPx: 120}, stable = {x: 0, y: 0};
+    let dwell = null, lock = null, grab = null, press = null, radial = null, hover = {kind: 'empty'}, probeAt = 0, probeX = -1e9, probeY = -1e9;
+    const cur = {x: 0, y: 0, palmLen: 0.2, palmPx: 120}, stable = {x: 0, y: 0}, curM = {x: 0, y: 0};      // curM: the middle of thumb and middle fingertip, the radial menu's pointer
     // short position history: where the pointer was just before the fingers closed
     const HN = 16, hT = new Float64Array(HN), hX = new Float64Array(HN), hY = new Float64Array(HN); let hi = 0, hn = 0;
     const histPush = (x, y, t) => { hT[hi] = t; hX[hi] = x; hY[hi] = y; hi = (hi + 1) % HN; if (hn < HN) hn++; };
@@ -5332,15 +5395,20 @@ const SpatialHud = (() => {
       lastFeed = now;
       const rl = rawLm || lm;
       const palmLen = Math.hypot((rl[0].x - rl[9].x) / asp, rl[0].y - rl[9].y);       // image height units
-      const ratio = dist3(P[4], P[8]) / palm3;
+      const ratio = dist3(P[4], P[8]) / palm3, ratioM = dist3(P[4], P[12]) / palm3;
       let ext = 0; for (let i = 0; i < 4; i++) if (dist3(P[0], P[TIPS4[i]]) / palm3 > cfg.FINGER_EXT[i]) ext++;
       if (modeOn) {
         // the pointer is the index tip, pulled a little toward the thumb: the thumb does most of the moving while the fingers close
         const tw = cfg.POINTER_THUMB_W, nx = lm[8].x + (lm[4].x - lm[8].x) * tw, ny = lm[8].y + (lm[4].y - lm[8].y) * tw;
         let x = lay.ox + nx * lay.dw; if (host.mirrored()) x = lay.w - x;
         const y = lay.oy + ny * lay.dh;
-        const others = extended(P, [12, 16, 20], cfg.EXTENDED);
-        step(clampN(x, 0, lay.w), clampN(y, 0, lay.h), ratio, others >= cfg.OTHER_OPEN, palmLen, palmLen * lay.dh, now);
+        const others = extended(P, [12, 16, 20], cfg.EXTENDED), R = cfg.RADIAL;
+        // two pinches share one thumb: whichever finger the thumb is clearly closer to owns it, so a thumb-to-middle pinch is never read as thumb-to-index, and the other way round
+        const idxOk = others >= cfg.OTHER_OPEN && !(ratioM + R.SEP < ratio);
+        const midOk = dist3(P[0], P[8]) / palm3 > R.INDEX_UP && ratio > ratioM + R.SEP;
+        let mx = (lm[4].x + lm[12].x) * 0.5, my = (lm[4].y + lm[12].y) * 0.5; mx = lay.ox + mx * lay.dw; if (host.mirrored()) mx = lay.w - mx; my = lay.oy + my * lay.dh;
+        step(clampN(x, 0, lay.w), clampN(y, 0, lay.h), ratio, idxOk, palmLen, palmLen * lay.dh, now);
+        stepM(mx, my, ratioM, midOk, now);                       // not clamped to the screen: the menu only looks at how far the hand moves, so it works at the edges too
       } else {
         cur.palmLen = palmLen; cur.palmPx = palmLen * lay.dh;
         if (state !== 'NO_HAND') lose(now);                       // Pinch Mode is off: nothing follows the hand
@@ -5368,10 +5436,54 @@ const SpatialHud = (() => {
       paintCursor(now);
     }
 
+    // the second pinch (thumb and middle finger): the radial menu
+    function stepM(x, y, ratioM, ok, now) {
+      curM.x = fmx.step(x, now); curM.y = fmy.step(y, now);
+      const ev = pinchM.update(ratioM, ok, now);
+      if (ev === 'start') startRadial(now); else if (ev === 'end') endRadial(now);
+      else if (radial) radialStep(now);
+    }
+    function startRadial(now) {
+      if (now < blockUntil || !(state === 'HOVER' || state === 'DWELL' || state === 'LOCKED')) return;      // not while another pinch owns the hand
+      const items = host.radialItems().slice(0, cfg.RADIAL.MAX_ITEMS);
+      if (items.length < 2) return;
+      dwell = lock = null; radial = {items, ax: curM.x, ay: curM.y, sel: -1, t0: now};
+      go('RADIAL', 'thumb + middle'); view.radialOpen(items, curM.x, curM.y); host.beep('tick'); emit('radial-open', {n: items.length});
+    }
+    function radialStep(now) {
+      if (!radial.scripted && pinchM.ratio > cfg.PINCH_FREEZE) return;      // the fingers are opening: the choice is frozen, so letting go cannot change it
+      const R = cfg.RADIAL, dx = curM.x - radial.ax, dy = curM.y - radial.ay, dist = Math.hypot(dx, dy), n = radial.items.length, sector = 2 * Math.PI / n;
+      const dead = Math.max(R.DEAD_MIN, R.DEAD_PALM * cur.palmPx);
+      let sel = radial.sel;
+      if (now - radial.t0 < R.MIN_MS) sel = -1;
+      else if (dist < dead * (radial.sel >= 0 ? 0.8 : 1)) sel = -1;       // the middle is "cancel", with a little hysteresis
+      else {
+        let ang = Math.atan2(dx, -dy); if (ang < 0) ang += 2 * Math.PI;      // 0 is straight up, clockwise
+        const cand = Math.round(ang / sector) % n;
+        if (radial.sel < 0) sel = cand;
+        else if (cand !== radial.sel) {                                      // change item only once the hand is clearly into the next sector
+          let d = Math.abs(ang - radial.sel * sector); d = Math.min(d, 2 * Math.PI - d);
+          if (d > sector / 2 + R.HYST_DEG * Math.PI / 180) sel = cand;
+        }
+      }
+      if (sel !== radial.sel) { radial.sel = sel; view.radialSelect(sel); }
+      view.radialDot(dx, dy, dead);
+    }
+    function endRadial(now) {
+      if (!radial) return;
+      const r = radial; radial = null;
+      const item = r.sel >= 0 ? r.items[r.sel] : null;
+      view.radialClose(r.sel);
+      sweep.disarm(now + cfg.SWEEP.AFTER_PINCH_MS); blockUntil = Math.max(blockUntil, now + 350);      // the thumb is still on its way off the fingers: no new pinch for a moment
+      go('HOVER', item ? 'chose ' + item.id : 'cancelled');
+      if (item) { emit('radial', {id: item.id}); host.beep('tick'); host.radialAction(item.id); } else emit('radial-cancel');
+    }
+
     function onCursor(x, y, now) {
       cur.x = x; cur.y = y; histPush(x, y, now);
       if (pinch.ratio <= cfg.PINCH_FREEZE) { stable.x = x; stable.y = y; }    // where the pointer was while the fingers were not opening: the release point
       if (state === 'NO_HAND') go('HOVER', 'hand');
+      if (state === 'RADIAL') return;
       if (state === 'HOVER' || state === 'DWELL' || state === 'LOCKED') hoverStep(now);
       else if (state === 'GRAB' || state === 'DRAG' || state === 'RESIZE' || state === 'SLIDE') holdStep();
     }
@@ -5408,7 +5520,7 @@ const SpatialHud = (() => {
 
     /* ---- pinch start / end ---- */
     function onPinchStart(now) {
-      if (now < blockUntil || state === 'FLING') return;          // the tail of a sweep, or the panel is flying away
+      if (now < blockUntil || state === 'FLING' || state === 'RADIAL') return;          // the tail of a sweep, the panel is flying away, or the radial menu owns the hand
       const a = histAt(pinch.startedAt - cfg.ANCHOR_LAG_MS);
       emit('pinch', {on: true});
       if (state === 'LOCKED' && lock) return doClick(lock.el, lock.x, lock.y);   // the lock beats where the fingers drifted to
@@ -5489,12 +5601,12 @@ const SpatialHud = (() => {
     }
 
     function blocksHolds(now) {            // the app pauses its palm / shaka hold timers while this is true
-      out.blocksHolds = pinch.down || flick.busy || now < blockUntil || sweep.speed > cfg.HOLD_BLOCK_V ||
+      out.blocksHolds = pinch.down || pinchM.down || flick.busy || state === 'RADIAL' || now < blockUntil || sweep.speed > cfg.HOLD_BLOCK_V ||
         state === 'GRAB' || state === 'DRAG' || state === 'RESIZE' || state === 'SLIDE' || state === 'PRESS' || state === 'CLICK' || state === 'FLING';
     }
 
     function paintCursor(now) {
-      if (state === 'FLING' || state === 'NO_HAND') return view.cursor(0, 0, 'hide', 0);
+      if (state === 'FLING' || state === 'NO_HAND' || state === 'RADIAL') return view.cursor(0, 0, 'hide', 0);
       if (state === 'LOCKED') return view.cursor(lock.x, lock.y, 'locked', 1);
       if (state === 'DWELL') return view.cursor(cur.x, cur.y, 'dwell', clampN((now - dwell.t0) / cfg.DWELL_MS, 0, 1));
       if (pinch.down || state === 'CLICK' || state === 'BLOCKED') return view.cursor(cur.x, cur.y, 'pinch', 1);
@@ -5506,7 +5618,8 @@ const SpatialHud = (() => {
       if (state === 'GRAB' || state === 'DRAG' || state === 'RESIZE') view.panelRelease();
       if (state === 'SLIDE' && grab) view.slideEnd(grab.el);
       if (press) { view.press(press.el, false); press = null; }
-      pinch.reset(); sweep.reset(); fx.reset(); fy.reset(); hn = 0;
+      if (radial) { radial = null; view.radialClose(-1); }
+      pinch.reset(); pinchM.reset(); sweep.reset(); fx.reset(); fy.reset(); fmx.reset(); fmy.reset(); hn = 0;
       dwell = lock = grab = null; out.blocksHolds = false;
       view.cursor(0, 0, 'hide', 0);
       if (state !== 'FLING') go('NO_HAND', 'lost');
@@ -5538,6 +5651,7 @@ const SpatialHud = (() => {
     const V = {x: 0, y: 0, down: false, k: 1, until: 0, timer: 0, gen: 0};
     function vFrame() {
       const n = host.now();
+      if (V.down && n > V.until + 1500) V.down = false;       // nobody has touched the scripted hand for 4 s (a phone died, a demo stopped): a held pinch is let go
       if (n > V.until && !pinch.down) { stopTimer(); return; }
       virtualUntil = n + 150; lastFeed = n;
       step(V.x, V.y, V.down ? 0.12 : 0.9, true, 0.2 * V.k, 0.2 * V.k * lay.dh, n);
@@ -5562,6 +5676,11 @@ const SpatialHud = (() => {
         }
       },
       async hold(ms) { vEnsure(); await sleep(ms); vEnsure(); },
+      radial: {                                                       // scripted radial menu: open at (x, y), move, release
+        open(x, y) { const n = host.now(); virtualUntil = n + 400; curM.x = x; curM.y = y; cur.palmPx = cur.palmPx || 120; if (state === 'NO_HAND') go('HOVER', 'scripted'); startRadial(n); if (radial) radial.scripted = true; },
+        move(x, y) { if (!radial) return; const n = host.now(); virtualUntil = n + 400; curM.x = x; curM.y = y; radialStep(n); },
+        release() { if (radial) endRadial(host.now()); }
+      },
       sweep(screenDir) { onSweep({dir: host.mirrored() ? -screenDir : screenDir, speed: 7}, host.now()); },
       stop() { V.gen++; V.down = false; V.k = 1; V.until = 0; },      // releases a held pinch, then the timer stops itself
       _frame: vFrame
@@ -5582,7 +5701,7 @@ const SpatialHud = (() => {
       },
       close: closePanel,
       zoom(f) { if (!view.panelOpen()) return false; view.zoom(f); emit('scale'); return true; },
-      _internals: {pinch, sweep, flick, cur, get lock() { return lock; }, get dwell() { return dwell; }, get grab() { return grab; }, get press() { return press; }}
+      _internals: {pinch, pinchM, sweep, flick, cur, curM, get radial() { return radial; }, get lock() { return lock; }, get dwell() { return dwell; }, get grab() { return grab; }, get press() { return press; }}
     };
   }
   // <<< gx-pure
@@ -5625,6 +5744,36 @@ const SpatialHud = (() => {
       if (host.reducedMotion) { setTimeout(() => r.remove(), 300); return; }
       const a = r.animate([{transform: 'translate(-50%,-50%) scale(.4)', opacity: .9}, {transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0}], {duration: 420, easing: 'cubic-bezier(.2,.7,.3,1)'});
       a.onfinish = () => r.remove();
+    }
+
+    /* ---- the radial menu: items sit on a ring around where the thumb-and-middle pinch began; the hand's movement from that point picks one ---- */
+    const RAD_R = 120, RAD_ITEM_R = 84;
+    const radEl = el('div', 'gx-radial', '<i class="gx-rring"></i><div class="gx-rc"><b></b></div><i class="gx-rdot"></i>'); radEl.hidden = true; screen.appendChild(radEl);
+    let radNodes = [], radLabels = [], radCloseT = 0;
+    function radialOpen(items, cx, cy) {
+      clearTimeout(radCloseT);
+      radEl.style.left = clampN(cx, RAD_R + 8, lay.w - RAD_R - 8) + 'px'; radEl.style.top = clampN(cy, RAD_R + 8, lay.h - RAD_R - 8) + 'px';   // the ring stays on screen; the choice depends only on how the hand moves
+      radNodes.forEach(n => n.remove()); radNodes = []; radLabels = items.map(it => it.label || it.id);
+      items.forEach((it, i) => {
+        const a = i * 2 * Math.PI / items.length, n = el('div', 'gx-ri' + (it.danger ? ' danger' : ''), '<b></b><span></span>');
+        n.children[0].textContent = it.icon || '•'; n.children[1].textContent = radLabels[i];
+        n.style.left = (Math.sin(a) * RAD_ITEM_R).toFixed(1) + 'px'; n.style.top = (-Math.cos(a) * RAD_ITEM_R).toFixed(1) + 'px'; radEl.appendChild(n); radNodes.push(n);
+      });
+      radEl.querySelector('.gx-rc b').textContent = 'Let go to cancel'; radEl.querySelector('.gx-rdot').style.transform = '';
+      radEl.classList.remove('fire', 'open'); radEl.hidden = false; void radEl.offsetWidth; radEl.classList.add('open');
+    }
+    function radialSelect(i) {
+      radNodes.forEach((n, k) => n.classList.toggle('sel', k === i));
+      radEl.querySelector('.gx-rc b').textContent = i >= 0 ? radLabels[i] : 'Let go to cancel';
+    }
+    function radialDot(dx, dy, dead) {                              // a dot shows which way the hand has gone from the start
+      const d = Math.hypot(dx, dy) || 1, k = Math.min(1, (RAD_ITEM_R * 0.75) / d);
+      radEl.querySelector('.gx-rdot').style.transform = 'translate(' + (dx * k).toFixed(1) + 'px,' + (dy * k).toFixed(1) + 'px)';
+    }
+    function radialClose(i) {
+      clearTimeout(radCloseT);
+      if (i >= 0 && radNodes[i]) { radEl.classList.add('fire'); radCloseT = setTimeout(() => { radEl.hidden = true; radEl.classList.remove('open', 'fire'); }, host.reducedMotion ? 0 : 220); }
+      else { radEl.hidden = true; radEl.classList.remove('open', 'fire'); }
     }
 
     /* ---- the Pinch Mode chip (also a button: mouse, or a pinch) ---- */
@@ -5769,7 +5918,7 @@ const SpatialHud = (() => {
     const slideEnd = t => t.dispatchEvent(new Event('change', {bubbles: true}));
 
     return {
-      lay, stage, measure, cursor, pulse, hit, rect, click, press, slide, slideEnd, build, selfTest, setChip, chipProgress, zoom,
+      lay, stage, measure, cursor, pulse, radialOpen, radialSelect, radialDot, radialClose, hit, rect, click, press, slide, slideEnd, build, selfTest, setChip, chipProgress, zoom,
       alive: t => t.isConnected && !t.disabled && !t.closest('[hidden]'),
       panelOpen: () => P.open && !P.closing, panelSpawn: spawn, panelPlace: place, panelClose: close, panelFling: fling,
       panelRelease() { place(stage.left + P.tx, stage.top + P.ty, P.ts); keepScale = P.ts; if (host.saveScale) host.saveScale(P.ts); },
@@ -5791,16 +5940,19 @@ const SpatialHud = (() => {
     // explicit marks: elements with data-gx can always be pressed. In Pinch Mode, buttons, switches and sliders of the HUD can be pressed too (host.deny keeps the risky ones out).
     (host.targets || []).forEach(id => { const e = document.getElementById(id); if (e) e.dataset.gx = ''; });
     // mouse test mode (?gx=mouse, or SpatialHud.mouse(true)): the mouse plays the hand.
-    // Press = pinch, wheel = scale (like moving the hand closer), Shift+Left/Right = sweep.
+    // Press = pinch, right button = the radial menu (hold, move, let go), wheel = scale (like moving the hand closer), Shift+Left/Right = sweep.
     let zk = 1, mouseOn = false;
     const mv = e => M.virtual.move(e.clientX, e.clientY);
-    const dn = e => { if (e.button !== 0 || e.target.closest('[data-gx]') || e.target.closest('.gx-panel') && !e.target.closest('.gx-head')) return; mv(e); M.virtual.pinch(true); };
-    const up = () => M.virtual.pinch(false);
+    const dn = e => { if (e.button === 2) { M.virtual.radial.open(e.clientX, e.clientY); return; } if (e.button !== 0 || e.target.closest('[data-gx]') || e.target.closest('.gx-panel') && !e.target.closest('.gx-head')) return; mv(e); M.virtual.pinch(true); };
+    const up = e => { if (e && e.button === 2) { M.virtual.radial.release(); return; } M.virtual.pinch(false); };
+    const rdn = e => e.preventDefault();
+    const rmv = e => M.virtual.radial.move(e.clientX, e.clientY);
     const wh = e => { if (!M.virtual.active || e.target.closest('.gx-panel')) return; e.preventDefault(); zk = clampN(zk * Math.exp(-e.deltaY * 0.001), 0.4, 3); M.virtual.zoom(zk); };
     const ky = e => { if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); M.virtual.sweep(e.key === 'ArrowRight' ? 1 : -1); } };
     api.mouse = on => {
       if (on === mouseOn) return; mouseOn = on;
       const fn = on ? 'addEventListener' : 'removeEventListener';
+      document[fn]('pointermove', rmv); document[fn]('contextmenu', rdn);
       document[fn]('pointermove', mv); document[fn]('pointerdown', dn); document[fn]('wheel', wh, {passive: false});
       window[fn]('pointerup', up); window[fn]('keydown', ky);
       if (!on) { M.virtual.stop(); zk = 1; }
@@ -5871,6 +6023,7 @@ const SpatialHud = (() => {
     get state() { return M ? M.state : 'NO_HAND'; },
     get virtual() { return M.virtual; },
     stageRect: () => ({...V.stage}),
+    get _internals() { return M && M._internals; },
     layer: () => V && V.layer, rectOf: sel => { const e = document.querySelector(sel); return e && V.rect(e); },
     // pure parts, exposed for the unit tests
     _pure: {pinchRatio, extended, oneEuro, createPinch, createSweep, createFlick, createMachine}
@@ -5920,6 +6073,29 @@ SpatialHud.init({
     jarvisArmed = true; flashWake(); Sfx.chime(); toast('Jarvis is ready.', 1800); return true;
   },
   afterDismiss: () => { touch(); },
+  // the radial menu (thumb + middle finger pinch). The stop is at the top, the easiest flick.
+  radialItems: () => [
+    {id: 'estop', icon: '⏹', label: 'E-STOP', danger: true},
+    {id: 'diag', icon: '▤', label: SpatialHud.isOpen() ? 'Hide diagnostics' : 'Diagnostics'},
+    {id: 'mirror', icon: '🖐', label: mirror ? 'Stop mirror' : 'Mirror me'},
+    {id: 'record', icon: '⏺', label: 'Record'},
+    {id: 'show', icon: '★', label: showMode ? 'End show' : 'Show mode'},
+    {id: 'jarvis', icon: '◎', label: 'Jarvis'},
+    {id: 'hand', icon: '✋', label: ghostOpen ? 'Hide 2D hand' : '2D hand'},
+    {id: 'pinchoff', icon: '⏻', label: 'Pinch mode off'}
+  ],
+  radialAction: id => {
+    try {
+      if (id === 'estop') setEstop(true);
+      else if (id === 'diag') { if (SpatialHud.isOpen()) SpatialHud.close(); else SpatialHud.open(); }
+      else if (id === 'mirror') { if (mirror) setMirror(false); else runCommand('mirror me for 20 seconds', 'typed'); }
+      else if (id === 'record') runCommand('record', 'typed');
+      else if (id === 'show') setShowMode(!showMode);
+      else if (id === 'jarvis') { if (!enterJarvis('radial')) toast('Jarvis could not start.'); }
+      else if (id === 'hand') setGhost(!ghostOpen);
+      else if (id === 'pinchoff') SpatialHud.setMode(false, 'radial');
+    } catch (e) { console.warn('radial action', id, e); toast('That did not work.'); }
+  },
   notify: msg => toast(msg, 4500),
   demoActive: () => Demo.active(),
   isTyping: t => isTyping(t),
@@ -5942,6 +6118,83 @@ SpatialHud.init({
 });
 SpatialHud.setEnabled(store.get('gx', '1') === '1');                // saved settings: the kill switch and pinch sensitivity
 SpatialHud.setSensitivity(store.get('gxSens', 'normal'));
+
+/* =====================================================================
+   APP 40B. PHONE REMOTE (HUD side)
+   animus.py relays what a phone sends (see section 5b of animus.py). This is the HUD half: it carries the commands out, shows the pairing link,
+   and sends the phone a small status every 0.6 s while a phone is connected.
+   Everything a phone asks for goes through the same doors as your own voice and hands: runCommand (so locks, the emergency stop and the limits apply),
+   or the scripted-hand pointer (so the same deny list applies: a phone cannot press Resume, Bluetooth connect, or an erase button).
+   ===================================================================== */
+const PhoneRemote = (() => {
+  const POSE_SAY = {fist: 'fist', open: 'open hand', peace: 'peace sign', point: 'point', pinch: 'pinch', wave: 'wave', 'thumbs up': 'thumbs up', rock: 'rock on', shaka: 'shaka', love: 'love sign', count: 'count to five'};
+  const MODE_SAY = {normal: 'be normal', precision: 'precision mode', experiment: 'experiment mode', caution: 'caution mode', brief: 'brief mode'};
+  const BLOCK = /\b(unlock|resume|override|clear|release|shut ?down|power off|quit|exit|remember|forget|reset)\b/i;      // the words animus.py refuses too: checked again here, in case anything reaches this point another way
+  let st = {on: false, url: '', qr: '', clients: 0, error: ''}, ptr = {x: 0, y: 0, init: false}, holdT = 0, tapT = 0, statusT = 0;
+
+  function pointer(dx, dy) {                                      // a touchpad: relative moves of the scripted hand, starting in the middle of the camera view
+    const r = SpatialHud.stageRect();
+    if (!ptr.init) { ptr.x = r.left + r.w / 2; ptr.y = r.top + r.h / 2; ptr.init = true; }
+    ptr.x = Math.max(0, Math.min(innerWidth - 1, ptr.x + dx)); ptr.y = Math.max(0, Math.min(innerHeight - 1, ptr.y + dy));
+    SpatialHud.virtual.move(ptr.x, ptr.y);
+  }
+  function press(s) {
+    const V = SpatialHud.virtual;
+    if (s === 'tap') { V.pinch(true); clearTimeout(tapT); tapT = setTimeout(() => V.pinch(false), 220); }
+    else if (s === 'down') { V.pinch(true); clearTimeout(holdT); holdT = setTimeout(() => V.pinch(false), 1500); }     // the phone repeats "down" while it is held: 1.5 s of silence lets go
+    else { clearTimeout(holdT); V.pinch(false); }
+  }
+  function release() { clearTimeout(holdT); clearTimeout(tapT); try { SpatialHud.virtual.pinch(false); } catch {} }
+  function uiAction(a) {
+    if (a === 'pinch_on') SpatialHud.setMode(true, 'phone'); else if (a === 'pinch_off') SpatialHud.setMode(false, 'phone');
+    else if (a === 'diag_open') SpatialHud.open(); else if (a === 'diag_close') SpatialHud.close();
+    else if (a === 'zoom_in') SpatialHud.zoom(1.25); else if (a === 'zoom_out') SpatialHud.zoom(0.8); else if (a === 'zoom_reset') SpatialHud.zoom(1 / (+store.get('gxScale', '1') || 1));
+  }
+  function limits(grip, speed) {                                  // the same ranges as the sliders; speed never goes past what voice may set (1200), and "off" is slider-only
+    const g = Number.isFinite(grip) ? Math.max(30, Math.min(100, Math.round(grip / 5) * 5)) : undefined;
+    const s = Number.isFinite(speed) ? Math.max(200, Math.min(1200, Math.round((200 + speed * 10) / 50) * 50)) : undefined;
+    if (g !== undefined || s !== undefined) Limits.put(g, s);
+  }
+  function onCmd(m) {
+    if (!m || typeof m !== 'object') return;
+    switch (m.kind) {
+      case 'pose': if (POSE_SAY[m.name]) runCommand(POSE_SAY[m.name], 'typed'); break;
+      case 'mode': if (MODE_SAY[m.name]) runCommand(MODE_SAY[m.name], 'typed'); break;
+      case 'say': { if (typeof m.text !== 'string') break; const t = m.text.slice(0, 200).trim(); if (t && !BLOCK.test(t)) runCommand(t, 'typed'); break; }
+      case 'pointer': pointer(Math.max(-300, Math.min(300, +m.dx || 0)), Math.max(-300, Math.min(300, +m.dy || 0))); break;
+      case 'press': if (m.state === 'tap' || m.state === 'down' || m.state === 'up') press(m.state); break;
+      case 'ui': uiAction(m.action); break;
+      case 'limits': limits(m.grip, m.speed); break;
+    }
+  }
+  function render() {
+    const sw = $('trk-remote'), box = $('remote-pair');
+    sw.setAttribute('aria-pressed', st.on ? 'true' : 'false'); box.hidden = !st.on && !st.error;
+    $('remote-url').textContent = st.on ? st.url : ''; $('remote-n').textContent = st.on ? (st.clients ? st.clients + ' phone' + (st.clients > 1 ? 's' : '') + ' connected.' : 'Waiting for a phone. Open the link on it, on the same Wi-Fi.') : '';
+    $('remote-err').textContent = st.error || '';
+    const q = $('remote-qr'); if (st.on && st.qr && /^data:image\/svg\+xml/.test(st.qr)) { if (q.src !== st.qr) q.src = st.qr; q.hidden = false; } else { q.hidden = true; q.removeAttribute('src'); }
+  }
+  function onState(m) {
+    const was = st.clients; st = {on: !!m.on, url: String(m.url || ''), qr: String(m.qr || ''), clients: +m.clients || 0, error: String(m.error || '')};
+    if (!st.on || (was > 0 && st.clients === 0)) release();       // the phone went away: nothing it was holding stays held
+    if (!st.on) ptr.init = false;
+    render(); clearInterval(statusT); statusT = 0;
+    if (st.on) statusT = setInterval(sendStatus, 600);
+  }
+  function sendStatus() {
+    if (!st.clients || !wsOpen()) return;
+    const r = $('reply');
+    wsSend({type: 'status', estop, locked, awake, view: ui.mode, jarvis: jarvisReadout()[0], mood: moodName, lat: stats.lat, fps: stats.fps, pinch: SpatialHud.mode,
+            rows: diagSnapshot().rows, say: r && !r.hidden ? r.textContent : ''});
+  }
+  function toggle() {
+    if (!wsOpen()) { toast('Start animus.py first: the phone remote runs through it.', 3500); return; }
+    wsSend({type: 'remote_enable', on: !st.on});
+  }
+  $('trk-remote').onclick = toggle;
+  function set(on) { if (st.on === on) return; toggle(); }
+  return {onState, onCmd, set, get state() { return st; }, sendStatus, release};
+})();
 
 /* =====================================================================
    APP 41. LAUNCH
@@ -5985,6 +6238,15 @@ $('start').onclick = async () => {
     }, 1000);
 
     // 4. Every tracker result: pick the hand, smooth it, read the fingers, run the gestures, drive the arm.
+    let handsErrors = 0;
+    const safeHands = res => {               // an error in one frame is caught: the filters start again clean, the arm gets nothing from that frame, and the next frame carries on
+      try { onHands(res); if (handsErrors > 0) handsErrors -= 0.02; }
+      catch (e) {
+        console.warn('tracking frame', e);
+        try { HandSmooth.reset(); AngleSmooth.reset(); HandGate.reset(); SpatialHud.lost(); resetGestures(); } catch {}
+        if (++handsErrors === 5) toast('Tracking hit repeated errors and recovered. If it keeps happening, reload the page.', 5000);
+      }
+    };
     const onHands = res => {
       if (camPaused) return;                       // a result that was still in flight when the camera went off
       // a. frame timing and statistics
@@ -6096,7 +6358,7 @@ $('start').onclick = async () => {
     // 5. Build the tracker, and rebuild it if it fails.
     const makeHands = () => {
       const h = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
-      h.setOptions(handOptions()); h.onResults(onHands); handsRef = h; HandGate.reset(); return h;
+      h.setOptions(handOptions()); h.onResults(safeHands); handsRef = h; HandGate.reset(); return h;
     };
     hands = makeHands();
     let sendFails = 0, rebuilding = false;
