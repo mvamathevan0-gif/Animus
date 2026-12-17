@@ -26,7 +26,7 @@
        12. IDLE DEMO AND TOASTS
        13. ASSISTANT SCROLLING
        14. PHONE LAYOUT
-       15. AR GHOST TWIN, PHANTOM AUDIO, OPERATOR HANDSHAKE
+       15. AR GHOST TWIN, OPERATOR HANDSHAKE
        16. UI MODES
        17. ANIMUS FACE
        18. DEMO OVERLAY
@@ -46,10 +46,9 @@
 
      PART 3. STANDALONE MODULES  (the first script block)
         1. GHOST TWIN
-        2. PHANTOM AUDIO
-        3. OPERATOR HANDSHAKE
-        4. HAND GATE
-        5. FINGER ANGLES
+        2. OPERATOR HANDSHAKE
+        3. HAND GATE
+        4. FINGER ANGLES
 
      PART 4. APPLICATION  (the second script block)
         1. CONFIG AND HELPERS
@@ -522,11 +521,11 @@ body.phone #hub{display:flex}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 /* =====================================================================
-   CSS 15. AR GHOST TWIN, PHANTOM AUDIO, OPERATOR HANDSHAKE
+   CSS 15. AR GHOST TWIN, OPERATOR HANDSHAKE
    Theme: #050505, #4285F4, #FF3344.
    ===================================================================== */
-body.nomirror #twin,body.nomirror #phantom-fx{transform:none}
-.video.hide-cam #twin,.video.hide-cam #phantom-fx,body.pm .video.twin-on #twin,body.pm #phantom-fx{opacity:0!important;visibility:hidden!important}
+body.nomirror #twin{transform:none}
+.video.hide-cam #twin,body.pm .video.twin-on #twin{opacity:0!important;visibility:hidden!important}
 body.phone .gt-legend{top:calc(env(safe-area-inset-top) + 118px);right:auto;left:12px}
 .shelf-mods{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:22px 28px;margin-top:0;padding-top:18px;border-top:1px solid var(--line);background:linear-gradient(180deg,rgba(5,5,5,.55),transparent)}
 #hub-hw .shelf-mods{grid-template-columns:1fr;gap:22px}
@@ -744,6 +743,15 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .remote-pair[hidden]{display:none}
 .remote-url{font:12px/1.4 var(--mono);color:var(--accent);word-break:break-all;user-select:all;-webkit-user-select:all}
 #remote-err{color:var(--warn)}.remote-note{color:var(--dim);font-size:11.5px}
+#link-strip{position:fixed;z-index:8500;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:min(460px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(6,14,24,.92);font-size:13.5px;pointer-events:none}
+#link-strip[hidden]{display:none}#link-strip button{pointer-events:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
+#link-strip.danger{border-color:var(--danger,#ff3344);color:#ffd6da}#link-strip.warn{border-color:var(--warn,#fbbf24);color:#ffe9a8}#link-strip.dim{color:var(--dim,#8ca0bd)}
+#phone-inbox{position:fixed;z-index:9000;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));display:grid;gap:8px}
+#phone-inbox[hidden]{display:none}
+.pn-row{position:relative;padding:12px 40px 12px 14px;border:1px solid var(--accent);border-radius:14px;background:rgba(6,14,24,.94);box-shadow:0 8px 30px rgba(0,0,0,.45);color:var(--fg,#e8f0ff)}
+.pn-meta{font:11px/1.2 var(--mono);color:var(--accent);margin-bottom:4px;letter-spacing:.04em;text-transform:uppercase}
+.pn-text{font-size:19px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.pn-x{position:absolute;top:6px;right:8px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 #remote-qr{background:#fff;border-radius:8px;padding:4px}
 
 .gx-radial{position:absolute;width:0;height:0;pointer-events:none}
@@ -837,11 +845,6 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           <p class="note">Camera behind the target skeleton (blue) and a ghost hand (crimson) driven by the servo output. Off by default.</p>
         </div>
         <div>
-          <h2>Phantom audio</h2>
-          <div id="audio-mount"></div>
-          <p class="note">Hum follows finger speed, click and ring on pinch, low pulse and red glow near max grip.</p>
-        </div>
-        <div>
           <h2>Operator handshake</h2>
           <dl class="kv"><dt>Mode</dt><dd id="hs-mode">OPERATOR</dd><dt>Torque</dt><dd id="hs-torque">100%</dd><dt>Match</dt><dd id="hs-sim">--</dd><dt>Palm</dt><dd id="hs-palm">--</dd><dt>Hand</dt><dd id="hs-track">No hand</dd></dl>
           <div class="modbtns">
@@ -869,7 +872,7 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           <button class="switch" id="trk-fast" type="button" aria-pressed="true" style="margin-top:6px"><span class="track"></span><span>Fast tracking (less smoothing, skeleton looks ahead)</span></button>
           <button class="switch" id="trk-pinch" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Pinch mode (fold four fingers down and up twice)</span></button>
           <button class="switch" id="trk-remote" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Phone remote (shows a link to open on your phone)</span></button>
-          <div id="remote-pair" class="remote-pair" hidden><img id="remote-qr" alt="QR code for the phone link" width="150" height="150" hidden><div id="remote-url" class="remote-url"></div><div id="remote-n"></div><div id="remote-err"></div><div class="remote-note">Same Wi-Fi only. A new link every time you turn it on. A phone can stop the arm, but it cannot resume it, unlock it, or press the Bluetooth, microphone or erase buttons.</div></div>
+          <div id="remote-pair" class="remote-pair" hidden><img id="remote-qr" alt="QR code for the phone link" width="150" height="150" hidden><div id="remote-url" class="remote-url"></div><div id="remote-n"></div><div id="remote-err"></div><div class="remote-note">Same Wi-Fi only. A new link every time you turn it on. The phone shows this camera and status (with how old each is), can STOP or LOCK, and can send you a typed message. It cannot resume, unlock or run anything.</div></div>
           <p class="note">Auto speed-up lowers the quality if frames per second stay low. High accuracy and Ignore bystanders (tracks two hands) are more precise but slower.</p>
         </div>
         <div>
@@ -915,6 +918,8 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
         <div id="rec-overlay" hidden><div id="rec-big">3</div><div id="rec-label">Get ready</div><div class="thin"><b id="rec-bar"></b></div></div>
       </div>
       <!-- telemetry bar -->
+      <div id="link-strip" role="status" aria-live="polite" hidden><span id="ls-txt"></span><button id="ls-btn" type="button" hidden></button></div>
+      <div id="phone-inbox" hidden aria-live="polite"></div>
       <div class="metrics" id="metrics">
         <button class="m-head" id="m-toggle" type="button" aria-expanded="false" aria-controls="m-more" title="Show details">
           <canvas id="spark" width="320" height="80" aria-label="Latency over the last 60 samples"></canvas>
@@ -926,6 +931,9 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           <div class="stat"><b id="m-lat">0</b><span>ms latency, <i id="m-src" style="font-style:normal">vision only</i></span></div>
           <div class="stat"><b id="m-p95">0</b><span>ms, 95th percentile</span></div>
           <div class="stat"><b id="m-drop">n/a</b><span>writes dropped</span></div>
+          <div class="stat"><b id="m-vis">0</b><span>ms in hands.send (inference)</span></div>
+          <div class="stat"><b id="m-cb">0</b><span>ms in our handler (main thread)</span></div>
+          <div class="stat"><b id="m-bound">--</b><span>bottleneck</span></div>
         </div>
       </div>
     </section>
@@ -1112,14 +1120,13 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 
 <script>
 /* =====================================================================
-   MODULES. Five standalone modules, written before the app code.
+   MODULES. Four standalone modules, written before the app code.
    None of them touch app globals: everything they need comes in through
    init() hooks, so they can be lifted out.
      1. GhostTwin           AR overlay: live video + target skeleton + ghost skeleton
-     2. PhantomAudio        Web Audio hum, pinch click + shockwave, grip pulse
-     3. OperatorHandshake   bone-ratio biometric -> mode / torqueScale
-     4. HandGate            decides which detection is "the hand"
-     5. FingerAngles        21 3D landmarks -> one 0..180 angle per finger
+     2. OperatorHandshake   bone-ratio biometric -> mode / torqueScale
+     3. HandGate            decides which detection is "the hand"
+     4. FingerAngles        21 3D landmarks -> one 0..180 angle per finger
    Theme: #050505 background, #4285F4 blue (target), #FF3344 crimson (ghost / load).
    ===================================================================== */
 
@@ -1292,281 +1299,7 @@ const GhostTwin = (() => {
 
 
 /* =====================================================================
-   MODULE 2. PHANTOM AUDIO
-   Hum: mean finger angular velocity -> pitch + low-pass cutoff + level.
-   Pinch (thumb tip to index tip, hysteresis): click + shockwave ring.
-   Grip near max / load (hysteresis): low pulse + crimson highlight.
-   Audio starts on the first click / key press (browser rule): call
-   PhantomAudio.unlock() from any user gesture, or just click the page.
-   ===================================================================== */
-const PhantomAudio = (() => {
-  'use strict';
-  const CFG = {
-    ENABLED_DEFAULT: true,
-    MASTER_GAIN: 0.32,
-    // hum: a soft pad (two slightly detuned voices plus a quiet octave below) that glides between notes of a pentatonic scale
-    SCALE_HZ: [130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25],   // C3 D3 E3 G3 A3 C4 D4 E4 G4 A4 C5
-    NOTE_HYST: 0.2,               // how far past the halfway point the motion must go before the note changes (stops flutter)
-    PITCH_GLIDE_S: 0.05, DETUNE: 1.004,      // short glide: notes settle quickly but still slide, not step
-    VIBRATO_HZ: 5.2, VIBRATO_CENTS: 14,     // vibrato depth grows with finger speed
-    FILTER_MIN_HZ: 500, FILTER_MAX_HZ: 3200, FILTER_Q: 0.6,
-    HUM_MAX_GAIN: 0.38,
-    VEL_FULL_DEG_S: 420,          // mean deg/s across the five fingers that counts as "full speed"
-    VEL_DEADBAND_DEG_S: 18,       // ignore tracking jitter below this
-    VEL_TAU_S: 0.12,              // smoothing of the velocity estimate
-    GLIDE_S: 0.08,                // filter / level glide time
-    REVERB_S: 1.5, REVERB_WET: 0.26,
-    // pinch: thumb-tip to index-tip distance divided by palm length
-    PINCH_ON: 0.28, PINCH_OFF: 0.46, PINCH_MIN_GAP_MS: 160,
-    CLICK_NOTES: [1046.5, 1174.7, 1318.5, 1568.0, 1760.0],   // C6 D6 E6 G6 A6: where on the screen you pinch picks the note
-    CLICK_MS: 260, CLICK_GAIN: 0.34,
-    SHOCK_MS: 520, SHOCK_MAX: 0.2,   // ring grows to this fraction of canvas height
-    // grip / load: 0 = open, 1 = fully closed (or external load 0..1)
-    GRIP_ON: 0.88, GRIP_OFF: 0.76,
-    LOAD_REPEAT_MS: 750, PULSE_GAIN: 0.55,
-    OPEN_ANGLE: 180, STALE_MS: 250,
-    BLUE: '#4285F4', CRIMSON: '#FF3344',
-    TOGGLE_LABEL: 'Phantom audio', TOGGLE_CLASS: 'switch'
-  };
-  const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
-  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-
-  // Schmitt trigger. dir 'below': on when v < on, off when v > off.  dir 'above': on when v > on, off when v < off.
-  function Hysteresis(onT, offT, dir) {
-    let s = false;
-    return {
-      get state() { return s; },
-      reset() { const was = s; s = false; return was ? 'off' : null; },
-      update(v) {
-        if (!s && (dir === 'below' ? v < onT : v > onT)) { s = true; return 'on'; }
-        if (s && (dir === 'below' ? v > offT : v < offT)) { s = false; return 'off'; }
-        return null;
-      }
-    };
-  }
-
-  let hooks = {}, host = null, fx = null, fxg = null, btn = null;
-  let ac = null, master = null, bus = null, oscA = null, oscB = null, sub = null, lfoGain = null, lp = null, humGain = null, noteIdx = 0;
-  let enabled = CFG.ENABLED_DEFAULT, raf = 0, store = null;
-  let prev = null, prevT = 0, lastChangeT = 0, velInst = 0, velSm = 0, lastStepT = 0, ext = 0;
-  const pinchH = Hysteresis(CFG.PINCH_ON, CFG.PINCH_OFF, 'below'), gripH = Hysteresis(CFG.GRIP_ON, CFG.GRIP_OFF, 'above');
-  let lastPinchT = -1e9, lastPulseT = -1e9, shocks = [], fxDirty = false, pinchPt = null, state = {vel: 0, pinch: false, grip: false, load: 0, note: 0};
-
-  /* ---- audio graph ---- */
-  function impulse(sec, decay) {          // a small soft room: low-passed noise that fades out (no hiss)
-    const n = Math.floor(ac.sampleRate * sec), buf = ac.createBuffer(2, n, ac.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = buf.getChannelData(c); let lp = 0;
-      for (let i = 0; i < n; i++) { lp += (Math.random() * 2 - 1 - lp) * 0.35; d[i] = lp * Math.pow(1 - i / n, decay); }
-    }
-    return buf;
-  }
-  function build() {
-    master = ac.createGain(); master.gain.value = enabled ? CFG.MASTER_GAIN : 0;
-    const comp = ac.createDynamicsCompressor();       // a gentle limiter so nothing ever clips
-    comp.threshold.value = -20; comp.knee.value = 24; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.25;
-    master.connect(comp); comp.connect(ac.destination);
-    bus = ac.createGain(); bus.connect(master);
-    const verb = ac.createConvolver(), wet = ac.createGain();
-    verb.buffer = impulse(CFG.REVERB_S, 3); wet.gain.value = CFG.REVERB_WET;
-    bus.connect(verb); verb.connect(wet); wet.connect(master);
-    const f0 = CFG.SCALE_HZ[0];
-    oscA = ac.createOscillator(); oscA.type = 'triangle'; oscA.frequency.value = f0;
-    oscB = ac.createOscillator(); oscB.type = 'sine'; oscB.frequency.value = f0 * CFG.DETUNE;
-    sub = ac.createOscillator(); sub.type = 'sine'; sub.frequency.value = f0 / 2;
-    const gA = ac.createGain(), gB = ac.createGain(), gS = ac.createGain(); gA.gain.value = 0.5; gB.gain.value = 0.5; gS.gain.value = 0.35;
-    lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = CFG.FILTER_Q; lp.frequency.value = CFG.FILTER_MIN_HZ;
-    humGain = ac.createGain(); humGain.gain.value = 0;
-    oscA.connect(gA); oscB.connect(gB); sub.connect(gS); gA.connect(lp); gB.connect(lp); gS.connect(lp); lp.connect(humGain); humGain.connect(bus);
-    const lfo = ac.createOscillator(); lfo.frequency.value = CFG.VIBRATO_HZ; lfoGain = ac.createGain(); lfoGain.gain.value = 0;
-    lfo.connect(lfoGain); [oscA, oscB, sub].forEach(o => lfoGain.connect(o.detune));
-    oscA.start(); oscB.start(); sub.start(); lfo.start();
-  }
-
-  function unlock() {
-    try {
-      if (!ac) {
-        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-        ac = new AC();
-        try { build(); } catch (e) { try { ac.close(); } catch {} ac = null; throw e; }   // never keep a half-built graph
-      }
-      if (ac.state === 'suspended') ac.resume().catch(() => {});
-      return true;
-    } catch (e) { console.warn('PhantomAudio unlock failed', e); return false; }
-  }
-  const live = () => ac && ac.state === 'running';
-
-  function click(x) {                      // a short glass-bell ping (FM), pitched by where on the screen you pinch
-    if (!live() || !enabled) return;
-    const t = ac.currentTime + 0.005, d = CFG.CLICK_MS / 1000, N = CFG.CLICK_NOTES;
-    const f = N[clamp(Math.floor((typeof x === 'number' ? x : 0.5) * N.length), 0, N.length - 1)];
-    const car = ac.createOscillator(), mod = ac.createOscillator(), mg = ac.createGain(), g = ac.createGain();
-    car.frequency.value = f; mod.frequency.value = f * 2;
-    mg.gain.setValueAtTime(f * 0.5, t); mg.gain.exponentialRampToValueAtTime(1, t + d * 0.6);     // the brightness fades faster than the note
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(CFG.CLICK_GAIN, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + d);
-    mod.connect(mg); mg.connect(car.frequency); car.connect(g); g.connect(bus);
-    car.start(t); mod.start(t); car.stop(t + d + 0.05); mod.stop(t + d + 0.05);
-  }
-  function thump(t, gain) {                // one soft low drum hit: a sine that drops in pitch
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.setValueAtTime(68, t); o.frequency.exponentialRampToValueAtTime(44, t + 0.18);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.34);
-  }
-  function pulse() {                       // heartbeat: lub-dub
-    if (!live() || !enabled) return;
-    const t = ac.currentTime + 0.005;
-    thump(t, CFG.PULSE_GAIN); thump(t + 0.19, CFG.PULSE_GAIN * 0.65);
-  }
-
-  /* ---- one analysis step (called every animation frame) ---- */
-  function step(now) {
-    const dtS = Math.max(0.001, (now - lastStepT) / 1000); lastStepT = now;
-    const halted = !!(hooks.isHalted && hooks.isHalted());
-    const A = hooks.getAngles ? hooks.getAngles() : null;
-    let closure = 0;
-
-    if (A) {
-      const ks = FINGERS.filter(k => typeof A[k] === 'number');
-      if (ks.length) {
-        closure = 1 - ks.reduce((s, k) => s + A[k], 0) / ks.length / CFG.OPEN_ANGLE;
-        if (!prev) { prev = {...A}; prevT = now; lastChangeT = now; }
-        else if (ks.some(k => Math.abs(A[k] - prev[k]) > 0.01)) {       // angles only change once per tracker frame
-          const dt = (now - prevT) / 1000;
-          if (dt > 0.004) velInst = ks.reduce((s, k) => s + Math.abs(A[k] - prev[k]), 0) / ks.length / dt;
-          prev = {...A}; prevT = now; lastChangeT = now;
-        } else if (now - lastChangeT > 110) velInst = 0;
-      }
-    }
-    const v = Math.max(0, velInst - CFG.VEL_DEADBAND_DEG_S);
-    velSm += (v - velSm) * (1 - Math.exp(-dtS / CFG.VEL_TAU_S));
-    const norm = Math.pow(clamp(velSm / CFG.VEL_FULL_DEG_S, 0, 1), 0.7);
-    state.vel = velSm;
-
-    if (live()) {
-      const t = ac.currentTime, pos = norm * (CFG.SCALE_HZ.length - 1);
-      if (Math.abs(pos - noteIdx) > 0.5 + CFG.NOTE_HYST) noteIdx = Math.round(pos);    // hysteresis: no flutter between two notes
-      const f = CFG.SCALE_HZ[noteIdx];
-      oscA.frequency.setTargetAtTime(f, t, CFG.PITCH_GLIDE_S); oscB.frequency.setTargetAtTime(f * CFG.DETUNE, t, CFG.PITCH_GLIDE_S); sub.frequency.setTargetAtTime(f / 2, t, CFG.PITCH_GLIDE_S);
-      lp.frequency.setTargetAtTime(CFG.FILTER_MIN_HZ * Math.pow(CFG.FILTER_MAX_HZ / CFG.FILTER_MIN_HZ, norm), t, CFG.GLIDE_S);
-      lfoGain.gain.setTargetAtTime(norm * CFG.VIBRATO_CENTS, t, 0.2);
-      humGain.gain.setTargetAtTime(halted || !enabled || document.hidden ? 0 : CFG.HUM_MAX_GAIN * Math.pow(norm, 0.9), t, CFG.GLIDE_S);
-    }
-    state.note = noteIdx;
-
-    // pinch + palm geometry from live landmarks
-    const lm = hooks.getLandmarks ? hooks.getLandmarks() : null, asp = hooks.getAspect ? hooks.getAspect() : 9 / 16;
-    let palm = null;
-    if (lm && lm.length >= 21 && enabled) {
-      const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * asp);
-      const ratio = dist(lm[4], lm[8]) / Math.max(dist(lm[0], lm[9]), 1e-4);
-      pinchPt = {x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2};
-      palm = {x: (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) / 5, y: (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) / 5, r: dist(lm[0], lm[9])};
-      const e = pinchH.update(ratio);
-      if (e === 'on' && now - lastPinchT >= CFG.PINCH_MIN_GAP_MS) { lastPinchT = now; click(pinchPt.x); shocks.push({x: pinchPt.x, y: pinchPt.y, t0: now}); }
-      state.pinch = pinchH.state;
-    } else { pinchH.reset(); state.pinch = false; }
-
-    // grip / load
-    const load = Math.max(closure, ext); state.load = load;
-    if (halted || !enabled) { gripH.reset(); }
-    else {
-      const e = gripH.update(load);
-      if (e === 'on') { lastPulseT = now; pulse(); }
-      else if (gripH.state && now - lastPulseT >= CFG.LOAD_REPEAT_MS) { lastPulseT = now; pulse(); }
-    }
-    state.grip = gripH.state;
-    if (host) host.classList.toggle('load-hot', state.grip);
-
-    drawFx(now, lm, palm);
-  }
-
-  /* ---- HUD effects on an overlay canvas (same size / CSS as the camera canvas, so coordinates line up) ---- */
-  function drawFx(now, lm, palm) {
-    if (!fx) return;
-    const src = hooks.sizeFrom;
-    if (src && (fx.width !== src.width || fx.height !== src.height)) { fx.width = src.width; fx.height = src.height; }
-    const hidden = (hooks.isHidden && hooks.isHidden()) || !enabled;
-    shocks = shocks.filter(s => now - s.t0 < CFG.SHOCK_MS);
-    if (hidden || (!shocks.length && !state.grip && !state.pinch)) { if (fxDirty) { fxg.clearRect(0, 0, fx.width, fx.height); fxDirty = false; } return; }
-    const W = fx.width, H = fx.height, k = W / 1280, g = fxg;
-    g.clearRect(0, 0, W, H); fxDirty = true;
-    shocks.forEach(s => {
-      const p = (now - s.t0) / CFG.SHOCK_MS, e = 1 - Math.pow(1 - p, 3), a = Math.pow(1 - p, 1.5), r = e * CFG.SHOCK_MAX * H;
-      g.save(); g.strokeStyle = CFG.BLUE; g.globalAlpha = a; g.lineWidth = (4 - 2.5 * p) * k; g.shadowColor = CFG.BLUE; g.shadowBlur = 16 * k;
-      g.beginPath(); g.arc(s.x * W, s.y * H, r, 0, 7); g.stroke();
-      g.globalAlpha = a * 0.6; g.lineWidth = 1.5 * k; g.beginPath(); g.arc(s.x * W, s.y * H, r * 0.62, 0, 7); g.stroke();
-      g.restore();
-    });
-    if (state.pinch && pinchPt) {                                   // held pinch: small steady ring
-      g.save(); g.strokeStyle = CFG.BLUE; g.globalAlpha = 0.9; g.lineWidth = 2.5 * k;
-      g.beginPath(); g.arc(pinchPt.x * W, pinchPt.y * H, 14 * k, 0, 7); g.stroke(); g.restore();
-    }
-    if (state.grip && palm) {                                       // near max grip: crimson glow on the palm + fingertips
-      const beat = 0.5 + 0.5 * Math.sin(now / 110), R = (palm.r * W) * (1.0 + 0.18 * beat);
-      const gr = g.createRadialGradient(palm.x * W, palm.y * H, 0, palm.x * W, palm.y * H, R);
-      gr.addColorStop(0, 'rgba(255,51,68,' + (0.38 + 0.2 * beat) + ')'); gr.addColorStop(1, 'rgba(255,51,68,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(palm.x * W, palm.y * H, R, 0, 7); g.fill();
-      g.save(); g.fillStyle = CFG.CRIMSON; g.shadowColor = CFG.CRIMSON; g.shadowBlur = 14 * k;
-      [4, 8, 12, 16, 20].forEach(i => { g.beginPath(); g.arc(lm[i].x * W, lm[i].y * H, (6 + 3 * beat) * k, 0, 7); g.fill(); });
-      g.restore();
-    }
-  }
-
-  function loop() { raf = requestAnimationFrame(loop); step(performance.now()); }
-
-  function setEnabled(v) {
-    enabled = !!v;
-    if (btn) btn.setAttribute('aria-pressed', enabled);
-    try { if (store) localStorage.setItem(store, enabled ? '1' : '0'); } catch {}
-    if (master && live()) master.gain.setTargetAtTime(enabled ? CFG.MASTER_GAIN : 0, ac.currentTime, 0.03);
-    if (enabled) unlock();
-  }
-
-  function injectCss() {
-    if (document.getElementById('pa-css')) return;
-    const s = document.createElement('style'); s.id = 'pa-css';
-    s.textContent =
-      '#phantom-fx{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none;z-index:2}' +
-      '.video.load-hot{border-color:#FF3344!important;box-shadow:0 0 0 1px rgba(255,51,68,.55),0 0 44px rgba(255,51,68,.38)!important}';
-    document.head.appendChild(s);
-  }
-
-  function init(o) {
-    hooks = o || {}; host = o.host; store = o.storageKey || null;
-    try { if (store) { const v = localStorage.getItem(store); if (v !== null) enabled = v === '1'; } } catch {}
-    injectCss();
-    if (host) {
-      fx = document.createElement('canvas'); fx.id = 'phantom-fx'; fx.width = 1280; fx.height = 720; fx.setAttribute('aria-hidden', 'true');
-      (o.after && o.after.parentNode === host) ? o.after.after(fx) : host.appendChild(fx);
-      fxg = fx.getContext('2d');
-    }
-    if (o.mount) {
-      btn = document.createElement('button'); btn.type = 'button'; btn.id = 'phantom-toggle'; btn.className = CFG.TOGGLE_CLASS;
-      btn.setAttribute('aria-pressed', enabled); btn.title = 'Hum, pinch click, grip pulse';
-      btn.innerHTML = '<span class="track"></span><span></span>'; btn.lastChild.textContent = CFG.TOGGLE_LABEL;
-      btn.onclick = () => setEnabled(!enabled);
-      o.mount.appendChild(btn);
-    }
-    // browsers only allow audio after a user gesture: start / resume on the first click or key press
-    const gesture = () => { if (!live()) unlock(); };
-    addEventListener('pointerdown', gesture, true); addEventListener('keydown', gesture, true);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state === 'suspended') ac.resume().catch(() => {}); });
-    lastStepT = performance.now();
-    if (!raf) raf = requestAnimationFrame(loop);
-  }
-
-  return {
-    CFG, init, unlock, setEnabled, isEnabled: () => enabled,
-    setLoad(x) { ext = clamp(+x || 0, 0, 1); },        // optional: real servo load / current, 0..1
-    getState: () => ({...state}),
-    _Hysteresis: Hysteresis, _step: step
-  };
-})();
-
-
-/* =====================================================================
-   MODULE 3. OPERATOR HANDSHAKE
+   MODULE 2. OPERATOR HANDSHAKE
    Scale-invariant bone-length ratios from 21 3D landmarks (each bone /
    wrist-to-middle-MCP), plus a palm / wrist geometry signature (finger
    lengths, knuckle span, fingertip spans) taken from an open flat hand at the
@@ -1792,7 +1525,7 @@ const OperatorHandshake = (() => {
 
 
 /* =====================================================================
-   MODULE 4. HAND GATE
+   MODULE 3. HAND GATE
    Sits between MediaPipe and the app. Decides which detection is "the hand":
    rejects low-confidence and non-hand-shaped detections, sticks to the hand it
    was already following (so a second hand or a bystander cannot steal the
@@ -1873,7 +1606,7 @@ const HandGate = (() => {
 
 
 /* =====================================================================
-   MODULE 5. FINGER ANGLES
+   MODULE 4. FINGER ANGLES
    Turns 21 3D landmarks into one 0..180 value per finger (180 open, 0 closed)
    for the servos.
    - Fingers: total flexion of all three joints (knuckle, middle, tip), each
@@ -2020,8 +1753,6 @@ const NAMES = ['thumb','index','middle','ring','pinky'];
 const SEND_MS = 40, KEEPALIVE_MS = 250, SLEW_OFF = 1800;      // 25 arm updates a second      // SLEW_OFF: the speed-limit slider's top stop means no limit
 const ATTRACT_MS = 30000;          // no hand + asleep this long -> idle demo
 const AUTO_SLEEP_MS = 60000;       // awake but idle this long -> sleep (0 disables)
-const FIST_ESTOP_IN_MIRROR = true; // false lets a fist close the arm while mirroring instead of e-stopping
-const SLEEP_POSE = 0;              // pose the sleep/lock animation ends in (0 closed, 180 open)
 const SLEEP_MOVES_ARM = true;      // false = animation only moves the on-screen hand
 const GHOST_ON_REQUEST = true;     // false = the 2D hand is always visible
 const PEACE_FRAMES = 3, PEACE_COOLDOWN_MS = 1500, GESTURE_BLOCK_MS = 1200;
@@ -2088,7 +1819,11 @@ let whipOn = store.get('whip', '1') === '1', guardActive = false, guardTimer = n
 const whip = {y: null, t: 0, frames: 0, cool: 0};
 let hist = []; try { const h = JSON.parse(store.get('history', '[]')); if (Array.isArray(h)) hist = h.filter(x => typeof x === 'string').slice(0, 5); } catch {}
 let histIdx = -1, histDraft = '';
-const PERF = {full: {fps: 30, w: 1280, h: 720, max: 1280}, balanced: {fps: 20, w: 960, h: 540, max: 960}, low: {fps: 12, w: 640, h: 360, max: 640}};
+// Light camera streams first: the hand model sees a small picture anyway, so 1280x720 only costs decode and copy time.
+const PERF = {full: {fps: 30, w: 640, h: 480, max: 640}, balanced: {fps: 20, w: 640, h: 480, max: 640}, low: {fps: 12, w: 480, h: 360, max: 480}};
+const NO_SPATIAL = {blocksHolds: false};     // what a skipped SpatialHud.feed() would have returned
+const DPR_CAP = 1.5;                         // canvases never render finer than this, however sharp the screen is
+const cappedDpr = () => Math.min(window.devicePixelRatio || 1, DPR_CAP);
 const mqPhone = matchMedia('(max-width:900px)');
 let layoutPref = store.get('layout', 'auto');
 { const q = new URLSearchParams(location.search).get('phone'); if (q === '1') layoutPref = 'phone'; if (q === '0') layoutPref = 'desktop'; }
@@ -2097,11 +1832,12 @@ let handsRef = null;
 // fast defaults: one hand and the light model. With two hands allowed the detector runs on every frame looking for the second hand, which is slow.
 const handOptions = () => ({maxNumHands: store.get('crowd', '0') === '1' ? 2 : 1, modelComplexity: store.get('hiacc', '0') === '1' ? 1 : 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
 let camFacing = 'user', camStream = null, torchOK = false, torchOn = false, viewMirror = true;
-let keepOn = store.get('keepon', '1') === '1', wakeLock = null, wsRetryT = null;
+let keepOn = store.get('keepon', '1') === '1', wakeLock = null, wsRetryT = null, wsTries = 0;
 const phoneActive = () => layoutPref === 'phone' || (layoutPref === 'auto' && mqPhone.matches);
-let ghostAuto = false, ghostAutoT = null, ghostBeforeShow = false;
+let ghostAuto = false, ghostAutoT = null;
 let bleWanted = false, battWarned = false, lastFrameAt = 0, gotFrame = false, camRetryAt = -1e9;   // -1e9: the first stall may be retried straight away
-const stats = {fps: 0, lat: 0, msgs: 0};
+const PERF_LOG = new URLSearchParams(location.search).get('perflog') === '1';      // open the page with ?perflog=1 to print these numbers to the console every second
+const stats = {fps: 0, lat: 0, msgs: 0, visLat: 0, cbMs: 0, gapMs: 0, bound: '--'};      // lat = result delay (what the arm sees); visLat = how long hands.send() took; cbMs = our own handler per frame; gapMs = time between sends
 const latHist = [], linkHist = [];
 let latSrc = 'VISION', lastHandAt = 0;
 const t0 = performance.now();
@@ -2204,9 +1940,10 @@ function updateMetrics() {
   $('m-lat').textContent = Math.round(last);
   $('m-p95').textContent = Math.round(p95);
   $('m-src').textContent = latSrc === 'VISION' ? 'vision only' : 'vision to Bluetooth';
+  $('m-vis').textContent = stats.visLat; $('m-cb').textContent = stats.cbMs; $('m-bound').textContent = stats.bound;
   $('m-drop').textContent = bleChar ? (linkHist.length ? Math.round(drops / linkHist.length * 100) + '%' : '0%') : 'n/a';
 }
-setInterval(() => { drawSpark(); updateMetrics(); }, 200);
+setInterval(() => { if (!document.hidden) { drawSpark(); updateMetrics(); } }, 200);
 function setMetricsOpen(on) {            // the small bar expands to show every number when pressed
   $('metrics').classList.toggle('open', on);
   $('m-toggle').setAttribute('aria-expanded', on); $('m-toggle').title = on ? 'Hide details' : 'Show details';
@@ -2400,13 +2137,13 @@ let last3 = 0;
 function loop3(t) {
   if (!need3D()) { loop3On = false; return; }
   requestAnimationFrame(loop3);
-  if (t - last3 < 30) return;               // about 30 drawings a second is plenty for the 3D hand and halves its cost
+  if (document.hidden || t - last3 < 30) return;               // about 30 drawings a second is plenty for the 3D hand; a hidden tab draws nothing
   last3 = t;
   if (!phoneActive() && !$('hand3d').classList.contains('out')) render3D($('h3d'));
   if ($('video').classList.contains('s2d') || phone3D()) render3D($('s3d'));
 }
 function ensure3D() { if (need3D() && !loop3On) { loop3On = true; requestAnimationFrame(loop3); } }
-const ro = new ResizeObserver(es => es.forEach(e => { const d = devicePixelRatio || 1, c = e.target; c.width = Math.round(e.contentRect.width * d); c.height = Math.round(e.contentRect.height * d); }));
+const ro = new ResizeObserver(es => es.forEach(e => { const d = cappedDpr(), c = e.target; c.width = Math.round(e.contentRect.width * d); c.height = Math.round(e.contentRect.height * d); }));
 ['h3d', 's3d'].forEach(id => {
   const c = $(id); ro.observe(c);
   c.addEventListener('pointerdown', e => { view3.drag = {x: e.clientX, y: e.clientY, yaw: view3.yaw, pitch: view3.pitch}; c.setPointerCapture(e.pointerId); });
@@ -2619,6 +2356,36 @@ function statusLine() {
   return `Voice core ${wsOpen() ? 'linked' : 'offline'}. Arm ${bleChar ? 'linked' + (btBatt ? ' at ' + btBatt : '') : 'not connected'}. ` +
     `Tracking ${trackingOff ? 'unavailable' : stats.fps + ' frames per second'}. Network ${isOffline() ? 'offline' : 'online'}. ${locked ? 'Locked' : awake ? 'Awake' : 'Asleep'}.`;
 }
+/* Clean slate between runs (a judge leaves, the next one starts). Stops everything that is running, closes every overlay, clears every timer and flag,
+   and returns to LIVE, asleep. It NEVER releases the emergency stop or the lock: those are safety states and only a person clears them.
+   resetToCleanState({hard: true}) also puts the grip and speed limits, the mood and the 2D hand back to their defaults. Safe to call twice. Returns what it left alone. */
+function resetToCleanState(opts = {}) {
+  const step = (name, fn) => { try { fn(); } catch (e) { console.warn('reset: ' + name, e); } };
+  const kept = []; if (estop) kept.push('emergency stop'); if (locked) kept.push('lock');
+  step('demo', () => { if (Demo.active()) Demo.stop('Reset.'); });
+  step('game', () => { if (rps.phase !== 'idle') rpsCancel(); });
+  step('recording', recCancel); step('poses', runStop);
+  step('calibration', () => { FingerAngles.cancel(); if (OperatorHandshake.getState().calibrating) OperatorHandshake.cancelCalibration(); });
+  step('attract', () => { if (attract) stopAttract(); });
+  step('gesture hud', () => { SpatialHud.virtual.stop(); SpatialHud.close(); SpatialHud.setMode(false, 'reset'); });
+  step('hub', closeHub); step('peeks', () => { clearPeeks(); applyPeek(); });
+  step('phone notes', () => PhoneRemote.clearNotes());
+  step('timers', () => { clearTimeout(mirrorT); mirrorT = 0; clearTimeout(ui.backT); ui.sleepGen++; ui.sleeping = false; slewGoal = null; clearTimeout(slewT); armedUntil = 0; });
+  step('mirror and show', () => { setMirror(false); if (showMode) setShowMode(false); });
+  step('gestures', () => { resetGestures(); gestureBlockUntil = 0; palmLatch = false; peaceArmed = true; peaceCool = 0; handSince = 0; });
+  step('smoothing', () => { HandSmooth.reset(); AngleSmooth.reset(); HandGate.reset(); });
+  step('text', () => { $('reply').hidden = true; $('rp2').hidden = true; setTranscript(IDLE_HINT); notice(''); });
+  step('awake', () => { if (!locked) setAwake(false, false); });
+  step('mode', () => { if (ui.mode !== 'LIVE') setUiMode('LIVE', 'reset'); });
+  if (opts.hard) {
+    step('limits', () => Limits.put(100, 1200)); step('mood', () => Mood.set('normal', false));
+    step('2d hand', () => setGhost(false)); step('ghost twin', () => GhostTwin.setEnabled(false));
+  }
+  step('faces', () => { faceSync(); renderState(); paintLinkStrip(); });
+  toast(kept.length ? 'Clean slate. Left alone on purpose: ' + kept.join(' and ') + '.' : 'Clean slate.', 3000);
+  return {ok: true, kept};
+}
+window.resetToCleanState = resetToCleanState;
 const HELP = 'Try: show the hand model, offline mode, show mode, record, make a fist, open hand, peace, point, pinch, wave, mirror on, show diagnostics, spatial gestures off, phone remote on, pinch mode on, pinch easy or firm, pinch debug on, fast tracking off, enlarge diagnostics, mirror me for 20 seconds, precision mode, experiment mode, caution mode, brief mode, status, demo, sounds off, lock, go to sleep, jarvis mode, show camera, emergency stop, rock, shaka, love, count to five, again, hand whip guard off, play rock paper scissors, what time is it, status, or a sum like 12 times 7. You can also ask how Animus works, like how do I wake you.';
 
 function localIntent(t) {                 // commands the screen can run itself; returns a reply or null
@@ -2629,6 +2396,7 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/^(?:hide|close|dismiss) (?:the )?diagnostics?(?: panel| hud| window)?$/.test(t)) return SpatialHud.close() ? 'Diagnostics closed.' : 'Diagnostics are not open.';
   if (/^(?:turn |switch )?(?:spatial |pinch )(?:gestures?|controls?|hud) (on|off)$/.test(t)) { const on = /on$/.test(t); store.set('gx', on ? '1' : '0'); SpatialHud.setEnabled(on); return on ? 'Spatial gestures are on.' : 'Spatial gestures are off. Say show diagnostics to open the panel by voice.'; }
   { const m = /^pinch (?:sensitivity )?(easy|easier|normal|firm|firmer|harder)$/.exec(t); if (m) { const l = {easier: 'easy', firmer: 'firm', harder: 'firm'}[m[1]] || m[1]; SpatialHud.setSensitivity(l); store.set('gxSens', l); return 'Pinch sensitivity: ' + l + '.'; } }
+  if (/^(?:clean slate|reset(?: the)? (?:hud|screen|demo|everything)|start over|new (?:run|visitor))$/.test(t)) { const r = resetToCleanState({hard: /everything/.test(t)}); return r.kept.length ? 'Clean slate. The ' + r.kept.join(' and the ') + ' stayed on, that is for a person to clear.' : 'Clean slate.'; }
   { const m = /^(?:turn |switch )?phone remote(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !PhoneRemote.state.on; PhoneRemote.set(want); return 'Phone remote ' + (want ? 'starting. The link is in the tracking settings.' : 'off.'); } }
   { const m = /^(?:turn |switch )?pinch mode(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !SpatialHud.mode; if (!SpatialHud.enabled) return 'Spatial gestures are off. Say spatial gestures on first.'; SpatialHud.setMode(want, 'voice'); return 'Pinch mode ' + (SpatialHud.mode ? 'on' : 'off') + '.'; } }
   { const m = /^(?:turn |switch )?(?:fast tracking|less lag|low lag) (on|off)$/.exec(t); if (m) { store.set('fast', m[1] === 'on' ? '1' : '0'); HandSmooth.setProfile(m[1] === 'on' ? 'fast' : 'steady'); paintTrk(); return 'Fast tracking ' + m[1] + '. ' + (m[1] === 'on' ? 'Less smoothing, and the skeleton looks ahead.' : 'Back to the steady smoothing.'); } }
@@ -2746,12 +2514,31 @@ function runCommand(raw, source = 'typed') {
 }
 function submitFrom(inp) { const q = inp.value.trim(); if (!q) return; inp.value = ''; histIdx = -1; runCommand(q, 'typed'); }
 $('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submitFrom($('cmd2')); $('jsend').onclick = () => submitFrom($('jcmd'));
+/* INPUT PRIORITY. One Escape closes ONE thing: the topmost layer, in this order. Nothing else in the app listens for Escape.
+     0. the gesture HUD: its radial menu first, then its panel (SpatialHud, a capture-phase listener of its own: it is drawn on top of everything, so it answers first)
+     1. the demo tour        2. the centre hub        3. the camera peek (Jarvis)
+     4. finger calibration   5. handshake calibration 6. a game     7. the 2D hand
+   Clicks and touches are never intercepted by any of this: a pointer press always reaches the control under it. A press only ends SLEEP. */
+const ESCAPE_LAYERS = [
+  ['demo', () => Demo.active(), () => Demo.stop()],
+  ['hub', () => $('hub').classList.contains('open'), () => closeHub()],
+  ['camera peek', () => ui.peek.has('manual'), () => setPeek('manual', false)],
+  ['finger calibration', () => FingerAngles.isCalibrating(), () => { FingerAngles.cancel(); toast('Calibration cancelled.'); }],
+  ['handshake calibration', () => OperatorHandshake.getState().calibrating, () => { OperatorHandshake.cancelCalibration(); toast('Calibration cancelled.'); }],
+  ['game', () => rps.phase !== 'idle', () => { rpsCancel(); toast('Game cancelled.'); }],
+  ['2D hand', () => ghostOpen, () => setGhost(false)],
+];
+function handleEscape() {                  // returns the name of the layer it closed, or ''
+  for (const [name, isOpen, close] of ESCAPE_LAYERS) {
+    let open = false; try { open = !!isOpen(); } catch (err) { console.warn('escape layer ' + name, err); }
+    if (open) { try { close(); } catch (err) { console.warn('escape close ' + name, err); } return name; }
+  }
+  return '';
+}
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  if (ui.peek.has('manual')) { e.preventDefault(); setPeek('manual', false); return; }
-  if (FingerAngles.isCalibrating()) { e.preventDefault(); FingerAngles.cancel(); toast('Calibration cancelled.'); return; }
-  if (rps.phase !== 'idle') { e.preventDefault(); rpsCancel(); toast('Game cancelled.'); return; }
-  if (!$('hub').classList.contains('open')) setGhost(false);     // with the hub open, Escape only closes the hub and leaves the 2D hand alone
+  if (e.key !== 'Escape' || e.repeat || e.isComposing) return;      // holding the key must not peel off one layer after another
+  if (handleEscape()) e.preventDefault();
+  else if (isTyping(e.target) && e.target.blur) e.target.blur();    // nothing to close: Escape leaves the text box
 });
 
 /* =====================================================================
@@ -2822,14 +2609,15 @@ const wsSend = o => { if (wsOpen()) ws.send(JSON.stringify(o)); };
 function connectWS() {
   ws = new WebSocket('ws://localhost:8765');
   ws.onopen = () => {
-    wasLinked = true; coreLost = false; faceSync(); $('core-dot').classList.add('ok'); $('core-txt').textContent = 'Voice core linked';
-    wsSend({type: 'lock', on: locked}); wsSend({type: 'estop', on: estop}); wsSend({type: 'mood', mood: moodName}); renderConn();
+    wasLinked = true; coreLost = false; wsTries = 0; faceSync(); $('core-dot').classList.add('ok'); $('core-txt').textContent = 'Voice core linked';
+    if (locked) wsSend({type: 'lock', on: true}); if (estop) wsSend({type: 'estop', on: true}); wsSend({type: 'mood', mood: moodName}); renderConn();      // a stop or lock that is ON is told to the core; the core's own (it may hold a stop from the phone) comes back in hello
     toast('Voice core linked.');
   };
   ws.onclose = () => {
     $('core-dot').classList.remove('ok'); $('core-txt').textContent = 'Voice core offline'; renderConn(); PhoneRemote.onState({on: false});      // the phone remote lives in the core: it is gone, and nothing it held stays held
     if (wasLinked) { wasLinked = false; coreLost = true; faceSync(); toast('Voice core disconnected. Local commands still work.'); if (corePending) setReply('The voice core disconnected before it answered.', 'error'); }
-    wsRetryT = setTimeout(connectWS, 1500);
+    coreState = 'idle'; renderState();                       // whatever the core was doing (listening, thinking, speaking) died with it: the HUD must not keep showing it
+    wsRetryT = setTimeout(connectWS, Math.min(1500 * 1.6 ** Math.min(wsTries++, 6), 10000));      // 1.5 s, 2.4 s, 3.8 s ... never slower than 10 s
   };
   ws.onmessage = e => { stats.msgs++; try { onCore(JSON.parse(e.data)); } catch (err) { console.warn('core message', err); } };
 }
@@ -2840,7 +2628,9 @@ function onCore(m) {
     coreState = m.state;
     if (m.state !== 'idle') { touch(); if (!locked && !awake) setAwake(true, false); }
     renderState();
-  } else if (m.type === 'hello' || m.type === 'ai_status') { aiStatus = m.ai || aiStatus; renderConn(); syncPhoneUI();
+  } else if (m.type === 'hello' || m.type === 'ai_status') {
+    aiStatus = m.ai || aiStatus; renderConn(); syncPhoneUI();
+    if (m.type === 'hello') { if (m.estop === true && !estop) setEstop(true, false); if (m.locked === true && !locked) setLocked(true, false); }      // a stop or lock the phone made while this page was not connected is never lost
   } else if (m.type === 'transcript') { touch(); if (performance.now() - coreSentAt > 3000) lastCoreTranscriptAt = performance.now(); setTranscript('“' + m.text + '”', true); $('reply').hidden = true; $('rp2').hidden = true; }
   else if (m.type === 'reply') { setReply(m.text, 'core'); if (coreState === 'thinking') { coreState = 'idle'; renderState(); } }
   else if (m.type === 'hud_command') runCommand(String(m.text || ''), 'voice');      // spoken to the core's microphone, but only the HUD can act on it (sleep, Jarvis, camera)
@@ -2927,6 +2717,7 @@ async function bleAttach() {
   bleChar = await (await server.getPrimaryService(NUS)).getCharacteristic(NUS_RX);
   setBt(true, bleDev.name || 'Robot hand');
   armLinkBack();
+  if (estop) sendStop();                 // the stop was pressed while the link was down: the arm hears it the moment it is back
   try {
     const b = await (await server.getPrimaryService('battery_service')).getCharacteristic('battery_level');
     const show = v => { const pct = v.getUint8(0); btBatt = pct + '%'; renderArm(); lowBatt(pct); };
@@ -2934,13 +2725,24 @@ async function bleAttach() {
     try { await b.startNotifications(); b.addEventListener('characteristicvaluechanged', e => show(e.target.value)); } catch {}
   } catch {}
 }
-async function reconnectArm() {           // after an unexpected drop: a few quiet retries
-  for (let i = 0; i < 4 && bleWanted && !bleChar; i++) {
-    await new Promise(r => setTimeout(r, 900 * (i + 1)));
-    if (!bleWanted || bleChar) return;
-    try { await bleAttach(); toast('Arm reconnected.'); return; } catch (e) { console.warn('reconnect', e); }
-  }
-  if (bleWanted && !bleChar) toast('Could not reconnect to the arm. Press Connect to pair again.', 6000);
+let reconnecting = false, bleRetryN = 0;
+async function reconnectArm() {           // after an unexpected drop: a few quiet retries, then a slow one every 10 s for about three minutes
+  if (reconnecting) return; reconnecting = true; bleRetryN = 0;
+  try {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 24 && bleWanted && !bleChar; i++) {
+      await wait(i < 4 ? 900 * (i + 1) : 10000);
+      if (!bleWanted || bleChar) return;
+      if (document.hidden) continue;                                  // a hidden tab cannot be trusted with a Bluetooth prompt: try again when it is back
+      bleRetryN = i + 1; paintLinkStrip();
+      try { await bleAttach(); toast('Arm reconnected.'); return; } catch (e) { console.warn('reconnect', e); }
+    }
+    if (bleWanted && !bleChar) toast('Could not reconnect to the arm. Press Connect to pair again.', 6000);
+  } finally { reconnecting = false; bleRetryN = 0; paintLinkStrip(); }
+}
+function onGattDown() {
+  setBt(false);
+  if (bleWanted) { armLinkLost(); toast('Arm disconnected. Trying to reconnect…'); reconnectArm(); } else toast('Arm disconnected.');
 }
 $('bt-btn').onclick = async () => {
   if (bleDev && bleDev.gatt.connected) { bleWanted = false; bleDev.gatt.disconnect(); return; }
@@ -2948,10 +2750,8 @@ $('bt-btn').onclick = async () => {
   try {
     $('bt-status').textContent = 'Pairing…';
     bleDev = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: [NUS, 'battery_service']});
-    bleDev.addEventListener('gattserverdisconnected', () => {
-      setBt(false);
-      if (bleWanted) { armLinkLost(); toast('Arm disconnected. Trying to reconnect…'); reconnectArm(); } else toast('Arm disconnected.');
-    });
+    bleDev.removeEventListener('gattserverdisconnected', onGattDown);      // the picker can hand back the same device object: one listener, so never two reconnect loops
+    bleDev.addEventListener('gattserverdisconnected', onGattDown);
     bleWanted = true; await bleAttach(); toast('Arm linked.');
   } catch (e) { console.warn(e); bleWanted = false; setBt(false); $('bt-status').textContent = 'Connection failed'; toast('Could not connect to the arm: ' + (e && e.message ? e.message : 'cancelled') + '.'); }
 };
@@ -3048,6 +2848,7 @@ function playSleepAnimation(onComplete, poses = [SLEEP_LOW, SLEEP_REST]) {
    ===================================================================== */
 function setMirror(on) {
   if (!on) { clearTimeout(mirrorT); mirrorT = 0; }
+  if (mirror === on) return;                          // already in that state: nothing to change, nothing to repaint
   if (on && (locked || estop)) { toast(locked ? 'Locked. Show ✌ to unlock first.' : 'Emergency stop is active. Press Resume first.'); return; }
   if (on && !awake) setAwake(true, false);
   mirror = on;
@@ -3061,7 +2862,11 @@ function setEstop(on, notify = true) {
   $('estop').classList.toggle('on', on);
   $('estop').setAttribute('aria-pressed', on);
   $('estop').textContent = on ? 'Resume' : 'Emergency stop';
-  if (on) { moodEvent('estop'); if (demoRunning && !demoShield) demoAbort(); runStop(); recCancel(); rpsCancel(); FingerAngles.cancel(); setMirror(false); slewGoal = null; clearTimeout(slewT); sendStop(); }   // firmware should halt on STOP and on a missed keepalive
+  if (on) {                              // every cleanup is tried on its own, and STOP is sent last whatever happened: one broken helper can never keep the arm from hearing it
+    const tryAll = (...fns) => fns.forEach(f => { try { f(); } catch (e) { console.warn('e-stop cleanup', e); } });
+    tryAll(() => moodEvent('estop'), () => { if (demoRunning && !demoShield) demoAbort(); }, runStop, recCancel, rpsCancel, () => FingerAngles.cancel(), () => setMirror(false), () => { slewGoal = null; clearTimeout(slewT); });
+    sendStop();
+  }   // firmware should halt on STOP and on a missed keepalive
   renderState();
   if (notify) wsSend({type: 'estop', on});
 }
@@ -3079,7 +2884,7 @@ function setAwake(on, notify = true) {
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
   if (on && !was) { faceGreet(); faceStartleUntil = performance.now() + 900; setTimeout(faceSync, 950); wakeStretch = !Mood.willGreet(); setTimeout(() => { wakeStretch = false; }, 8000); setTimeout(() => Mood.dayGreeting(), 2800); }      // waking: eyes pop open, then the hand stretches
-  if (!on) { setMirror(false); if (showMode) setShowMode(false); }
+  if (!on) { setMirror(false); rpsCancel(); if (showMode) setShowMode(false); }      // a game does not carry on after the arm went to sleep
   if (!on && ui.mode === 'JARVIS') setUiMode('SLEEP', 'asleep');     // the arm went to sleep (idle, lock or command): leave Jarvis
   if (on && ui.mode === 'SLEEP') setUiMode('LIVE', 'awake');
   renderState();
@@ -3117,7 +2922,7 @@ const busy = () => animating || run.playing;
 const rec = {phase: 'idle', start: 0, end: 0, dur: 5000, samples: [], timer: null};
 const rps = {phase: 'idle', timer: null, zero: 0, end: 0, robot: '', samples: [], speak: false, threw: false, score: {you: 0, me: 0, draw: 0}};   // rock paper scissors: idle | count | read | result
 let cmdSource = 'typed';
-const ui = {mode: 'LIVE', peek: new Map(), guideT: 0, backT: 0, themeRaf: 0, taskPeek: false};      // peek: reason -> auto-hide timer
+const ui = {mode: 'LIVE', peek: new Map(), guideT: 0, backT: 0, themeRaf: 0, taskPeek: false, sleeping: false, sleepGen: 0};      // sleeping/sleepGen: a sleep that is on its way, and which request owns it      // peek: reason -> auto-hide timer
 const jarvisHidesCam = () => ui.mode === 'JARVIS' && !rootEl.classList.contains('cam-peek');
 
 function mixAngles(a, b, e) { const o = {}; NAMES.forEach(n => o[n] = a[n] + (b[n] - a[n]) * e); return o; }
@@ -3274,6 +3079,8 @@ function rpsStart() {
   if (FingerAngles.isCalibrating()) return 'Finish calibrating your fingers first.';
   if (rps.phase !== 'idle') return 'The game is already running. Say cancel rock paper scissors to stop it.';
   if (estop) return 'Emergency stop is active. Resume first.';
+  if (locked) return 'The arm is locked. Show peace to unlock it first.';
+  if (camPaused) return 'The camera is off right now, so I cannot read your throw. Ask me to show the camera first.';
   if (trackingOff) return 'I need hand tracking to read your throw, and it is not running.';
   if (rec.phase !== 'idle') return 'Finish the recording first.';
   runStop();
@@ -3610,7 +3417,6 @@ function updatePm() {                     // current gesture, hold progress and 
 function openHub() { $('hub').classList.add('open'); $('hub-orb').setAttribute('aria-expanded', 'true'); syncPhoneUI(); $('hub-close').focus({preventScroll: true}); }
 function closeHub() { $('hub').classList.remove('open'); $('hub-orb').setAttribute('aria-expanded', 'false'); }
 $('hub-orb').onclick = openHub; $('hub-close').onclick = closeHub;
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) closeHub(); });
 function reconnectCore() {
   if (wsOpen()) { toast('Voice core already linked.'); return; }
   clearTimeout(wsRetryT); try { if (ws) { ws.onclose = null; ws.close(); } } catch {}
@@ -3741,15 +3547,17 @@ setInterval(() => {
    APP 26. VISION AND GESTURES
    Holds, palm, fist and peace gestures; then the first paint of the HUD.
    ===================================================================== */
-const ang3 = (a, b, c) => {
-  const v = [a.x-b.x, a.y-b.y, a.z-b.z], w = [c.x-b.x, c.y-b.y, c.z-b.z];
-  const m = Math.hypot(...v) * Math.hypot(...w);
-  return m ? Math.acos(clamp((v[0]*w[0] + v[1]*w[1] + v[2]*w[2]) / m, -1, 1)) * 180 / Math.PI : 180;
-};
-const holds = {};
+const holds = {}, holdSeen = {};
+const HOLD_GRACE_MS = 150;                   // a hold survives a blink of this long (one or two bad tracker frames); longer than that and it starts over
+const FLICK_REARM_GAP_MS = 250, FLICK_SETTLE_MS = 450;      // after the hand was gone this long, the Pinch Mode flick ignores it until it has been steady for this long
+let handSince = 0;
 function hold(key, active, ms, done) {    // returns 0..1 progress, fires done() at 1
-  if (!active) { holds[key] = null; return 0; }
   const now = performance.now();
+  if (!active) {
+    if (holds[key] != null && now - (holdSeen[key] || 0) <= HOLD_GRACE_MS) return Math.min(0.999, (now - holds[key]) / ms);      // never completes while inactive
+    holds[key] = null; return 0;
+  }
+  holdSeen[key] = now;
   holds[key] ??= now;
   const p = (now - holds[key]) / ms;
   if (p >= 1) { holds[key] = null; done(); return 1; }
@@ -3772,18 +3580,15 @@ setWake(SR ? 'off' : 'unsupported');
 
 /* =====================================================================
    APP 27. MODULE WIRING
-   Ghost twin, phantom audio and operator handshake.
+   Ghost twin and operator handshake.
    ===================================================================== */
 const HandFeed = {lm: null, t: 0};                                   // latest MediaPipe landmarks, shared by the three modules
 const liveLm = () => performance.now() - HandFeed.t < 250 ? HandFeed.lm : null;
 const outAngles = () => limitGrip(OperatorHandshake.scaleAngles(disp));   // what the arm is told: after the torque scale and the grip limit (frozen during e-stop)
-const vidAspect = () => { const v = $('webcam'); return v.videoWidth ? v.videoHeight / v.videoWidth : 9 / 16; };
 const modHidden = () => $('video').classList.contains('hide-cam') || document.body.classList.contains('pm');
 
 GhostTwin.init({host: $('video'), after: $('out'), video: $('webcam'), mount: $('twin-mount'), sizeFrom: $('out'),
   getLandmarks: liveLm, getAngles: outAngles, isHidden: modHidden});
-PhantomAudio.init({host: $('video'), after: $('out'), mount: $('audio-mount'), sizeFrom: $('out'), storageKey: 'animus.phantom',
-  getLandmarks: liveLm, getAngles: outAngles, getAspect: vidAspect, isHalted: () => estop || locked, isHidden: modHidden});
 
 const HS_MSG = {'cal-start': 'Calibrating: hold your hand open and flat, about an arm\'s length from the camera.',
   'cal-failed:timeout': 'Calibration timed out. Keep your hand in view and try again.', 'cal-failed:unstable': 'Hand was too unsteady. Try calibrating again.',
@@ -4546,7 +4351,7 @@ const Demo = (() => {
         turn: {cam: true, prompt: 'Pinch thumb to middle finger, flick toward an item, let go (or let go in the middle to cancel).', test: () => gx('radial-open'), wait: 22000}, act: vRadial, cleanup: () => { vEnd(); try { V().radial.release(); } catch {} SpatialHud.close(); }}),
       S(2, {short: 1, needs: 'live', ms: 8000, title: 'Sweep to dismiss', text: 'Swipe an open hand sideways, fast. The panel flies off with the speed of your hand and the clean camera view returns. It works even with Pinch Mode off. Sideways only, mostly inside the frame, with a short cooldown so the end of the swipe cannot trigger anything.',
         pre: openHud, turn: {prompt: 'Swipe your open hand quickly sideways.', cam: true, test: () => gx('dismiss'), wait: 18000}, act: vSweep, cleanup: () => { vEnd(); SpatialHud.close(); }}),
-      S(2, {ms: 10000, title: 'Your phone as a remote', text: 'Turn on Phone remote in the tracking settings (animus.py must be running). A link and a QR code appear: open it on a phone on the same Wi-Fi. The phone has a big emergency stop button, a touchpad for the pointer, poses, modes, speed and grip limits, typed commands and live status. It can stop the arm, but it cannot resume it, unlock it, or press the Bluetooth, microphone or erase buttons. The link is new every time you turn it on.', spot: ['#trk-remote'],
+      S(2, {ms: 10000, title: 'Your phone as a remote', text: 'Turn on Phone remote in the tracking settings (animus.py must be running). A link and a QR code appear: open it on a phone on the same Wi-Fi. The phone shows the camera feed and the arm status, each with how old it is, and has a big STOP button and a LOCK button. A message typed on the phone pops up on this screen. It cannot resume, unlock or run anything.', spot: ['#trk-remote'],
         turn: {prompt: 'Optional: turn on Phone remote and open the link on your phone.', test: () => PhoneRemote.state.clients > 0, wait: 25000}, act: async () => { await w(1500); }}),
       S(2, {needs: 'live', ms: 6000, title: 'Voice and mouse work too', text: 'Say show diagnostics, hide diagnostics, pinch mode on or off, enlarge diagnostics. For testing without a camera, open the page with ?gx=mouse: click to pinch, right button for the radial menu, wheel to scale, Shift and arrow keys to sweep.',
         turn: {prompt: 'Say or type: show diagnostics', test: () => heard(/diagnostic/), wait: 12000}, act: async () => { say('show diagnostics'); await w(2200); say('hide diagnostics'); await w(800); }, cleanup: () => SpatialHud.close()}),
@@ -4622,9 +4427,9 @@ const Demo = (() => {
       /* ===== VIEWS AND POWER ===== */
       S(8, {needs: 'live', ms: 9000, title: '2D hand, 3D hand and offline mode', text: 'The 2D hand shows what the arm is told. Offline mode swaps in a live 3D hand and works with no network.',
         act: async () => { say('offline mode'); await w(3500); say('offline mode off'); await w(1500); }, cleanup: () => { if (offlineForced) setOffline(false); }}),
-      S(8, {needs: 'live', ms: 9000, title: 'AR ghost twin and phantom audio', text: 'The ghost twin draws the arm\'s output over your camera view. Phantom audio hums with finger speed, clicks on a pinch and pulses near full grip.',
-        act: async () => { GhostTwin.setEnabled(true); PhantomAudio.unlock(); PhantomAudio.setEnabled(true); await w(5000); }, cleanup: () => { GhostTwin.setEnabled(saved ? saved.ghost : false); PhantomAudio.setEnabled(saved ? saved.phantom : false); }}),
-      S(8, {needs: 'live', ms: 7000, title: 'Low-power mode', text: 'Drops the camera to 640 pixels and 12 frames per second. It also steps down by itself if tracking falls behind.',
+      S(8, {needs: 'live', ms: 9000, title: 'AR ghost twin', text: 'The ghost twin draws the arm\'s output over your camera view.',
+        act: async () => { GhostTwin.setEnabled(true); await w(5000); }, cleanup: () => { GhostTwin.setEnabled(saved ? saved.ghost : false); }}),
+      S(8, {needs: 'live', ms: 7000, title: 'Low-power mode', text: 'Drops the camera to 480 by 360 pixels and 12 frames per second. It also steps down by itself if tracking falls behind.',
         act: async () => { setPerf('low'); await w(3500); }, cleanup: () => { if (saved) setPerf(saved.perf); }}),
       S(8, {needs: 'live', ms: 7000, title: 'Idle demo', text: 'Leave it alone and it starts an idle show that breathes the hand slowly. Show a hand to take control back.',
         act: async () => { startAttract(); await w(4200); stopAttract(); }, cleanup: () => { if (attract) stopAttract(); }}),
@@ -4674,7 +4479,7 @@ const Demo = (() => {
     if (ownLink) { armLinkBack(); ownLink = false; }
     if (mirror) setMirror(false); if (showMode && !saved.showMode) setShowMode(false); if (offlineForced && !saved.offline) setOffline(false);
     if (rps.phase !== 'idle') rpsCancel(); if (attract) stopAttract();
-    GhostTwin.setEnabled(saved.ghost); PhantomAudio.setEnabled(saved.phantom); if (perf !== saved.perf) setPerf(saved.perf);
+    GhostTwin.setEnabled(saved.ghost); if (perf !== saved.perf) setPerf(saved.perf);
     core('idle');
     Mood.restore(saved.mood); Limits.put(saved.grip, saved.slew);
     store.set('persona', saved.persona); store.set('sfx', saved.sfx); store.set('lastDay', saved.lastDay);
@@ -4686,7 +4491,7 @@ const Demo = (() => {
     if (demoRunning) return;
     short = kind === 'short';
     saved = {mood: Mood.snapshot(), grip: gripPct, slew: slewDps, persona: store.get('persona', '1'), sfx: store.get('sfx', '1'), lastDay: store.get('lastDay', ''), mode: ui.mode,
-      ghost: GhostTwin.isOn(), phantom: PhantomAudio.isEnabled(), perf, showMode, offline: offlineForced, pinchMode: SpatialHud.mode};
+      ghost: GhostTwin.isOn(), perf, showMode, offline: offlineForced, pinchMode: SpatialHud.mode};
     demoRunning = true; Mood.markGreeted(); paused = false; req = null; cmdLog.length = 0; evLog.length = 0;
     unsub = SpatialHud.on((type, d) => { evLog.push({type, d}); if (evLog.length > 60) evLog.shift(); });
     const t = ++token, steps = build().filter(st => !short || st.short);
@@ -4729,7 +4534,7 @@ const Demo = (() => {
   $('demo-stop').onclick = () => stop();
   addEventListener('keydown', e => {
     if (!demoRunning || isTyping(e.target)) return;
-    if (e.key === 'Escape') stop(); else if (e.key === 'ArrowRight') req = 'next'; else if (e.key === 'ArrowLeft') req = 'back'; else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
+    if (e.key === 'ArrowRight') req = 'next'; else if (e.key === 'ArrowLeft') req = 'back'; else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
   });
   function handle(t) {                                            // the tour's own phrases; null when it is not one
     const m = START.exec(t);
@@ -5061,7 +4866,7 @@ function setUiMode(next, why = '') {
   if (next === 'JARVIS') { moveFingers(true); guideHide(true); syncJText(); }
   else if (prev === 'JARVIS') { clearPeeks(); ui.backT = setTimeout(() => { moveFingers(false); guideHide(false); }, 750); }      // guide and Fingers panel return together: one layout shift, after the stage has faded
   applyPeek(); paintChip(); themeFollow(THEME_RGB[next], ms, steps); faceSync();      // applyPeek() runs updateLayout() itself
-  if (typeof syncPhoneUI === 'function') syncPhoneUI();
+  syncPhoneUI();
 }
 function wakeAtStart(hit) {                            // the wake word must open the utterance
   const w = hit.toks[0] ? hit.toks[0].toLowerCase().replace(/[^a-z]/g, '') : '';
@@ -5069,7 +4874,8 @@ function wakeAtStart(hit) {                            // the wake word must ope
 }
 function enterJarvis(why) {
   if (locked) { toast('Locked. Show ✌ to unlock.'); return false; }
-  if (ui.mode === 'JARVIS') return true;
+  if (ui.sleeping) { ui.sleepGen++; ui.sleeping = false; }      // a sleep that is still on its way is cancelled: the last request wins
+  if (ui.mode === 'JARVIS') return true;                         // asking twice changes nothing
   if (showMode) setShowMode(false);
   if (!awake) setAwake(true, false);                   // Jarvis means awake
   if (mirror) setMirror(false);                        // Jarvis moves the hand, so the arm no longer follows yours
@@ -5078,9 +4884,11 @@ function enterJarvis(why) {
   return true;
 }
 function goToSleep(why) {
-  if (ui.mode === 'SLEEP' && !awake) return;
-  const done = () => { setAwake(false); setUiMode('SLEEP', why); };      // acknowledged on screen (and aloud for voice), the pose settles, then the green fades out
+  if ((ui.mode === 'SLEEP' && !awake) || ui.sleeping) return;      // already asleep, or already on its way: asking twice does nothing
+  const gen = ++ui.sleepGen; ui.sleeping = true;
+  const done = () => { if (gen !== ui.sleepGen || !ui.sleeping) return; ui.sleeping = false; setAwake(false); setUiMode('SLEEP', why); };      // acknowledged on screen (and aloud for voice), the pose settles, then the green fades out
   if (animating) setTimeout(done, 900); else playSleepAnimation(done);
+  setTimeout(done, 4000);              // if the animation never reports back, the request still finishes (done ignores a second call)
 }
 /* --- on-demand camera: a temporary reveal inside Jarvis mode --- */
 function applyPeek() {
@@ -5121,7 +4929,26 @@ addEventListener('keydown', e => {
 }, true);
 rootEl.dataset.ui = ui.mode; paintChip();
 
-setInterval(() => { paintHs(); paintFa(); paintLog(); uiTick(); }, 250); paintHs(); paintFa(); paintLog();
+/* A bug in one painter must never stop the others, or the HUD would freeze half-drawn: every repeating job runs under its own guard. */
+const safely = (name, fn) => { try { fn(); } catch (e) { console.warn('[' + name + ']', e); } };
+setInterval(() => { safely('hs', paintHs); safely('fa', paintFa); safely('log', paintLog); safely('ui', uiTick); safely('strip', paintLinkStrip); }, 250); paintHs(); paintFa(); paintLog();
+let lastErrToast = 0;
+addEventListener('error', () => { if (performance.now() - lastErrToast > 8000) { lastErrToast = performance.now(); toast('Something went wrong in the background. The HUD keeps running.', 3500); } });
+addEventListener('unhandledrejection', e => { console.warn('unhandled', e.reason); if (performance.now() - lastErrToast > 8000) { lastErrToast = performance.now(); toast('A background task failed. The HUD keeps running.', 3500); } });
+
+/* One line that says the most important thing that is wrong, with a way out where there is one. Never blocks a click, never needs a page reload. */
+function paintLinkStrip() {
+  const bar = $('link-strip'); if (!bar) return;
+  const now = performance.now(); let txt = '', cls = '', act = null, label = '';
+  if (estop) { txt = 'EMERGENCY STOP is on. Nothing will move.'; cls = 'danger'; act = () => setEstop(false); label = 'Resume'; }
+  else if (linkTrouble || reconnecting) { txt = reconnecting ? 'Arm link lost. Reconnecting' + (bleRetryN ? ' (try ' + bleRetryN + ')' : '') + '…' : 'Arm link lost. Holding the last pose.'; cls = 'warn'; if (!reconnecting) { act = () => reconnectArm(); label = 'Retry'; } }
+  else if (!trackingOff && camStream && !camPaused && !document.hidden && lastFrameAt && now - lastFrameAt > 2500) { txt = 'Camera stalled. Restarting it…'; cls = 'warn'; }
+  else if (coreLost && !wsOpen()) { txt = 'Voice core offline. Local commands still work. Reconnecting…'; cls = 'dim'; act = () => connectNow(); label = 'Retry now'; }
+  const sig = txt + '|' + cls; if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
+  bar.hidden = !txt; bar.className = cls; $('ls-txt').textContent = txt;
+  const b = $('ls-btn'); b.hidden = !act; b.textContent = label; b.onclick = act;
+}
+function connectNow() { clearTimeout(wsRetryT); wsTries = 0; try { if (ws) { ws.onclose = null; ws.close(); } } catch {} connectWS(); }
 
 /* =====================================================================
    APP 40. SPATIAL GESTURES AND DIAGNOSTIC HUD  (version 2: Pinch Mode)
@@ -5148,7 +4975,7 @@ const SpatialHud = (() => {
   const CFG = {
     DEBUG: false,                          // true: every state change goes to the console
     // --- pinch: ratio = |thumb tip - index tip| / |wrist - middle MCP| (same units, so camera distance cancels out)
-    PINCH_ON: 0.28, PINCH_OFF: 0.46,       // hysteresis band (the same numbers PhantomAudio uses, so its click and this agree)
+    PINCH_ON: 0.28, PINCH_OFF: 0.46,       // hysteresis band 
     PINCH_ON_MS: 50, PINCH_OFF_MS: 90,     // debounce: the ratio must stay past a threshold this long (never fewer than 2 frames)
     PINCH_FREEZE: 0.37,                    // past this ratio the fingers are opening: nothing follows the hand any more, so releasing does not jerk
     ANCHOR_LAG_MS: 70,                     // a pinch lands where the pointer was this long before the fingers closed
@@ -5640,8 +5467,8 @@ const SpatialHud = (() => {
       emit('mode', {on, why}); return modeOn;
     }
     /** The finger flick. minA and maxA are the smallest and largest of the four finger angles. Returns true while a flick is in progress. */
-    function fingers(minA, maxA, now) {
-      if (!host.canAct()) { flick.reset(); return false; }
+    function fingers(minA, maxA, now, armed = true) {
+      if (!host.canAct() || !armed) { flick.reset(); lastFlickCount = 0; return false; }      // not armed: a hand that has only just appeared cannot flip Pinch Mode
       if (flick.update(minA, maxA, now) === 'toggle') { lastFlickCount = 0; emit('flick', {count: 2, done: true}); setMode(!modeOn, 'flick'); }
       else if (flick.count !== lastFlickCount) { lastFlickCount = flick.count; if (flick.count) emit('flick', {count: flick.count, done: false}); }
       return flick.busy;
@@ -5688,6 +5515,8 @@ const SpatialHud = (() => {
 
     return {
       feed, tick, lose, virtual, fingers, setMode,
+      radialIsOpen: () => !!radial,
+      cancelRadial() { if (!radial) return false; radial.sel = -1; endRadial(host.now()); return true; },      // Escape: close the menu, choose nothing
       lost: () => lose(host.now()),
       get state() { return state; },
       get mode() { return modeOn; },
@@ -5973,6 +5802,7 @@ const SpatialHud = (() => {
     }, 200);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { M.lose(); M.virtual.stop(); } });    // a hidden tab gets no camera frames
     addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !e.repeat && !host.demoActive() && M.radialIsOpen()) { M.cancelRadial(); e.preventDefault(); e.stopPropagation(); return; }      // an open radial menu is the topmost thing: Escape cancels it first
       if (!V.panelOpen() || host.demoActive() || host.isTyping(e.target)) return;
       if (e.key === 'Escape') { M.close(); e.preventDefault(); e.stopPropagation(); }       // capture phase: the HUD is on top, so Esc closes only the HUD
       else if (e.key === '+' || e.key === '=') M.zoom(1.15); else if (e.key === '-' || e.key === '_') M.zoom(1 / 1.15); else if (e.key === '0') M.zoom(1 / V.panelScale());
@@ -6000,7 +5830,9 @@ const SpatialHud = (() => {
   const api = {
     CFG, init,
     feed: (lm, P, asp, now, rawLm) => { const r = guarded(() => M.feed(lm, P, asp, now, rawLm), NOOP); if (dbgEl && M) showDebug(); return r; },
-    fingers: (minA, maxA, now) => guarded(() => M.fingers(minA, maxA, now), false),      // the finger flick that switches Pinch Mode
+    radialIsOpen: () => !!M && guarded(() => M.radialIsOpen(), false),
+    cancelRadial: () => !!M && guarded(() => M.cancelRadial(), false),
+    fingers: (minA, maxA, now, armed) => guarded(() => M.fingers(minA, maxA, now, armed !== false), false),      // the finger flick that switches Pinch Mode
     lost: () => { if (M) try { M.lost(); } catch {} },
     open: (x, y) => M ? M.open(x, y) : false,                   // works by voice even with the hand gestures switched off
     close: () => M ? M.close() : false,
@@ -6121,71 +5953,73 @@ SpatialHud.setSensitivity(store.get('gxSens', 'normal'));
 
 /* =====================================================================
    APP 40B. PHONE REMOTE (HUD side)
-   animus.py relays what a phone sends (see section 5b of animus.py). This is the HUD half: it carries the commands out, shows the pairing link,
-   and sends the phone a small status every 0.6 s while a phone is connected.
-   Everything a phone asks for goes through the same doors as your own voice and hands: runCommand (so locks, the emergency stop and the limits apply),
-   or the scripted-hand pointer (so the same deny list applies: a phone cannot press Resume, Bluetooth connect, or an erase button).
+   animus.py relays between this page and a phone (section 5b of animus.py). The phone is a small window onto this laptop:
+     laptop -> phone   a status every 0.6 s and a small camera picture about 4 times a second (only while a phone is connected and wants it)
+     phone -> laptop   STOP, LOCK, and a typed note that pops up here
+   A phone can stop the arm and lock it. It can not resume, unlock, run commands or press anything. A note is only text on the screen.
    ===================================================================== */
 const PhoneRemote = (() => {
-  const POSE_SAY = {fist: 'fist', open: 'open hand', peace: 'peace sign', point: 'point', pinch: 'pinch', wave: 'wave', 'thumbs up': 'thumbs up', rock: 'rock on', shaka: 'shaka', love: 'love sign', count: 'count to five'};
-  const MODE_SAY = {normal: 'be normal', precision: 'precision mode', experiment: 'experiment mode', caution: 'caution mode', brief: 'brief mode'};
-  const BLOCK = /\b(unlock|resume|override|clear|release|shut ?down|power off|quit|exit|remember|forget|reset)\b/i;      // the words animus.py refuses too: checked again here, in case anything reaches this point another way
-  let st = {on: false, url: '', qr: '', clients: 0, error: ''}, ptr = {x: 0, y: 0, init: false}, holdT = 0, tapT = 0, statusT = 0;
+  const NOTE_MS = 90000, MAX_NOTES = 3;
+  let st = {on: false, url: '', qr: '', clients: 0, error: ''}, statusT = 0, frameT = 0, feedWanted = true, notes = [];
+  const cv = document.createElement('canvas'), cg = cv.getContext('2d', {alpha: false});
+  const box = $('phone-inbox');
 
-  function pointer(dx, dy) {                                      // a touchpad: relative moves of the scripted hand, starting in the middle of the camera view
-    const r = SpatialHud.stageRect();
-    if (!ptr.init) { ptr.x = r.left + r.w / 2; ptr.y = r.top + r.h / 2; ptr.init = true; }
-    ptr.x = Math.max(0, Math.min(innerWidth - 1, ptr.x + dx)); ptr.y = Math.max(0, Math.min(innerHeight - 1, ptr.y + dy));
-    SpatialHud.virtual.move(ptr.x, ptr.y);
+  function ago(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 3 ? 'just now' : s < 60 ? s + ' s ago' : Math.floor(s / 60) + ' min ago'; }
+  function paintNotes() {
+    const now = performance.now(); notes = notes.filter(n => now - n.at < NOTE_MS);
+    box.hidden = !notes.length; if (!notes.length) { box.replaceChildren(); return; }
+    box.replaceChildren(...notes.map(n => {
+      const row = el('div', null, 'pn-row'), x = el('button', '×', 'pn-x');
+      x.type = 'button'; x.setAttribute('aria-label', 'Dismiss this message'); x.onclick = () => { notes = notes.filter(q => q !== n); paintNotes(); };
+      row.append(el('div', 'From your phone · ' + ago(now - n.at), 'pn-meta'), el('div', n.text, 'pn-text'), x); return row;
+    }));
   }
-  function press(s) {
-    const V = SpatialHud.virtual;
-    if (s === 'tap') { V.pinch(true); clearTimeout(tapT); tapT = setTimeout(() => V.pinch(false), 220); }
-    else if (s === 'down') { V.pinch(true); clearTimeout(holdT); holdT = setTimeout(() => V.pinch(false), 1500); }     // the phone repeats "down" while it is held: 1.5 s of silence lets go
-    else { clearTimeout(holdT); V.pinch(false); }
+  function addNote(text, id) {
+    notes.push({text, id, at: performance.now()}); if (notes.length > MAX_NOTES) notes.shift();
+    paintNotes(); try { Sfx.chime(); } catch {}
+    wsSend({type: 'note_ack', id});                                // tells the phone it arrived on the screen
   }
-  function release() { clearTimeout(holdT); clearTimeout(tapT); try { SpatialHud.virtual.pinch(false); } catch {} }
-  function uiAction(a) {
-    if (a === 'pinch_on') SpatialHud.setMode(true, 'phone'); else if (a === 'pinch_off') SpatialHud.setMode(false, 'phone');
-    else if (a === 'diag_open') SpatialHud.open(); else if (a === 'diag_close') SpatialHud.close();
-    else if (a === 'zoom_in') SpatialHud.zoom(1.25); else if (a === 'zoom_out') SpatialHud.zoom(0.8); else if (a === 'zoom_reset') SpatialHud.zoom(1 / (+store.get('gxScale', '1') || 1));
-  }
-  function limits(grip, speed) {                                  // the same ranges as the sliders; speed never goes past what voice may set (1200), and "off" is slider-only
-    const g = Number.isFinite(grip) ? Math.max(30, Math.min(100, Math.round(grip / 5) * 5)) : undefined;
-    const s = Number.isFinite(speed) ? Math.max(200, Math.min(1200, Math.round((200 + speed * 10) / 50) * 50)) : undefined;
-    if (g !== undefined || s !== undefined) Limits.put(g, s);
-  }
+  setInterval(() => { if (notes.length && !document.hidden) paintNotes(); }, 1000);
+  $('pn-x-all') && ($('pn-x-all').onclick = () => { notes = []; paintNotes(); });
+
   function onCmd(m) {
     if (!m || typeof m !== 'object') return;
-    switch (m.kind) {
-      case 'pose': if (POSE_SAY[m.name]) runCommand(POSE_SAY[m.name], 'typed'); break;
-      case 'mode': if (MODE_SAY[m.name]) runCommand(MODE_SAY[m.name], 'typed'); break;
-      case 'say': { if (typeof m.text !== 'string') break; const t = m.text.slice(0, 200).trim(); if (t && !BLOCK.test(t)) runCommand(t, 'typed'); break; }
-      case 'pointer': pointer(Math.max(-300, Math.min(300, +m.dx || 0)), Math.max(-300, Math.min(300, +m.dy || 0))); break;
-      case 'press': if (m.state === 'tap' || m.state === 'down' || m.state === 'up') press(m.state); break;
-      case 'ui': uiAction(m.action); break;
-      case 'limits': limits(m.grip, m.speed); break;
-    }
+    if (m.kind === 'note' && typeof m.text === 'string') addNote(m.text.slice(0, 280), String(m.id || '').slice(0, 16));
+    else if (m.kind === 'feed') feedWanted = m.on === true;
   }
+
+  /* the small camera picture: what the laptop shows (mirror and skeleton included), 320 wide, JPEG */
+  function sendFrame() {
+    if (!st.clients || !feedWanted || !wsOpen() || document.hidden || camPaused || !camStream) return;
+    const v = $('webcam'); if (v.readyState < 2 || !v.videoWidth) return;
+    if (ws.bufferedAmount > 48000) return;                          // the link is still busy with the last picture: skip this one
+    const w = Math.min(320, v.videoWidth), h = Math.max(1, Math.round(w * v.videoHeight / v.videoWidth));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    cg.setTransform(1, 0, 0, 1, 0, 0);
+    if (viewMirror) { cg.translate(w, 0); cg.scale(-1, 1); }
+    cg.drawImage(v, 0, 0, w, h);
+    const o = $('out'); if (o.width && !$('video').classList.contains('hide-cam') && !o.parentNode.classList.contains('hide-cam')) cg.drawImage(o, 0, 0, w, h);
+    wsSend({type: 'frame', w, h, img: cv.toDataURL('image/jpeg', 0.5)});
+  }
+  function sendStatus() {
+    if (!st.clients || !wsOpen()) return;
+    const r = $('reply');
+    wsSend({type: 'status', estop, locked, awake, view: ui.mode, jarvis: jarvisReadout()[0], mood: moodName, lat: stats.lat, fps: stats.fps,
+            cam: !!camStream && !camPaused, hand: performance.now() - lastFrameAt < 800 && !camPaused, arm: !!bleChar, say: r && !r.hidden ? r.textContent : ''});
+  }
+
   function render() {
-    const sw = $('trk-remote'), box = $('remote-pair');
-    sw.setAttribute('aria-pressed', st.on ? 'true' : 'false'); box.hidden = !st.on && !st.error;
+    const sw = $('trk-remote'), pair = $('remote-pair');
+    sw.setAttribute('aria-pressed', st.on ? 'true' : 'false'); pair.hidden = !st.on && !st.error;
     $('remote-url').textContent = st.on ? st.url : ''; $('remote-n').textContent = st.on ? (st.clients ? st.clients + ' phone' + (st.clients > 1 ? 's' : '') + ' connected.' : 'Waiting for a phone. Open the link on it, on the same Wi-Fi.') : '';
     $('remote-err').textContent = st.error || '';
     const q = $('remote-qr'); if (st.on && st.qr && /^data:image\/svg\+xml/.test(st.qr)) { if (q.src !== st.qr) q.src = st.qr; q.hidden = false; } else { q.hidden = true; q.removeAttribute('src'); }
   }
   function onState(m) {
-    const was = st.clients; st = {on: !!m.on, url: String(m.url || ''), qr: String(m.qr || ''), clients: +m.clients || 0, error: String(m.error || '')};
-    if (!st.on || (was > 0 && st.clients === 0)) release();       // the phone went away: nothing it was holding stays held
-    if (!st.on) ptr.init = false;
-    render(); clearInterval(statusT); statusT = 0;
-    if (st.on) statusT = setInterval(sendStatus, 600);
-  }
-  function sendStatus() {
-    if (!st.clients || !wsOpen()) return;
-    const r = $('reply');
-    wsSend({type: 'status', estop, locked, awake, view: ui.mode, jarvis: jarvisReadout()[0], mood: moodName, lat: stats.lat, fps: stats.fps, pinch: SpatialHud.mode,
-            rows: diagSnapshot().rows, say: r && !r.hidden ? r.textContent : ''});
+    st = {on: !!m.on, url: String(m.url || ''), qr: String(m.qr || ''), clients: +m.clients || 0, error: String(m.error || '')};
+    render(); clearInterval(statusT); clearInterval(frameT); statusT = frameT = 0;
+    if (st.on) { statusT = setInterval(sendStatus, 600); frameT = setInterval(sendFrame, 250); sendStatus(); }
+    if (!st.on) { notes = []; paintNotes(); feedWanted = true; }
   }
   function toggle() {
     if (!wsOpen()) { toast('Start animus.py first: the phone remote runs through it.', 3500); return; }
@@ -6193,7 +6027,7 @@ const PhoneRemote = (() => {
   }
   $('trk-remote').onclick = toggle;
   function set(on) { if (st.on === on) return; toggle(); }
-  return {onState, onCmd, set, get state() { return st; }, sendStatus, release};
+  return {onState, onCmd, set, get state() { return st; }, sendStatus, release() {}, clearNotes() { notes = []; paintNotes(); }};
 })();
 
 /* =====================================================================
@@ -6203,7 +6037,6 @@ const PhoneRemote = (() => {
 
 $('start').onclick = async () => {
   // 1. Show the HUD and bring up the links: audio, voice core, wake word.
-  PhantomAudio.unlock();                  // the Launch click is the user gesture that lets audio start
   $('home').style.display = 'none';
   $('hud').style.display = 'flex';
   connectWS();
@@ -6226,10 +6059,17 @@ $('start').onclick = async () => {
     let hands = null;
 
     let frames = 0, latSum = 0, sendStart = 0, overlayDirty = false, slow = 0;
+    let cbSum = 0, sendSum = 0, sendN = 0, gapSum = 0, gapN = 0;      // per-second timing sums (inference, our handler, gap between sends)
     const startedAt = performance.now();
     setInterval(() => { if (overlayDirty && performance.now() - lastFrameAt > 700) { ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false; } }, 300);   // tracker stalled or hung: do not leave a frozen skeleton
     setInterval(() => {
       stats.fps = frames; stats.lat = frames ? Math.round(latSum / frames) : 0; frames = 0; latSum = 0;
+      // Where is the time going? visLat is the inference side (hands.send), cbMs is our own handler on the main thread, gapMs is the wait between sends.
+      stats.visLat = sendN ? Math.round(sendSum / sendN) : 0; stats.cbMs = sendN ? Math.round(cbSum / sendN * 10) / 10 : 0; stats.gapMs = gapN ? Math.round(gapSum / gapN) : 0;
+      stats.bound = !sendN ? '--' : stats.fps >= PERF[perf].fps * 0.9 ? 'none (on target)' : stats.cbMs > stats.visLat * 0.5 || stats.cbMs > 12 ? 'main thread / render' : 'inference';
+      window.ANIMUS_PERF = {fps: stats.fps, visLat: stats.visLat, cbMs: stats.cbMs, gapMs: stats.gapMs, bound: stats.bound, target: PERF[perf].fps, tier: perf};
+      if (PERF_LOG && sendN) console.info('[perf]', JSON.stringify(window.ANIMUS_PERF));
+      sendSum = 0; sendN = 0; cbSum = 0; gapSum = 0; gapN = 0;
       // auto speed-up: if tracking stays well below the tier's frame rate, step the quality tier down (never back up by itself)
       if (store.get('autoPerf', '1') === '1' && perf !== 'low' && !document.hidden && !trackingOff && video.readyState >= 2 && performance.now() - startedAt > 8000) {
         slow = stats.fps > 0 && stats.fps < PERF[perf].fps * 0.65 ? slow + 1 : 0;
@@ -6240,12 +6080,14 @@ $('start').onclick = async () => {
     // 4. Every tracker result: pick the hand, smooth it, read the fingers, run the gestures, drive the arm.
     let handsErrors = 0;
     const safeHands = res => {               // an error in one frame is caught: the filters start again clean, the arm gets nothing from that frame, and the next frame carries on
+      const c0 = performance.now();
       try { onHands(res); if (handsErrors > 0) handsErrors -= 0.02; }
       catch (e) {
         console.warn('tracking frame', e);
         try { HandSmooth.reset(); AngleSmooth.reset(); HandGate.reset(); SpatialHud.lost(); resetGestures(); } catch {}
         if (++handsErrors === 5) toast('Tracking hit repeated errors and recovered. If it keeps happening, reload the page.', 5000);
       }
+      cbSum += performance.now() - c0;
     };
     const onHands = res => {
       if (camPaused) return;                       // a result that was still in flight when the camera went off
@@ -6265,7 +6107,9 @@ $('start').onclick = async () => {
       HandSmooth.tune(visLat);                      // the look-ahead follows the measured tracker delay
       const sm = HandSmooth.apply(pick.lm, pick.wl, performance.now()), lm = sm.show, wl = sm.wl;      // sm.show: the steady skeleton for the overlay and the eyes. sm.lm and sm.wl: lightly filtered, they make the finger angles
       // c. publish the smoothed hand to the rest of the app
-      lastHandAt = performance.now();
+      const tHand = performance.now();
+      if (tHand - lastHandAt > FLICK_REARM_GAP_MS) handSince = tHand;      // the hand just (re)appeared: its first moments are not trusted for the flick
+      lastHandAt = tHand;
       HandFeed.lm = lm; HandFeed.t = lastHandAt;
       if (pick.score >= TOUCH_MIN_SCORE) touch();           // a shaky, low-confidence detection does not wake the idle timer
       drawHand(lm);
@@ -6273,9 +6117,9 @@ $('start').onclick = async () => {
       // d. finger angles from the 3D landmarks
       // metric 3D landmarks avoid the 16:9 distortion; fall back to image landmarks scaled by aspect
       const P = wl || sm.lm.map(p => ({x: p.x, y: p.y * asp, z: p.z}));
-      if (wl) track3D(wl);
+      if (wl && need3D()) track3D(wl);                 // the 3D hand is not on screen: skip its smoothing
       OperatorHandshake.feed(P, Math.hypot(lm[0].x - lm[9].x, (lm[0].y - lm[9].y) * asp));   // hand shape + palm signature (palm length in the frame gates the distance)
-      const spatial = SpatialHud.feed(sm.lm, pick.wl || P, asp, performance.now(), pick.lm);      // Pinch Mode pointer and the sweep (APP 40): lightly filtered landmarks for the pointer, raw ones for the pinch ratio and the sweep speed
+      const spatial = SpatialHud.enabled && (SpatialHud.mode || SpatialHud.isOpen()) ? SpatialHud.feed(sm.lm, pick.wl || P, asp, performance.now(), pick.lm) : NO_SPATIAL;      // pinch mode and the sweep only matter while Pinch Mode is on or the diagnostics are open      // Pinch Mode pointer and the sweep (APP 40): lightly filtered landmarks for the pointer, raw ones for the pinch ratio and the sweep speed
 
       const feat = FingerAngles.measure(P);
       FingerAngles.sample(feat);                     // feeds the finger calibration while one is running
@@ -6289,13 +6133,13 @@ $('start').onclick = async () => {
 
       rpsSample(raw);
       // Pinch Mode switch: all four fingers (not the thumb) down and up twice, fast. A flick in progress pauses the palm / thumb holds below.
-      const flickBusy = SpatialHud.fingers(Math.min(vals.index, vals.middle, vals.ring, vals.pinky), Math.max(vals.index, vals.middle, vals.ring, vals.pinky), performance.now());      // calibrated angles, not the sensitivity-scaled ones: the slider must not move the flick's thresholds
+      const flickBusy = SpatialHud.fingers(Math.min(vals.index, vals.middle, vals.ring, vals.pinky), Math.max(vals.index, vals.middle, vals.ring, vals.pinky), performance.now(), performance.now() - handSince >= FLICK_SETTLE_MS);      // calibrated angles, not the sensitivity-scaled ones: the slider must not move the flick's thresholds
 
       // e. safety gestures: a fist is the emergency stop, a fast wrist whip starts the slow-wave guard
       // Fist = instant e-stop (raw values, ~3 frames of debounce). Works in every mode, even while a pose runs.
       const fistNow = NAMES.every(n => target[n] < 55);
       fistFrames = fistNow ? fistFrames + 1 : 0;
-      if (fistFrames >= 3 && !estop && (FIST_ESTOP_IN_MIRROR || !mirror) && rps.phase === 'idle' && !FingerAngles.isCalibrating()) setEstop(true);   // a game of rock paper scissors needs a fist; the button, voice and Escape still stop it
+      if (fistFrames >= 3 && !estop && rps.phase === 'idle' && !FingerAngles.isCalibrating()) setEstop(true);   // a game of rock paper scissors needs a fist; the button, voice and Escape still stop it
 
       // Hand-whip guard: wrist height changing very fast for a few frames in a row
       const nowW = performance.now(), dtw = (nowW - whip.t) / 1000;
@@ -6370,13 +6214,17 @@ $('start').onclick = async () => {
     };
 
     // 6. The frame loop: each new video frame goes to the tracker at the chosen rate.
-    let last = 0, lastVT = -1;
+    let last = 0, lastVT = -1, mpBusy = false, lastSendAt = 0;
     const loop = async t => {
-      // the small tolerance keeps a 30 fps target from slipping to 20 (two 60 Hz frames are just under 33.3 ms), and an unchanged video frame is never sent twice
-      if (!document.hidden && !rebuilding && !camPaused && t - last >= 1000 / PERF[perf].fps - 4 && video.readyState >= 2 && video.currentTime !== lastVT) {
-        last = t; lastVT = video.currentTime; sendStart = performance.now();
-        try { await hands.send({image: video}); sendFails = 0; } catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
+      // one hands.send() in flight at a time (mpBusy). The small tolerance keeps a 30 fps target from slipping to 20 (two 60 Hz frames are just under 33.3 ms), and an unchanged video frame is never sent twice
+      if (!mpBusy && !document.hidden && !rebuilding && !camPaused && t - last >= 1000 / PERF[perf].fps - 4 && video.readyState >= 2 && video.currentTime !== lastVT) {
+        mpBusy = true; last = t; lastVT = video.currentTime; sendStart = performance.now();
+        if (lastSendAt) { gapSum += sendStart - lastSendAt; gapN++; } lastSendAt = sendStart;
+        try { await hands.send({image: video}); sendFails = 0; sendSum += performance.now() - sendStart; sendN++; }
+        catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
+        finally { mpBusy = false; }
       }
+      if (document.hidden || camPaused) lastSendAt = 0;
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -6385,11 +6233,25 @@ $('start').onclick = async () => {
     let lastVideoAt = performance.now();                      // last time the video actually presented a new frame
     const markVideo = () => { lastVideoAt = performance.now(); };
     const hasVFC = 'requestVideoFrameCallback' in video;
+    // Without frame callbacks a live, unmuted track proves nothing: a frozen camera keeps both. What proves life is that the picture keeps changing.
+    const probe = document.createElement('canvas'); probe.width = probe.height = 16;
+    const pctx = probe.getContext('2d', {willReadFrequently: true});
+    let lastCount = -1, lastSig = null;
+    const framesAdvanced = () => {
+      const q = video.getVideoPlaybackQuality && video.getVideoPlaybackQuality();
+      const n = q && q.totalVideoFrames > 0 ? q.totalVideoFrames : (video.webkitDecodedFrameCount || video.mozPresentedFrames || 0);
+      if (n > 0) { const moved = n !== lastCount; lastCount = n; return moved; }       // the browser counts presented frames
+      try {                                                                           // no counter at all: compare a tiny thumbnail. A live sensor always has some noise; a frozen frame is identical
+        pctx.drawImage(video, 0, 0, 16, 16); const d = pctx.getImageData(0, 0, 16, 16).data; let sig = 0;
+        for (let i = 0; i < d.length; i += 4) sig = (sig * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0;
+        const moved = sig !== lastSig; lastSig = sig; return moved;
+      } catch { return true; }                                                         // an unreadable canvas: fall back to trusting the track
+    };
     if (hasVFC) { const vf = () => { markVideo(); video.requestVideoFrameCallback(vf); }; video.requestVideoFrameCallback(vf); }
     setInterval(() => {                   // watchdog: no tracker results, or a video that stopped presenting frames, means the camera or tracker stalled
       if (!camStream || document.hidden || trackingOff) { markVideo(); return; }
       const now = performance.now(), tr = camStream.getVideoTracks()[0];
-      if (!hasVFC && tr && tr.readyState === 'live' && !tr.muted) markVideo();      // no frame callbacks here: trust a live, unmuted track
+      if (!hasVFC && tr && tr.readyState === 'live' && !tr.muted && framesAdvanced()) markVideo();      // no frame callbacks here: a live track is not enough, the picture must be changing
       // video.currentTime keeps ticking on a dead camera, and the tracker keeps returning results for the same frozen frame, so neither shows a stall
       const trackerLimit = gotFrame ? 8000 : 25000;      // the first result can take a while: the tracker is still loading its model
       if ((now - lastFrameAt > trackerLimit || now - lastVideoAt > 5000) && now - camRetryAt > 15000) {

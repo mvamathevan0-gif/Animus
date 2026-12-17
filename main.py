@@ -431,7 +431,7 @@ GESTURE_ACTIONS = {
 def clamp_angles(d):
     try:
         return {k: max(0, min(180, int(d[k]))) for k in latest_servo_angles}
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
 
 def set_locked(on):
@@ -441,7 +441,7 @@ def set_locked(on):
     push("lock", on=LOCKED)
 
 def handle_ws_message(msg):
-    global latest_servo_angles, LOCKED, ESTOP, BROWSER_VOICE_AT
+    global latest_servo_angles, LOCKED, ESTOP, BROWSER_VOICE_AT, MOOD
     kind = msg.get("type")
     if kind == "text_command" and msg.get("source") == "voice":
         BROWSER_VOICE_AT = time.time()
@@ -463,7 +463,6 @@ def handle_ws_message(msg):
     elif kind == "ai_check":
         threading.Thread(target=run_ai_check, daemon=True).start()
     elif kind == "mood":
-        global MOOD
         mood = str(msg.get("mood", "normal"))
         MOOD = mood if mood in ("normal", "precision", "experiment", "caution", "brief", "sleepy", "curious", "bored") else "normal"
     elif kind == "lock":
@@ -474,6 +473,10 @@ def handle_ws_message(msg):
         print(f"\n[ANIMUS]: E-STOP {'ACTIVE' if ESTOP else 'cleared'}", flush=True)
     elif kind == "status":
         remote_status(msg)
+    elif kind == "frame":
+        remote_frame_in(msg)
+    elif kind == "note_ack":
+        remote_note_ack(msg)
     elif kind == "remote_enable":                      # the Phone remote switch in the HUD. It starts servers, so it must not run on the event loop's thread.
         threading.Thread(target=_remote_toggle, args=(msg.get("on") is True,), daemon=True).start()
 
@@ -481,7 +484,7 @@ async def ws_handler(ws):
     CLIENTS.add(ws)
     print("\n[ANIMUS WS]: HUD connected.", flush=True)
     try:
-        await ws.send(json.dumps({"type": "hello", "wake_word": "hey jarvis", "ai": public_ai()}))
+        await ws.send(json.dumps({"type": "hello", "wake_word": "hey jarvis", "ai": public_ai(), "estop": ESTOP, "locked": LOCKED}))
         await ws.send(json.dumps({"type": "remote_state", **remote_state()}))
         async for raw in ws:
             try:
@@ -505,7 +508,7 @@ def start_ws():
     def run():
         asyncio.set_event_loop(ws_loop)
         async def serve():
-            async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, origins=ALLOWED_ORIGINS, max_size=2**16):
+            async with websockets.serve(ws_handler, "127.0.0.1", WS_PORT, origins=ALLOWED_ORIGINS, max_size=2**17):
                 await asyncio.Future()
         try:
             ws_loop.run_until_complete(serve())
@@ -515,27 +518,29 @@ def start_ws():
 
 # =====================================================================
 # 5b. PHONE REMOTE  (off until you turn it on: the "Phone remote" switch in the HUD, or start with --remote)
-# A phone on the same Wi-Fi can drive the HUD: a stop button, poses, modes, speed and grip, a touchpad for the pointer, typed commands.
+# What it is for: step away from the laptop and still see the camera feed and the status, hit STOP or LOCK, and type a note that pops up on the laptop.
+# Every number the phone shows comes with its age ("2 s ago"), so you know whether to trust it.
 # It is a relay, not a back door:
 #   - it listens on the network only while it is on, and it makes a new secret link every time you turn it on
 #   - the phone has to send that secret within 5 seconds of connecting; 5 wrong tries lock that address out for a minute
-#   - the phone can only send the short list of messages below. It CAN stop the arm. It can NOT resume after a stop, unlock, launch programs or change keys
-#   - the HUD still checks everything it is asked: locks, the emergency stop, and the speed and grip limits all apply
+#   - the phone can only send: ping, estop, lock, a typed note (shown on the laptop, never run as a command) and a feed on/off switch.
+#     It can stop the arm and lock it. It can NOT resume, unlock, run commands, launch programs or change keys.
 # The link is plain http on your own network, so use your home Wi-Fi or your phone's hotspot, not a public network.
 # =====================================================================
 REMOTE_HTTP_PORT, REMOTE_WS_PORT = 8001, 8766
 REMOTE_AUTH_SECONDS = 5.0                  # the phone must prove it knows the secret this fast
 REMOTE_MAX_CLIENTS = 3
 REMOTE_MAX_FAILS, REMOTE_LOCKOUT_SECONDS = 5, 60.0
-REMOTE_RATE, REMOTE_BURST = 40.0, 60.0     # messages per second, and how many may arrive at once
-REMOTE_POSES = ("fist", "open", "peace", "point", "pinch", "wave", "thumbs up", "rock", "shaka", "love", "count")
-REMOTE_MODES = ("normal", "precision", "experiment", "caution", "brief")
-REMOTE_UI = ("pinch_on", "pinch_off", "diag_open", "diag_close", "zoom_in", "zoom_out", "zoom_reset")
-# words a phone may not type: they would undo a safety stop, unlock, stop this program, or write into its memory
-REMOTE_BLOCKED_RE = re.compile(r"\b(unlock|resume|override|clear|release|shut ?down|power off|quit|exit|remember|forget|reset)\b", re.I)
+REMOTE_RATE, REMOTE_BURST = 20.0, 30.0     # messages per second, and how many may arrive at once
+REMOTE_NOTE_MAX = 280
+JPEG_PREFIX = "data:image/jpeg;base64,"
+B64_RE = re.compile(r"[A-Za-z0-9+/=]+")
 
-REMOTE = {"on": False, "token": "", "url": "", "qr": "", "http": None, "ws": None, "fails": {}}
+REMOTE = {"on": False, "token": "", "url": "", "qr": "", "http": None, "ws": None, "fails": {}, "gen": 0}
 REMOTE_CLIENTS = set()                     # authenticated phones (only touched from the event loop thread)
+REMOTE_FEED = {}                           # phone -> does it want the camera feed
+REMOTE_BUSY = set()                        # phones that are still receiving the previous frame: they skip the next one, so a slow phone never builds a queue
+REMOTE_LAST = {"status": 0.0, "frame": 0.0}  # when the HUD last sent a status / a frame (monotonic seconds, 0 = never)
 
 def lan_ips():
     """This computer's private IPv4 addresses, best guess first. No packet is sent."""
@@ -573,8 +578,8 @@ def _locked_out(ip):
 
 def _fail(ip):
     n, until = REMOTE["fails"].get(ip, (0, 0.0))
-    if time.monotonic() >= until and n >= REMOTE_MAX_FAILS:
-        n = 0                                   # an old lockout has run out: start counting again
+    if time.monotonic() >= until:
+        n = 0                                   # the last bad try (or lockout) is over a minute old: start counting again
     n += 1
     REMOTE["fails"][ip] = (n, time.monotonic() + REMOTE_LOCKOUT_SECONDS)
     if len(REMOTE["fails"]) > 200:              # never grow without bound
@@ -622,31 +627,80 @@ def _remote_broadcast(payload):
         await asyncio.gather(*[c.send(data) for c in list(REMOTE_CLIENTS)], return_exceptions=True)
     asyncio.run_coroutine_threadsafe(_send(), ws_loop)
 
+def _remote_frame(img, w, h):
+    """Camera frame from the HUD to the phones that want it. A phone still busy with the last frame skips this one."""
+    if ws_loop is None or not REMOTE_CLIENTS:
+        return
+    data = json.dumps({"type": "frame", "img": img, "w": w, "h": h})
+    async def _one(c):
+        if c in REMOTE_BUSY or not REMOTE_FEED.get(c, True):
+            return
+        REMOTE_BUSY.add(c)
+        try:
+            await c.send(data)
+        except Exception:
+            pass
+        finally:
+            REMOTE_BUSY.discard(c)
+    async def _all():
+        await asyncio.gather(*[_one(c) for c in list(REMOTE_CLIENTS)])
+    asyncio.run_coroutine_threadsafe(_all(), ws_loop)
+
 def remote_state():
     return {"on": REMOTE["on"], "url": REMOTE["url"], "qr": REMOTE["qr"], "clients": len(REMOTE_CLIENTS)}
 
 def _push_remote_state():
     push("remote_state", **remote_state())
 
+def _push_feed_wish():
+    """Tell the HUD whether any phone wants the camera feed (it sends no frames otherwise)."""
+    push("remote_cmd", kind="feed", on=any(REMOTE_FEED.get(c, True) for c in REMOTE_CLIENTS))
+
 def _clip(v, n):
     return "".join(ch for ch in str(v) if ch.isprintable())[:n]
 
+def _age(key):
+    t = REMOTE_LAST[key]
+    return round(time.monotonic() - t, 1) if t else None
+
 def remote_status(msg):
     """HUD -> phones: a small, cleaned-up status. Nothing from the HUD is passed on as it came."""
+    REMOTE_LAST["status"] = time.monotonic()
     if not REMOTE_CLIENTS:
         return
-    rows = []
-    for r in (msg.get("rows") or [])[:8]:
-        if isinstance(r, (list, tuple)) and len(r) >= 3:
-            rows.append([_clip(r[0], 14), _clip(r[1], 16), _clip(r[2], 6)])
     def num(k):
         try: return int(max(0, min(99999, float(msg.get(k) or 0))))
-        except (TypeError, ValueError): return 0
+        except (TypeError, ValueError, OverflowError): return 0
     _remote_broadcast({"type": "status", "estop": bool(msg.get("estop")), "locked": bool(msg.get("locked")), "awake": bool(msg.get("awake")),
                        "view": _clip(msg.get("view", ""), 12), "jarvis": _clip(msg.get("jarvis", ""), 12), "mood": _clip(msg.get("mood", ""), 14),
-                       "lat": num("lat"), "fps": num("fps"), "pinch": bool(msg.get("pinch")), "rows": rows, "say": _clip(msg.get("say", ""), 160)})
+                       "cam": bool(msg.get("cam")), "hand": bool(msg.get("hand")), "arm": bool(msg.get("arm")),
+                       "lat": num("lat"), "fps": num("fps"), "say": _clip(msg.get("say", ""), 160)})
 
-def handle_remote_message(msg):
+def remote_frame_in(msg):
+    """HUD -> core: one small JPEG. Checked before it is passed on."""
+    img = msg.get("img")
+    if not REMOTE_CLIENTS or not isinstance(img, str) or len(img) > 100_000 or not img.startswith(JPEG_PREFIX):
+        return
+    if not B64_RE.fullmatch(img[len(JPEG_PREFIX):]):
+        return
+    def dim(k):
+        try: return int(max(1, min(1280, float(msg.get(k) or 0))))
+        except (TypeError, ValueError, OverflowError): return 0
+    REMOTE_LAST["frame"] = time.monotonic()
+    _remote_frame(img, dim("w"), dim("h"))
+
+def remote_note_ack(msg):
+    """HUD -> phones: the laptop showed note <id>."""
+    _remote_broadcast({"type": "ack", "id": _clip(msg.get("id", ""), 16), "ok": True})
+
+def _remote_ticker(gen):
+    """Once a second: how old is what the phone is looking at. The phone adds its own clock on top, so no clock has to match another."""
+    while REMOTE["on"] and REMOTE["gen"] == gen:
+        time.sleep(1.0)
+        if REMOTE_CLIENTS:
+            _remote_broadcast({"type": "tick", "hud": bool(CLIENTS), "status_age": _age("status"), "frame_age": _age("frame")})
+
+def handle_remote_message(ws, msg):
     """One validated message from a phone. Returns a reply dict for that phone, or None."""
     global ESTOP
     t = msg.get("type")
@@ -657,38 +711,25 @@ def handle_remote_message(msg):
         print("\n[ANIMUS]: E-STOP from the phone", flush=True)
         log.warning("remote: e-stop")
         push("estop", on=True)
-        _remote_broadcast({"type": "status", "estop": True})
-        return None
-    if t == "pose" and msg.get("name") in REMOTE_POSES:
-        push("remote_cmd", kind="pose", name=msg["name"])
-    elif t == "mode" and msg.get("name") in REMOTE_MODES:
-        push("remote_cmd", kind="mode", name=msg["name"])
-    elif t == "ui" and msg.get("action") in REMOTE_UI:
-        push("remote_cmd", kind="ui", action=msg["action"])
-    elif t == "say":
-        text = _clip(msg.get("text", ""), 200).strip()
+        return {"type": "core_ack", "what": "estop", "hud": bool(CLIENTS)}
+    if t == "lock":                                    # only ever ON. Unlocking is done at the computer.
+        set_locked(True)
+        log.info("remote: lock")
+        return {"type": "core_ack", "what": "lock", "hud": bool(CLIENTS)}
+    if t == "note":
+        text = _clip(msg.get("text", ""), REMOTE_NOTE_MAX).strip()
+        nid = _clip(msg.get("id", ""), 16)
         if not text:
             return None
-        if REMOTE_BLOCKED_RE.search(text):
-            return {"type": "error", "reason": "The phone cannot send that word. Do it at the computer."}
-        push("remote_cmd", kind="say", text=text)
-    elif t == "pointer":
-        def n(k):
-            try: return max(-300, min(300, int(float(msg.get(k) or 0))))
-            except (TypeError, ValueError): return 0
-        push("remote_cmd", kind="pointer", dx=n("dx"), dy=n("dy"))
-    elif t == "press" and msg.get("state") in ("down", "up", "tap"):
-        push("remote_cmd", kind="press", state=msg["state"])
-    elif t == "limits":
-        def pct(k, lo):
-            try: return max(lo, min(100, int(float(msg[k]))))
-            except (KeyError, TypeError, ValueError): return None
-        grip, speed = pct("grip", 20), pct("speed", 5)
-        if grip is not None or speed is not None:
-            push("remote_cmd", kind="limits", grip=grip, speed=speed)
-    else:
-        return {"type": "error", "reason": "not allowed"}
-    return None
+        if not CLIENTS:
+            return {"type": "ack", "id": nid, "ok": False, "reason": "The laptop HUD is not connected."}
+        push("remote_cmd", kind="note", text=text, id=nid)      # the HUD only displays it
+        return None
+    if t == "feed":
+        REMOTE_FEED[ws] = msg.get("on") is True
+        _push_feed_wish()
+        return None
+    return {"type": "error", "reason": "not allowed"}
 
 async def remote_ws(ws):
     ip = ws.remote_address[0] if ws.remote_address else "?"
@@ -710,39 +751,40 @@ async def remote_ws(ws):
         return
     REMOTE["fails"].pop(ip, None)
     REMOTE_CLIENTS.add(ws)
+    REMOTE_FEED[ws] = True
     print(f"\n[ANIMUS REMOTE]: phone connected ({ip}).", flush=True)
     log.info("remote: phone connected %s", ip)
     _push_remote_state()
+    _push_feed_wish()
     tokens, last = REMOTE_BURST, time.monotonic()
     try:
-        await ws.send(json.dumps({"type": "welcome", "estop": ESTOP, "locked": LOCKED, "poses": list(REMOTE_POSES), "modes": list(REMOTE_MODES)}))
+        await ws.send(json.dumps({"type": "welcome", "estop": ESTOP, "locked": LOCKED, "hud": bool(CLIENTS),
+                                  "status_age": _age("status"), "frame_age": _age("frame")}))
         async for raw in ws:
             now = time.monotonic()
             tokens = min(REMOTE_BURST, tokens + (now - last) * REMOTE_RATE)
             last = now
-            if tokens < 1:                              # too fast: drop it (a stop is never dropped, see below)
-                try:
-                    if json.loads(raw).get("type") == "estop":
-                        handle_remote_message({"type": "estop"})
-                except Exception:
-                    pass
-                continue
-            tokens -= 1
             try:
                 msg = json.loads(raw)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, RecursionError):
                 continue
             if not isinstance(msg, dict):
                 continue
-            reply = handle_remote_message(msg)
+            if tokens < 1 and msg.get("type") not in ("estop", "lock"):
+                continue                                # too fast: dropped. A stop or a lock is never dropped.
+            tokens = max(0.0, tokens - 1)
+            reply = handle_remote_message(ws, msg)
             if reply:
                 await ws.send(json.dumps(reply))
     except websockets.exceptions.ConnectionClosed:
         pass
     finally:
         REMOTE_CLIENTS.discard(ws)
+        REMOTE_FEED.pop(ws, None)
+        REMOTE_BUSY.discard(ws)
         print("\n[ANIMUS REMOTE]: phone disconnected.", flush=True)
         _push_remote_state()
+        _push_feed_wish()
 
 def remote_start():
     """Start listening for phones. Call from any thread except the event loop's own. Returns (ok, message)."""
@@ -766,7 +808,10 @@ def remote_start():
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     token = secrets.token_urlsafe(6)
     url = f"http://{ips[0]}:{REMOTE_HTTP_PORT}/r/{token}"
+    REMOTE_LAST.update(status=0.0, frame=0.0)
+    REMOTE["gen"] += 1
     REMOTE.update(on=True, token=token, url=url, qr=remote_qr(url), http=httpd, ws=server, fails={})
+    threading.Thread(target=_remote_ticker, args=(REMOTE["gen"],), daemon=True).start()
     print(f"\n[ANIMUS REMOTE]: ON. Open this on your phone (same Wi-Fi):\n    {url}", flush=True)
     log.info("remote: on")
     _push_remote_state()
@@ -795,6 +840,7 @@ def remote_stop():
     print("\n[ANIMUS REMOTE]: OFF.", flush=True)
     log.info("remote: off")
     _push_remote_state()
+    _push_feed_wish()
 
 def _remote_toggle(on):
     ok, msg = remote_start() if on else (True, remote_stop())
@@ -999,7 +1045,7 @@ def process_command(text, typed=False):
         return "Shutting down ANIMUS systems."
     if is_estop_request(cmd):
         ESTOP = True
-        push("estop")
+        push("estop", on=True)
         return "Emergency stop sent."
     if HIDE_MODEL_RE.search(cmd):
         push("ghost", on=False)
@@ -1053,7 +1099,10 @@ def handle_text(text, typed=False):
 # =====================================================================
 # 10. VOICE STACK (loaded only when its packages are installed)
 # =====================================================================
-HALLUCINATIONS = {"thank you", "thanks for watching", "you", "bye", "thank you."}
+# What Whisper invents out of near-silence. Matched on the words only (no punctuation or capitals), and only when the model itself was unsure,
+# so a real "thank you" or "bye" spoken clearly after the wake word still gets through.
+HALLUCINATIONS = {"thank you", "thanks", "thanks for watching", "thank you for watching", "you", "bye", "okay", "ok", "like and subscribe"}
+WAKE_PREFIX_RE = re.compile(r"^\s*(?:(?:hey|hi|ok|okay)[ ,]+)?(?:jarvis|animus)\b[ ,.!?:;-]*", re.I)
 
 def silence_stderr():
     sys.stderr.flush()
@@ -1144,8 +1193,15 @@ class Voice:
         segments, _ = self.whisper.transcribe(
             audio, language="en", beam_size=5, initial_prompt="Voice commands for an assistant named ANIMUS.",
             vad_filter=True, vad_parameters=dict(min_silence_duration_ms=400), condition_on_previous_text=False)
-        text = " ".join(s.text for s in segments if s.no_speech_prob < 0.6).strip()
-        return "" if text.lower() in HALLUCINATIONS else text
+        segs = [s for s in segments if s.no_speech_prob < 0.6]
+        text = " ".join(s.text.strip() for s in segs).strip()
+        words = re.sub(r"[^\w\s]", "", text.lower()).strip()
+        unsure = bool(segs) and (sum(s.avg_logprob for s in segs) / len(segs) < -0.7 or peak < 0.08)
+        if words in HALLUCINATIONS and unsure:
+            return ""
+        # the recording starts right after the wake word, so the tail of "Hey Jarvis" is often transcribed too: drop it, unless it is all there is
+        stripped = WAKE_PREFIX_RE.sub("", text, count=1).strip()
+        return stripped if stripped else text
 
     def close(self):
         try:
