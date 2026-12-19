@@ -743,6 +743,21 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .remote-pair[hidden]{display:none}
 .remote-url{font:12px/1.4 var(--mono);color:var(--accent);word-break:break-all;user-select:all;-webkit-user-select:all}
 #remote-err{color:var(--warn)}.remote-note{color:var(--dim);font-size:11.5px}
+#bench{position:fixed;z-index:7000;left:0;right:0;bottom:0;display:grid;place-items:center;pointer-events:none;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
+#bench[hidden]{display:none}
+.bench-card{pointer-events:auto;width:min(700px,100%);max-height:84vh;overflow:auto;background:rgba(6,14,24,.97);border:1px solid var(--accent);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.bench-card h2{margin:0 0 8px;font-size:17px}
+.bench-pf{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px;font-size:12.5px}
+.bench-pf li{color:var(--dim)}.bench-pf li.ok b{color:#34d399}.bench-pf li.bad b{color:#ff4d5e}
+#bench-msg{margin:6px 0;font-size:14.5px;line-height:1.4}
+.bench-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:6px 0 10px}.bench-bar i{display:block;height:100%;width:0;background:var(--accent)}
+#bench-cv{width:100%;height:auto;border-radius:10px;background:rgba(255,255,255,.03);display:block}
+#bench-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+#bench-sum div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}#bench-sum b{display:block;font-size:19px}#bench-sum span{font-size:11.5px;color:var(--dim)}
+.bench-note{font-size:12px;color:var(--dim);margin:6px 0}
+.bench-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.bench-btn{border:1px solid var(--accent);background:transparent;color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
+.bench-btn[hidden]{display:none}.bench-btn:disabled{opacity:.45;cursor:default}
 #link-strip{position:fixed;z-index:8500;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:min(460px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(6,14,24,.92);font-size:13.5px;pointer-events:none}
 #link-strip[hidden]{display:none}#link-strip button{pointer-events:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
 #link-strip.danger{border-color:var(--danger,#ff3344);color:#ffd6da}#link-strip.warn{border-color:var(--warn,#fbbf24);color:#ffe9a8}#link-strip.dim{color:var(--dim,#8ca0bd)}
@@ -918,6 +933,25 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
         <div id="rec-overlay" hidden><div id="rec-big">3</div><div id="rec-label">Get ready</div><div class="thin"><b id="rec-bar"></b></div></div>
       </div>
       <!-- telemetry bar -->
+      <div id="bench" role="dialog" aria-labelledby="bench-t" hidden>
+        <div class="bench-card">
+          <h2 id="bench-t">Accuracy and latency test</h2>
+          <ul id="bench-pf" class="bench-pf"></ul>
+          <p id="bench-msg"></p>
+          <div class="bench-bar" id="bench-barwrap" hidden><i id="bench-fill"></i></div>
+          <div id="bench-out" hidden>
+            <canvas id="bench-cv" width="640" height="320"></canvas>
+            <div id="bench-sum"></div>
+            <p id="bench-note" class="bench-note"></p>
+          </div>
+          <div class="bench-btns">
+            <button id="bench-go" class="bench-btn" type="button">Start</button>
+            <button id="bench-copy" class="bench-btn" type="button" hidden>Copy summary</button>
+            <button id="bench-csv" class="bench-btn" type="button" hidden>Download CSV</button>
+            <button id="bench-x" class="bench-btn" type="button">Close</button>
+          </div>
+        </div>
+      </div>
       <div id="link-strip" role="status" aria-live="polite" hidden><span id="ls-txt"></span><button id="ls-btn" type="button" hidden></button></div>
       <div id="phone-inbox" hidden aria-live="polite"></div>
       <div class="metrics" id="metrics">
@@ -935,6 +969,7 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           <div class="stat"><b id="m-cb">0</b><span>ms in our handler (main thread)</span></div>
           <div class="stat"><b id="m-bound">--</b><span>bottleneck</span></div>
         </div>
+        <button id="bench-open" class="bench-btn" type="button">Run accuracy and latency test</button>
       </div>
     </section>
 
@@ -1917,7 +1952,7 @@ function renderState() {
    APP 4. TELEMETRY
    Latency sparkline and link stats.
    ===================================================================== */
-function pushLat(v, src) { latHist.push(v); if (latHist.length > HIST) latHist.shift(); latSrc = src; }
+function pushLat(v, src) { latHist.push(v); if (latHist.length > HIST) latHist.shift(); latSrc = src; if (Bench.on && src === 'VISION→BLE') Bench.lat(v); }
 function pushLink(ok) { linkHist.push(ok ? 1 : 0); if (linkHist.length > HIST) linkHist.shift(); }
 function drawSpark() {
   const c = sparkCtx, W = 160, H = 40;
@@ -2368,6 +2403,7 @@ function resetToCleanState(opts = {}) {
   step('calibration', () => { FingerAngles.cancel(); if (OperatorHandshake.getState().calibrating) OperatorHandshake.cancelCalibration(); });
   step('attract', () => { if (attract) stopAttract(); });
   step('gesture hud', () => { SpatialHud.virtual.stop(); SpatialHud.close(); SpatialHud.setMode(false, 'reset'); });
+  step('bench', () => Bench.close());
   step('hub', closeHub); step('peeks', () => { clearPeeks(); applyPeek(); });
   step('phone notes', () => PhoneRemote.clearNotes());
   step('timers', () => { clearTimeout(mirrorT); mirrorT = 0; clearTimeout(ui.backT); ui.sleepGen++; ui.sleeping = false; slewGoal = null; clearTimeout(slewT); armedUntil = 0; });
@@ -2397,6 +2433,8 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/^(?:turn |switch )?(?:spatial |pinch )(?:gestures?|controls?|hud) (on|off)$/.test(t)) { const on = /on$/.test(t); store.set('gx', on ? '1' : '0'); SpatialHud.setEnabled(on); return on ? 'Spatial gestures are on.' : 'Spatial gestures are off. Say show diagnostics to open the panel by voice.'; }
   { const m = /^pinch (?:sensitivity )?(easy|easier|normal|firm|firmer|harder)$/.exec(t); if (m) { const l = {easier: 'easy', firmer: 'firm', harder: 'firm'}[m[1]] || m[1]; SpatialHud.setSensitivity(l); store.set('gxSens', l); return 'Pinch sensitivity: ' + l + '.'; } }
   if (/^(?:clean slate|reset(?: the)? (?:hud|screen|demo|everything)|start over|new (?:run|visitor))$/.test(t)) { const r = resetToCleanState({hard: /everything/.test(t)}); return r.kept.length ? 'Clean slate. The ' + r.kept.join(' and the ') + ' stayed on, that is for a person to clear.' : 'Clean slate.'; }
+  if (/^(?:run |start |open )?(?:the )?(?:accuracy|latency|benchmark|performance)(?: and latency)?(?: test)?$/.test(t)) { Bench.open(); return 'Opening the accuracy and latency test.'; }
+  if (/^(?:system check|preflight|pre-flight|are you ready)$/.test(t)) { const bad = Bench.preflight().filter(x => x.ok === false); return bad.length ? 'Not ready: ' + bad.map(x => x.name.toLowerCase()).join(', ') + '.' : 'All systems ready.'; }
   { const m = /^(?:turn |switch )?phone remote(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !PhoneRemote.state.on; PhoneRemote.set(want); return 'Phone remote ' + (want ? 'starting. The link is in the tracking settings.' : 'off.'); } }
   { const m = /^(?:turn |switch )?pinch mode(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !SpatialHud.mode; if (!SpatialHud.enabled) return 'Spatial gestures are off. Say spatial gestures on first.'; SpatialHud.setMode(want, 'voice'); return 'Pinch mode ' + (SpatialHud.mode ? 'on' : 'off') + '.'; } }
   { const m = /^(?:turn |switch )?(?:fast tracking|less lag|low lag) (on|off)$/.exec(t); if (m) { store.set('fast', m[1] === 'on' ? '1' : '0'); HandSmooth.setProfile(m[1] === 'on' ? 'fast' : 'steady'); paintTrk(); return 'Fast tracking ' + m[1] + '. ' + (m[1] === 'on' ? 'Less smoothing, and the skeleton looks ahead.' : 'Back to the steady smoothing.'); } }
@@ -2521,6 +2559,7 @@ $('send').onclick = () => submitFrom($('cmd')); $('send2').onclick = () => submi
    Clicks and touches are never intercepted by any of this: a pointer press always reaches the control under it. A press only ends SLEEP. */
 const ESCAPE_LAYERS = [
   ['demo', () => Demo.active(), () => Demo.stop()],
+  ['accuracy test', () => !$('bench').hidden, () => Bench.close()],
   ['hub', () => $('hub').classList.contains('open'), () => closeHub()],
   ['camera peek', () => ui.peek.has('manual'), () => setPeek('manual', false)],
   ['finger calibration', () => FingerAngles.isCalibrating(), () => { FingerAngles.cancel(); toast('Calibration cancelled.'); }],
@@ -6031,6 +6070,184 @@ const PhoneRemote = (() => {
 })();
 
 /* =====================================================================
+   APP 40C. ACCURACY AND LATENCY TEST  (plus the system check shown above it)
+   You open and close your hand for 15 seconds. For every tracker frame the test keeps two things:
+     what your hand was doing (the finger angles the tracker measured) and what the arm was told to do (the same angles after smoothing).
+   From those it works out how far behind the arm follows, how closely it copies the hand, and how long the camera-to-tracker step takes.
+   If the arm is connected it also times camera -> tracker -> Bluetooth write acknowledged.
+   What it can NOT see: where the physical fingers really are. The arm has no position sensor, so this measures the software pipeline.
+   It costs one boolean check per frame while no test is running. Closing every finger tightly is the fist e-stop, so the test asks for a half close.
+   ===================================================================== */
+const Bench = (() => {
+  const WAIT_MS = 20000, COUNT_MS = 3000, RUN_MS = 15000, MIN_RANGE = 40, GAP_MS = 150, STEP = 10, MAX_LAG = 400;
+  const dlg = $('bench'), msg = $('bench-msg'), fill = $('bench-fill'), barw = $('bench-barwrap'), outBox = $('bench-out'), cv = $('bench-cv');
+  const api = {on: false};
+  let phase = 'closed', timer = 0, tBegin = 0, tRun = 0, seen = 0, rows = [], e2e = [], last = null, prev = null;
+
+  const pct = (arr, p) => { if (!arr.length) return 0; const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(p * (a.length - 1)))]; };
+  const f1 = v => (Math.round(v * 10) / 10).toString();
+
+  /* ---- system check ---- */
+  function preflight() {
+    const now = performance.now(), item = (name, ok, detail) => ({name, ok, detail});
+    let stor = false; try { store.set('pfcheck', '1'); stor = store.get('pfcheck', '') === '1'; store.set('pfcheck', ''); } catch {}
+    return [
+      item('Camera', camPaused ? null : !!camStream && !!lastFrameAt && now - lastFrameAt < 2000, camPaused ? 'off (Jarvis)' : camStream ? 'live' : 'not started'),
+      item('Hand tracking', !trackingOff, trackingOff ? 'offline mode' : 'ready'),
+      item('Frame rate', camPaused || trackingOff ? null : stats.fps >= PERF[perf].fps * 0.65, stats.fps + ' fps (target ' + PERF[perf].fps + ')'),
+      item('Voice core', wsOpen(), wsOpen() ? 'linked' : 'offline'),
+      item('Arm link', bleChar ? true : null, bleChar ? 'connected' : 'not connected'),
+      item('Safety state', !estop && !locked, estop ? 'EMERGENCY STOP' : locked ? 'locked' : 'clear'),
+      item('Saved settings', stor, stor ? 'working' : 'blocked'),
+      item('Bluetooth support', !!navigator.bluetooth, navigator.bluetooth ? 'available' : 'not in this browser')];
+  }
+  function paintPre() {
+    $('bench-pf').replaceChildren(...preflight().map(x => { const li = el('li', null, x.ok === true ? 'ok' : x.ok === false ? 'bad' : ''), b = el('b', (x.ok === true ? '✓ ' : x.ok === false ? '✗ ' : '– ') + x.name); li.append(b, document.createTextNode(': ' + x.detail)); return li; }));
+  }
+
+  /* ---- the run ---- */
+  function setBtns({go, copy, csv}) { $('bench-go').hidden = !go; $('bench-go').textContent = go || 'Start'; $('bench-copy').hidden = !copy; $('bench-csv').hidden = !csv; }
+  function refuse() {
+    if (estop) return 'Emergency stop is on. Resume first.';
+    if (locked) return 'The arm is locked. Unlock it first.';
+    if (trackingOff) return 'Hand tracking is not running, so there is nothing to measure.';
+    if (camPaused) return 'The camera is off (Jarvis mode). Ask me to show the camera first.';
+    if (busy() || rec.phase !== 'idle' || rps.phase !== 'idle' || FingerAngles.isCalibrating() || OperatorHandshake.getState().calibrating) return 'Finish what is running first (a pose, recording, game or calibration).';
+    return '';
+  }
+  function open() {
+    if (phase !== 'closed') { dlg.hidden = false; return; }
+    phase = 'ready'; dlg.hidden = false; outBox.hidden = true; barw.hidden = true; fill.style.width = '0';
+    msg.textContent = 'Hold one hand in front of the camera. When it starts, open and close your fingers about half way, steadily, one cycle every two seconds, for 15 seconds. Do not make a tight fist: that is the emergency stop.';
+    setBtns({go: 'Start'}); paintPre();
+  }
+  function close() { abort(''); phase = 'closed'; dlg.hidden = true; clearInterval(timer); timer = 0; api.on = false; }
+  function abort(why) {
+    clearInterval(timer); timer = 0; api.on = false;
+    if (phase === 'wait' || phase === 'count' || phase === 'run') { phase = 'ready'; barw.hidden = true; if (why) msg.textContent = why; setBtns({go: 'Try again'}); }
+  }
+  function start() {
+    const no = refuse(); if (no) { msg.textContent = no; return; }
+    phase = 'wait'; rows = []; e2e = []; seen = 0; outBox.hidden = true; barw.hidden = false; fill.style.width = '0'; setBtns({}); tBegin = performance.now();
+    msg.textContent = 'Show your hand to the camera…';
+    clearInterval(timer); timer = setInterval(tick, 100);
+  }
+  function tick() {
+    const now = performance.now(), why = refuse();
+    if (why && phase !== 'run') { abort(why); return; }
+    if (phase === 'wait') {
+      seen = now - lastHandAt < 250 ? (seen || now) : 0;
+      if (seen && now - seen > 600) { phase = 'count'; tBegin = now; }
+      else if (now - tBegin > WAIT_MS) abort('I could not see your hand. Check the camera and try again.');
+    }
+    if (phase === 'count') {
+      const left = COUNT_MS - (now - tBegin); fill.style.width = (100 - left / COUNT_MS * 100) + '%';
+      msg.textContent = left > 0 ? 'Get ready… ' + Math.ceil(left / 1000) : 'GO';
+      if (left <= 0) { phase = 'run'; tRun = now; api.on = true; rows.length = 0; e2e.length = 0; }
+    } else if (phase === 'run') {
+      const el = now - tRun; fill.style.width = Math.min(100, el / RUN_MS * 100) + '%';
+      msg.textContent = 'Open and close your hand steadily… ' + Math.max(0, Math.ceil((RUN_MS - el) / 1000)) + ' s';
+      if (el >= RUN_MS) finish();
+    }
+  }
+  api.sample = (t, target, smooth, visLat) => {
+    if (phase !== 'run') return;
+    if (estop || locked) { abort('Stopped: the emergency stop or lock came on during the test.'); return; }
+    rows.push([t - tRun, target.thumb, target.index, target.middle, target.ring, target.pinky, smooth.thumb, smooth.index, smooth.middle, smooth.ring, smooth.pinky, visLat]);
+  };
+  api.lat = v => { if (phase === 'run') e2e.push(v); };
+
+  /* ---- the numbers ---- */
+  function analyse() {
+    const n = rows.length; if (n < 30) return null;
+    const dur = rows[n - 1][0], fingers = NAMES.length, N = Math.floor(dur / STEP) + 1;
+    const valid = new Uint8Array(N).fill(1); let gaps = 0, longest = 0;
+    for (let i = 1; i < n; i++) { const g = rows[i][0] - rows[i - 1][0]; if (g > GAP_MS) { gaps++; longest = Math.max(longest, g); for (let k = Math.ceil(rows[i - 1][0] / STEP); k <= Math.floor(rows[i][0] / STEP) && k < N; k++) valid[k] = 0; } }
+    const grid = col => { const o = new Float32Array(N); let j = 0; for (let i = 0; i < N; i++) { const t = i * STEP; while (j < n - 2 && rows[j + 1][0] < t) j++; const a = rows[j], b = rows[j + 1], f = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0; o[i] = a[col] + (b[col] - a[col]) * f; } return o; };
+    const T = [], C = []; for (let c = 0; c < fingers; c++) { T.push(grid(1 + c)); C.push(grid(1 + fingers + c)); }
+    const errAt = L => { let sum = 0, cnt = 0, max = 0, per = new Array(fingers).fill(0); for (let i = 0; i + L < N; i++) { if (!valid[i] || !valid[i + L]) continue; for (let c = 0; c < fingers; c++) { const d = T[c][i] - C[c][i + L]; sum += d * d; per[c] += d * d; if (Math.abs(d) > max) max = Math.abs(d); } cnt++; } return cnt ? {rms: Math.sqrt(sum / (cnt * fingers)), max, per: per.map(v => Math.sqrt(v / cnt)), cnt} : null; };
+    let best = null, bestL = 0; for (let L = 0; L <= MAX_LAG / STEP; L++) { const e = errAt(L); if (e && (!best || e.rms < best.rms)) { best = e; bestL = L; } }
+    if (!best) return null;
+    const zero = errAt(0), range = NAMES.map((_, c) => { let lo = 180, hi = 0; for (let i = 0; i < N; i++) { lo = Math.min(lo, T[c][i]); hi = Math.max(hi, T[c][i]); } return hi - lo; });
+    const vis = rows.map(r => r[11]);
+    return {n, dur, fps: n / (dur / 1000), gaps, longest, lagMs: bestL * STEP, rms: best.rms, rms0: zero ? zero.rms : best.rms, max: best.max,
+            per: Object.fromEntries(NAMES.map((nm, c) => [nm, best.per[c]])), rangeAvg: range.reduce((a, b) => a + b, 0) / fingers,
+            vis: {p50: pct(vis, .5), p95: pct(vis, .95), max: Math.max(...vis)}, e2e: e2e.length >= 5 ? {n: e2e.length, p50: pct(e2e, .5), p95: pct(e2e, .95), max: Math.max(...e2e)} : null,
+            coverage: Math.round(100 * valid.reduce((a, b) => a + b, 0) / N),
+            settings: {tier: perf, camera: $('webcam').videoWidth + 'x' + $('webcam').videoHeight, targetFps: PERF[perf].fps, grip: effGrip(), speedLimit: effSlew() >= SLEW_OFF ? 'off' : effSlew(), arm: !!bleChar},
+            T, C, N};
+  }
+
+  function finish() {
+    api.on = false; clearInterval(timer); timer = 0; barw.hidden = true;
+    const r = analyse();
+    if (!r) { phase = 'ready'; msg.textContent = 'Not enough tracked frames were recorded. Keep your hand in view and try again.'; setBtns({go: 'Try again'}); return; }
+    phase = 'done'; last = r;
+    const bad = r.rangeAvg < MIN_RANGE ? 'Your fingers moved only ' + Math.round(r.rangeAvg) + '° on average, so the error numbers are not a fair test. Open and close more.' : r.coverage < 80 ? 'The hand was lost for ' + (100 - r.coverage) + '% of the run, so treat these numbers with care.' : '';
+    msg.textContent = 'Done. ' + (bad || 'The arm follows your hand ' + Math.round(r.lagMs) + ' ms behind and copies its shape to within ' + f1(r.rms) + '°.');
+    const cell = (v, label) => { const d = el('div'); d.append(el('b', v), el('span', label)); return d; };
+    $('bench-sum').replaceChildren(
+      cell(Math.round(r.lagMs) + ' ms', 'arm lags the hand by'), cell(f1(r.rms) + '°', 'RMS error after the lag (of 180°)'), cell(f1(r.max) + '°', 'worst single miss'),
+      cell(Math.round(r.vis.p50) + ' / ' + Math.round(r.vis.p95) + ' ms', 'camera to tracker, median / 95%'),
+      cell(r.e2e ? Math.round(r.e2e.p50) + ' / ' + Math.round(r.e2e.p95) + ' ms' : 'not measured', r.e2e ? 'camera to arm write, median / 95%' : 'arm not connected'),
+      cell(f1(r.fps) + ' fps', 'tracking rate (' + r.gaps + ' dropouts)'));
+    const diff = prev ? ' Previous run: lag ' + Math.round(prev.lagMs) + ' ms, error ' + f1(prev.rms) + '°.' : '';
+    $('bench-note').textContent = 'This measures the software path from camera to commanded angle' + (r.e2e ? ' and the Bluetooth write' : '') + '. The arm has no position sensor, so it cannot see the physical fingers.' + diff + ' Settings: ' + r.settings.tier + ' tier, ' + r.settings.camera + ' camera, grip ' + r.settings.grip + '%.';
+    outBox.hidden = false; draw(r); setBtns({go: 'Run again', copy: true, csv: true}); prev = r;
+  }
+  function draw(r) {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
+    const mean = arr => { const o = new Float32Array(r.N); for (let i = 0; i < r.N; i++) { let s = 0; for (let k = 0; k < arr.length; k++) s += arr[k][i]; o[i] = s / arr.length; } return o; };
+    const mt = mean(r.T), mc = mean(r.C), px = 44, pw = W - px - 12, ph = 170, py = 14;
+    c.font = '12px system-ui'; c.fillStyle = '#8ca0bd'; c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1;
+    [0, 90, 180].forEach(v => { const y = py + ph - v / 180 * ph; c.beginPath(); c.moveTo(px, y); c.lineTo(px + pw, y); c.stroke(); c.fillText(v + '°', 8, y + 4); });
+    const line = (a, col, w) => { c.beginPath(); c.strokeStyle = col; c.lineWidth = w; for (let i = 0; i < r.N; i++) { const x = px + i / (r.N - 1) * pw, y = py + ph - a[i] / 180 * ph; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); };
+    line(mt, '#e8f0ff', 1.6); line(mc, ACC_HEX, 2);
+    c.fillStyle = '#e8f0ff'; c.fillText('your hand (tracker)', px + 4, py + ph + 16); c.fillStyle = ACC_HEX; c.fillText('what the arm was told', px + 150, py + ph + 16);
+    c.fillStyle = '#8ca0bd'; c.fillText('0 s', px, py + ph + 32); c.fillText(Math.round(r.dur / 1000) + ' s', px + pw - 26, py + ph + 32);
+    const bars = [['camera → tracker', r.vis.p50, r.vis.p95]]; if (r.e2e) bars.push(['camera → arm write', r.e2e.p50, r.e2e.p95]);
+    const top = py + ph + 46, mx = Math.max(LAT_TARGET_MS * 1.5, ...bars.map(b => b[2])), bw = W - 170 - 12;
+    bars.forEach((b, i) => { const y = top + i * 30; c.fillStyle = '#8ca0bd'; c.fillText(b[0], 8, y + 14); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(150, y + 3, bw * b[2] / mx, 16); c.fillStyle = ACC_HEX; c.fillRect(150, y + 3, bw * b[1] / mx, 16); c.fillStyle = '#e8f0ff'; c.fillText(Math.round(b[1]) + ' / ' + Math.round(b[2]) + ' ms', 156, y + 15); });
+  }
+  function summaryText() {
+    const r = last; if (!r) return '';
+    return ['ANIMUS accuracy and latency test', new Date().toLocaleString(),
+      'Arm follows the hand ' + Math.round(r.lagMs) + ' ms behind; shape error ' + f1(r.rms) + ' deg RMS (' + f1(r.rms / 180 * 100) + '% of full range), worst miss ' + f1(r.max) + ' deg. Without lag compensation: ' + f1(r.rms0) + ' deg.',
+      'Camera to tracker: median ' + Math.round(r.vis.p50) + ' ms, 95th percentile ' + Math.round(r.vis.p95) + ' ms, worst ' + Math.round(r.vis.max) + ' ms.',
+      r.e2e ? 'Camera to arm write acknowledged: median ' + Math.round(r.e2e.p50) + ' ms, 95th ' + Math.round(r.e2e.p95) + ' ms (' + r.e2e.n + ' writes).' : 'Arm not connected: Bluetooth timing not measured.',
+      'Tracking ' + f1(r.fps) + ' fps over ' + f1(r.dur / 1000) + ' s, ' + r.gaps + ' dropouts (longest ' + Math.round(r.longest) + ' ms), hand seen ' + r.coverage + '% of the time. Finger movement averaged ' + Math.round(r.rangeAvg) + ' deg.',
+      'Per finger RMS error: ' + NAMES.map(n => n + ' ' + f1(r.per[n])).join(', ') + '.',
+      'Settings: ' + r.settings.tier + ' tier, camera ' + r.settings.camera + ', target ' + r.settings.targetFps + ' fps, grip ' + r.settings.grip + '%, speed limit ' + r.settings.speedLimit + '.',
+      'Method: software pipeline only (tracker angle vs commanded angle). The arm has no position sensor.'].join('\n');
+  }
+  function csvText() {
+    const r = last, head = ['t_ms', ...NAMES.map(n => 'hand_' + n), ...NAMES.map(n => 'arm_' + n), 'camera_to_tracker_ms'];
+    return head.join(',') + '\n' + rows.map(x => x.map((v, i) => i === 0 || i === 11 ? Math.round(v) : v.toFixed(1)).join(',')).join('\n') + '\n';
+  }
+  function download() {
+    if (!last) return; const d = new Date(), p2 = v => String(v).padStart(2, '0');
+    const name = 'animus-accuracy-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.csv';
+    const url = URL.createObjectURL(new Blob([csvText()], {type: 'text/csv'})), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Saved ' + name, 3000);
+  }
+  function copy() {
+    const t = summaryText(); if (!t) return;
+    const done = () => toast('Summary copied.', 2000), fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch { toast('Could not copy. Select the text yourself.', 3000); } ta.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+  }
+  $('bench-open').onclick = open; $('bench-go').onclick = start; $('bench-x').onclick = close; $('bench-csv').onclick = download; $('bench-copy').onclick = copy;
+  Object.assign(api, {open, close, preflight, summaryText});
+  Object.defineProperties(api, {last: {get: () => last}, phase: {get: () => phase}});      // live values (Object.assign would copy them once)
+  return api;
+})();
+
+/* Back from a hidden tab: whatever the filters and the gesture holds remembered is old. Start them clean. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  safely('resume', () => { HandSmooth.reset(); AngleSmooth.reset(); HandGate.reset(); resetGestures(); gestureBlockUntil = performance.now() + 400; handSince = 0; lastHandAt = 0; });
+});
+
+/* =====================================================================
    APP 41. LAUNCH
    The Launch button: connects the core, opens the camera, builds the hand tracker and runs the tracking loop.
    ===================================================================== */
@@ -6152,6 +6369,7 @@ $('start').onclick = async () => {
       if (busy()) { AngleSmooth.reset(); gest.names = new Set(fistNow ? ['fist'] : []); gest.prog = 0; drawGhost(); return; }   // a pose, sequence, recording playback, guard or sleep animation owns the output
       const tNow = performance.now(); NAMES.forEach(n => { smooth[n] = AngleSmooth.step(n, target[n], tNow); });      // smoothness slider
       paintJoints(true);
+      if (Bench.on) Bench.sample(tNow, target, smooth, visLat);      // one boolean when no test is running
       if (rec.phase === 'rec') rec.samples.push({t: performance.now() - rec.start, a: NAMES.map(n => smooth[n])});
 
       // g. gestures: peace wakes or unlocks, thumbs switch mirror, palm and shaka holds
