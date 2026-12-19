@@ -745,8 +745,18 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 #remote-err{color:var(--warn)}.remote-note{color:var(--dim);font-size:11.5px}
 #bench{position:fixed;z-index:7000;left:0;right:0;bottom:0;display:grid;place-items:center;pointer-events:none;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
 #bench[hidden]{display:none}
-.bench-card{pointer-events:auto;width:min(700px,100%);max-height:84vh;overflow:auto;background:rgba(6,14,24,.97);border:1px solid var(--accent);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
-.bench-card h2{margin:0 0 8px;font-size:17px}
+.bench-card{pointer-events:auto;width:min(700px,100%);max-height:84vh;overflow:auto;background:#060e18;border:1px solid var(--accent);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.bench-card h2{margin:0;font-size:17px}
+.bench-head{position:sticky;top:-14px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-14px -16px 8px;padding:12px 16px 8px;background:#060e18}
+.bench-close{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--accent);background:transparent;color:inherit;font-size:18px;line-height:1;cursor:pointer}
+.bench-card h3{margin:14px 0 6px;font-size:14px}.bench-card h3 small{font-weight:400;color:var(--dim)}
+#bench-trend{width:100%;height:auto;border-radius:10px;background:rgba(255,255,255,.03);display:block}
+.bench-scroll{overflow-x:auto;margin-top:6px}
+#bench-hist{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+#bench-hist th{color:var(--dim);font-weight:500;text-align:left;padding:3px 8px 3px 0;border-bottom:1px solid var(--line)}
+#bench-hist td{padding:4px 8px 4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+#bench-hist tr.now td{color:var(--accent);font-weight:600}#bench-hist .good{color:#34d399}#bench-hist .worse{color:#ff9aa6}
+.bench-btns2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .bench-pf{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px;font-size:12.5px}
 .bench-pf li{color:var(--dim)}.bench-pf li.ok b{color:#34d399}.bench-pf li.bad b{color:#ff4d5e}
 #bench-msg{margin:6px 0;font-size:14.5px;line-height:1.4}
@@ -755,7 +765,7 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 #bench-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
 #bench-sum div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}#bench-sum b{display:block;font-size:19px}#bench-sum span{font-size:11.5px;color:var(--dim)}
 .bench-note{font-size:12px;color:var(--dim);margin:6px 0}
-.bench-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.bench-btns{position:sticky;bottom:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:8px;margin:10px -16px -14px;padding:10px 16px 14px;background:#060e18;border-top:1px solid var(--line)}
 .bench-btn{border:1px solid var(--accent);background:transparent;color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
 .bench-btn[hidden]{display:none}.bench-btn:disabled{opacity:.45;cursor:default}
 #link-strip{position:fixed;z-index:8500;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:min(460px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(6,14,24,.92);font-size:13.5px;pointer-events:none}
@@ -935,7 +945,7 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
       <!-- telemetry bar -->
       <div id="bench" role="dialog" aria-labelledby="bench-t" hidden>
         <div class="bench-card">
-          <h2 id="bench-t">Accuracy and latency test</h2>
+          <div class="bench-head"><h2 id="bench-t">Accuracy and latency test</h2><button id="bench-x2" class="bench-close" type="button" aria-label="Close the test">✕</button></div>
           <ul id="bench-pf" class="bench-pf"></ul>
           <p id="bench-msg"></p>
           <div class="bench-bar" id="bench-barwrap" hidden><i id="bench-fill"></i></div>
@@ -943,6 +953,12 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
             <canvas id="bench-cv" width="640" height="320"></canvas>
             <div id="bench-sum"></div>
             <p id="bench-note" class="bench-note"></p>
+          </div>
+          <div id="bench-histbox" hidden>
+            <h3>Past tests <small>(saved on this device)</small></h3>
+            <canvas id="bench-trend" width="640" height="150"></canvas>
+            <div class="bench-scroll"><table id="bench-hist"></table></div>
+            <div class="bench-btns2"><button id="bench-hcsv" class="bench-btn" type="button">Download history</button><button id="bench-hclear" class="bench-btn" type="button">Clear history</button></div>
           </div>
           <div class="bench-btns">
             <button id="bench-go" class="bench-btn" type="button">Start</button>
@@ -6082,7 +6098,13 @@ const Bench = (() => {
   const WAIT_MS = 20000, COUNT_MS = 3000, RUN_MS = 15000, MIN_RANGE = 40, GAP_MS = 150, STEP = 10, MAX_LAG = 400;
   const dlg = $('bench'), msg = $('bench-msg'), fill = $('bench-fill'), barw = $('bench-barwrap'), outBox = $('bench-out'), cv = $('bench-cv');
   const api = {on: false};
-  let phase = 'closed', timer = 0, tBegin = 0, tRun = 0, seen = 0, rows = [], e2e = [], last = null, prev = null;
+  const KEEP = 30;                                              // saved tests kept on this device, oldest dropped first
+  let phase = 'closed', timer = 0, tBegin = 0, tRun = 0, seen = 0, rows = [], e2e = [], last = null, clearArm = 0;
+  const loadHist = () => { try { const a = JSON.parse(store.get('benchRuns', '[]')); return Array.isArray(a) ? a.filter(x => x && Number.isFinite(x.t) && Number.isFinite(x.lag) && Number.isFinite(x.rms)) : []; } catch { return []; } };
+  const saveHist = h => store.set('benchRuns', JSON.stringify(h.slice(-KEEP)));
+  let history = loadHist();
+  const when = t => new Date(t).toLocaleString([], {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const whenShort = t => new Date(t).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 
   const pct = (arr, p) => { if (!arr.length) return 0; const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(p * (a.length - 1)))]; };
   const f1 = v => (Math.round(v * 10) / 10).toString();
@@ -6117,7 +6139,7 @@ const Bench = (() => {
   }
   function open() {
     if (phase !== 'closed') { dlg.hidden = false; return; }
-    phase = 'ready'; dlg.hidden = false; outBox.hidden = true; barw.hidden = true; fill.style.width = '0';
+    phase = 'ready'; dlg.hidden = false; outBox.hidden = true; barw.hidden = true; fill.style.width = '0'; history = loadHist(); paintHist();
     msg.textContent = 'Hold one hand in front of the camera. When it starts, open and close your fingers about half way, steadily, one cycle every two seconds, for 15 seconds. Do not make a tight fist: that is the emergency stop.';
     setBtns({go: 'Start'}); paintPre();
   }
@@ -6182,18 +6204,54 @@ const Bench = (() => {
     api.on = false; clearInterval(timer); timer = 0; barw.hidden = true;
     const r = analyse();
     if (!r) { phase = 'ready'; msg.textContent = 'Not enough tracked frames were recorded. Keep your hand in view and try again.'; setBtns({go: 'Try again'}); return; }
-    phase = 'done'; last = r;
+    phase = 'done'; last = r; r.t = Date.now();
+    const prev = history.length ? history[history.length - 1] : null;
     const bad = r.rangeAvg < MIN_RANGE ? 'Your fingers moved only ' + Math.round(r.rangeAvg) + '° on average, so the error numbers are not a fair test. Open and close more.' : r.coverage < 80 ? 'The hand was lost for ' + (100 - r.coverage) + '% of the run, so treat these numbers with care.' : '';
-    msg.textContent = 'Done. ' + (bad || 'The arm follows your hand ' + Math.round(r.lagMs) + ' ms behind and copies its shape to within ' + f1(r.rms) + '°.');
+    msg.textContent = 'Test of ' + when(r.t) + '. ' + (bad || 'The arm follows your hand ' + Math.round(r.lagMs) + ' ms behind and copies its shape to within ' + f1(r.rms) + '°.');
     const cell = (v, label) => { const d = el('div'); d.append(el('b', v), el('span', label)); return d; };
     $('bench-sum').replaceChildren(
       cell(Math.round(r.lagMs) + ' ms', 'arm lags the hand by'), cell(f1(r.rms) + '°', 'RMS error after the lag (of 180°)'), cell(f1(r.max) + '°', 'worst single miss'),
       cell(Math.round(r.vis.p50) + ' / ' + Math.round(r.vis.p95) + ' ms', 'camera to tracker, median / 95%'),
       cell(r.e2e ? Math.round(r.e2e.p50) + ' / ' + Math.round(r.e2e.p95) + ' ms' : 'not measured', r.e2e ? 'camera to arm write, median / 95%' : 'arm not connected'),
       cell(f1(r.fps) + ' fps', 'tracking rate (' + r.gaps + ' dropouts)'));
-    const diff = prev ? ' Previous run: lag ' + Math.round(prev.lagMs) + ' ms, error ' + f1(prev.rms) + '°.' : '';
+    const diff = prev ? ' Last time (' + whenShort(prev.t) + '): lag ' + Math.round(prev.lag) + ' ms, error ' + f1(prev.rms) + '°, ' + (r.rms < prev.rms - 0.05 ? 'so this run is more accurate.' : r.rms > prev.rms + 0.05 ? 'so this run is less accurate.' : 'about the same accuracy.') : ' This is your first saved test.';
     $('bench-note').textContent = 'This measures the software path from camera to commanded angle' + (r.e2e ? ' and the Bluetooth write' : '') + '. The arm has no position sensor, so it cannot see the physical fingers.' + diff + ' Settings: ' + r.settings.tier + ' tier, ' + r.settings.camera + ' camera, grip ' + r.settings.grip + '%.';
-    outBox.hidden = false; draw(r); setBtns({go: 'Run again', copy: true, csv: true}); prev = r;
+    if (r.rangeAvg >= MIN_RANGE) {                       // a run where the fingers hardly moved is shown but not saved: it would spoil the comparison
+      history.push({t: r.t, lag: Math.round(r.lagMs), rms: +r.rms.toFixed(2), rms0: +r.rms0.toFixed(2), max: +r.max.toFixed(1), fps: +r.fps.toFixed(1), gaps: r.gaps, cov: r.coverage, range: Math.round(r.rangeAvg),
+        v50: Math.round(r.vis.p50), v95: Math.round(r.vis.p95), e50: r.e2e ? Math.round(r.e2e.p50) : null, e95: r.e2e ? Math.round(r.e2e.p95) : null, tier: r.settings.tier, cam: r.settings.camera, grip: r.settings.grip, arm: r.settings.arm});
+      history = history.slice(-KEEP); saveHist(history);
+    } else $('bench-note').textContent += ' (Not saved: too little movement to compare.)';
+    outBox.hidden = false; draw(r); paintHist(r.t); setBtns({go: 'Run again', copy: true, csv: true});
+  }
+  /* ---- saved tests: a table, with the change since the test before, and a trend chart ---- */
+  function paintHist(nowT) {
+    const box = $('bench-histbox'); box.hidden = !history.length; if (!history.length) return;
+    const tb = $('bench-hist'); tb.replaceChildren();
+    const head = el('tr'); ['Date', 'Lag', 'Error', 'Cam→tracker 95%', 'To arm 95%', 'fps', 'Settings'].forEach(h => head.append(el('th', h))); tb.append(head);
+    const bestRms = Math.min(...history.map(x => x.rms));
+    for (let i = history.length - 1; i >= 0; i--) {
+      const x = history[i], p = i ? history[i - 1] : null, tr = el('tr', null, x.t === nowT ? 'now' : '');
+      const delta = (v, pv, unit, lowerBetter = true) => { const c = el('td', Math.round(v * 10) / 10 + unit); if (p && pv != null && Math.abs(v - pv) > (unit === '°' ? 0.05 : 2)) { const better = lowerBetter ? v < pv : v > pv, d = el('span', (v < pv ? ' ▼' : ' ▲'), better ? 'good' : 'worse'); c.append(d); } return c; };
+      tr.append(el('td', whenShort(x.t) + (x.rms === bestRms && history.length > 1 ? ' ★' : '')), delta(x.lag, p && p.lag, ' ms'), delta(x.rms, p && p.rms, '°'), delta(x.v95, p && p.v95, ' ms'), x.e95 != null ? delta(x.e95, p && p.e95, ' ms') : el('td', '–'), delta(x.fps, p && p.fps, '', false), el('td', x.tier + ' · ' + x.cam + (x.arm ? ' · arm' : '')));
+      tb.append(tr);
+    }
+    drawTrend();
+  }
+  function drawTrend() {
+    const c = $('bench-trend'), g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+    if (history.length < 2) { g.fillStyle = '#8ca0bd'; g.font = '13px system-ui'; g.fillText('Run the test again to see how it changes.', 14, H / 2); return; }
+    const px = 40, pw = W - px - 14, ph = H - 44, py = 10, n = history.length;
+    const series = [['lag (ms)', history.map(x => x.lag), '#e8f0ff'], ['error (deg x 10)', history.map(x => x.rms * 10), ACC_HEX]];
+    const mx = Math.max(10, ...series.flatMap(sr => sr[1])) * 1.1;
+    g.font = '11px system-ui'; g.fillStyle = '#8ca0bd'; g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
+    [0, .5, 1].forEach(f => { const y = py + ph - f * ph; g.beginPath(); g.moveTo(px, y); g.lineTo(px + pw, y); g.stroke(); g.fillText(Math.round(f * mx), 6, y + 4); });
+    series.forEach(([name, arr, col], k) => { g.beginPath(); g.strokeStyle = col; g.lineWidth = 2; arr.forEach((v, i) => { const x = px + (n === 1 ? 0 : i / (n - 1)) * pw, y = py + ph - v / mx * ph; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+      arr.forEach((v, i) => { const x = px + i / (n - 1) * pw, y = py + ph - v / mx * ph; g.fillStyle = col; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }); g.fillStyle = col; g.fillText(name, px + 6 + k * 120, H - 6); });
+    g.fillStyle = '#8ca0bd'; g.fillText(whenShort(history[0].t), px, py + ph + 14); const e = whenShort(history[n - 1].t); g.fillText(e, px + pw - g.measureText(e).width, py + ph + 14);
+  }
+  function historyCsv() {
+    const head = 'date,lag_ms,error_deg_rms,error_no_lag_deg,worst_miss_deg,camera_to_tracker_p50_ms,camera_to_tracker_p95_ms,to_arm_p50_ms,to_arm_p95_ms,fps,dropouts,hand_seen_pct,finger_movement_deg,tier,camera,grip_pct,arm_connected';
+    return head + '\n' + history.map(x => [new Date(x.t).toISOString(), x.lag, x.rms, x.rms0, x.max, x.v50, x.v95, x.e50 ?? '', x.e95 ?? '', x.fps, x.gaps, x.cov, x.range, x.tier, x.cam, x.grip, x.arm ? 'yes' : 'no'].join(',')).join('\n') + '\n';
   }
   function draw(r) {
     const c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
@@ -6211,7 +6269,7 @@ const Bench = (() => {
   }
   function summaryText() {
     const r = last; if (!r) return '';
-    return ['ANIMUS accuracy and latency test', new Date().toLocaleString(),
+    return ['ANIMUS accuracy and latency test', when(r.t || Date.now()),
       'Arm follows the hand ' + Math.round(r.lagMs) + ' ms behind; shape error ' + f1(r.rms) + ' deg RMS (' + f1(r.rms / 180 * 100) + '% of full range), worst miss ' + f1(r.max) + ' deg. Without lag compensation: ' + f1(r.rms0) + ' deg.',
       'Camera to tracker: median ' + Math.round(r.vis.p50) + ' ms, 95th percentile ' + Math.round(r.vis.p95) + ' ms, worst ' + Math.round(r.vis.max) + ' ms.',
       r.e2e ? 'Camera to arm write acknowledged: median ' + Math.round(r.e2e.p50) + ' ms, 95th ' + Math.round(r.e2e.p95) + ' ms (' + r.e2e.n + ' writes).' : 'Arm not connected: Bluetooth timing not measured.',
@@ -6225,7 +6283,7 @@ const Bench = (() => {
     return head.join(',') + '\n' + rows.map(x => x.map((v, i) => i === 0 || i === 11 ? Math.round(v) : v.toFixed(1)).join(',')).join('\n') + '\n';
   }
   function download() {
-    if (!last) return; const d = new Date(), p2 = v => String(v).padStart(2, '0');
+    if (!last) return; const d = new Date(last.t || Date.now()), p2 = v => String(v).padStart(2, '0');
     const name = 'animus-accuracy-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.csv';
     const url = URL.createObjectURL(new Blob([csvText()], {type: 'text/csv'})), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Saved ' + name, 3000);
@@ -6235,7 +6293,19 @@ const Bench = (() => {
     const done = () => toast('Summary copied.', 2000), fallback = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch { toast('Could not copy. Select the text yourself.', 3000); } ta.remove(); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
   }
-  $('bench-open').onclick = open; $('bench-go').onclick = start; $('bench-x').onclick = close; $('bench-csv').onclick = download; $('bench-copy').onclick = copy;
+  function dlHistory() {
+    if (!history.length) return; const d = new Date(), p2 = v => String(v).padStart(2, '0');
+    const name = 'animus-test-history-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.csv';
+    const url = URL.createObjectURL(new Blob([historyCsv()], {type: 'text/csv'})), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast('Saved ' + name, 3000);
+  }
+  function clearHist() {                         // two taps, so a stray touch cannot wipe the record
+    const b = $('bench-hclear');
+    if (performance.now() > clearArm) { clearArm = performance.now() + 4000; b.textContent = 'Tap again to delete all'; setTimeout(() => { if (performance.now() >= clearArm) b.textContent = 'Clear history'; }, 4100); return; }
+    clearArm = 0; history = []; saveHist(history); b.textContent = 'Clear history'; paintHist(); toast('Saved tests deleted.', 2500);
+  }
+  $('bench-open').onclick = open; $('bench-go').onclick = start; $('bench-x').onclick = close; $('bench-x2').onclick = close; $('bench-csv').onclick = download; $('bench-copy').onclick = copy;
+  $('bench-hcsv').onclick = dlHistory; $('bench-hclear').onclick = clearHist;
   Object.assign(api, {open, close, preflight, summaryText});
   Object.defineProperties(api, {last: {get: () => last}, phase: {get: () => phase}});      // live values (Object.assign would copy them once)
   return api;
