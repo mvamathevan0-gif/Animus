@@ -864,6 +864,32 @@ def clean_for_speech(text, limit=600):
 
 _warned_tts = False
 
+# THE VOICE: calm and British, like a butler. Best to worst:
+#   1. Piper (natural). Install it, download a British male voice such as en_GB-alan-medium, and set ANIMUS_PIPER_MODEL=/path/to/en_GB-alan-medium.onnx
+#   2. espeak-ng with the British "received pronunciation" voice, slower and a little lower (sudo apt install espeak-ng alsa-utils)
+#   3. plain espeak with its UK voice
+# ANIMUS_VOICE, ANIMUS_VOICE_SPEED and ANIMUS_VOICE_PITCH change the espeak voice; ANIMUS_PIPER_RATE is the voice's sample rate (22050 for medium voices).
+PIPER_MODEL = os.environ.get("ANIMUS_PIPER_MODEL", "")
+PIPER_RATE = os.environ.get("ANIMUS_PIPER_RATE", "22050")
+VOICE_SPEED = os.environ.get("ANIMUS_VOICE_SPEED", "148")
+VOICE_PITCH = os.environ.get("ANIMUS_VOICE_PITCH", "32")
+
+def tts_plan():
+    """(say command, play command, name) for the best voice installed, or None."""
+    aplay = shutil.which("aplay")
+    if not aplay:
+        return None
+    piper = shutil.which("piper")
+    if piper and PIPER_MODEL and Path(PIPER_MODEL).is_file():
+        return [piper, "--model", PIPER_MODEL, "--output_raw"], [aplay, "-q", "-r", PIPER_RATE, "-f", "S16_LE", "-t", "raw", "-"], "piper"
+    ng = shutil.which("espeak-ng")
+    old = shutil.which("espeak")
+    exe = ng or old
+    if not exe:
+        return None
+    voice = os.environ.get("ANIMUS_VOICE") or ("en-gb-x-rp" if ng else "en-uk")
+    return [exe, "-v", voice, "-s", VOICE_SPEED, "-p", VOICE_PITCH, "--stdin", "--stdout"], [aplay, "-q"], "espeak-ng" if ng else "espeak"
+
 def speak(text):
     global _warned_tts
     print(f"\n[ANIMUS Answer]:\n{text}\n", flush=True)
@@ -872,19 +898,20 @@ def speak(text):
     if not spoken:
         push("state", state="idle")           # without this the HUD would stay on "thinking"
         return
-    if not (shutil.which("espeak") and shutil.which("aplay")):
+    plan = tts_plan()
+    if not plan:
         if not _warned_tts:
             _warned_tts = True
-            print("[ANIMUS Core] espeak or aplay is missing, so replies are shown but not spoken (sudo apt install espeak alsa-utils).")
+            print("[ANIMUS Core] No voice is installed, so replies are shown but not spoken (sudo apt install espeak-ng alsa-utils).")
         push("state", state="idle")           # same here: the reply is shown, so stop "thinking"
         return
+    say_cmd, play_cmd, _name = plan
     push("state", state="speaking")
     try:
-        say = subprocess.Popen(["espeak", "--stdin", "--stdout"], stdin=subprocess.PIPE,
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        play = subprocess.Popen(["aplay", "-q"], stdin=say.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        say = subprocess.Popen(say_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        play = subprocess.Popen(play_cmd, stdin=say.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         say.stdout.close()
-        say.stdin.write(spoken.encode())
+        say.stdin.write((spoken + "\n").encode())
         say.stdin.close()
         play.wait()
         say.wait()

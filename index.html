@@ -2336,13 +2336,35 @@ function startTimedCamera(ms) {
   setPeek('manual', true, d);
   return 'Camera on for ' + fmtDur(d) + '. It switches itself off again.';
 }
+/* THE VOICE. Calm and British, like a butler. Which voices exist depends on the device, so the best match is picked from what is installed:
+   Chrome / Chromebook "Google UK English Male", Windows "Microsoft George / Ryan", Mac "Daniel". "Change the voice" steps through the English ones; "Jarvis voice" goes back. */
+const JARVIS_VOICES = ['Google UK English Male', 'George', 'Ryan', 'Thomas', 'Daniel', 'Oliver', 'Arthur', 'Malcolm'];
+const JV = {rate: 0.96, pitch: 0.88};
+let voiceName = store.get('voiceName', '');
+const englishVoices = () => { try { return (speechSynthesis.getVoices() || []).filter(v => /^en[-_]/i.test(v.lang)); } catch { return []; } };
+function jarvisVoice() {
+  const vs = englishVoices(); if (!vs.length) return null;
+  if (voiceName) { const f = vs.find(v => v.name === voiceName); if (f) return f; }
+  const gb = vs.filter(v => /^en[-_]GB/i.test(v.lang));
+  for (const k of JARVIS_VOICES) { const f = gb.find(v => v.name.includes(k)) || vs.find(v => v.name.includes(k) && /UK|British|GB/i.test(v.name + v.lang)); if (f) return f; }
+  return gb.find(v => !/female|zira|hazel|susan|libby|sonia|maisie/i.test(v.name)) || gb[0] || vs[0];
+}
+function cycleVoice() {
+  const vs = englishVoices().sort((a, b) => (/^en[-_]GB/i.test(b.lang) - /^en[-_]GB/i.test(a.lang)) || a.name.localeCompare(b.name));
+  if (!vs.length) return 'This browser has no English voices to choose from.';
+  const cur = jarvisVoice(), i = cur ? vs.findIndex(v => v.name === cur.name) : -1, next = vs[(i + 1) % vs.length];
+  voiceName = next.name; store.set('voiceName', voiceName); speakLocal('At your service.', true);
+  return 'Voice: ' + next.name + ' (' + next.lang + '). Say change the voice for the next one, or Jarvis voice to go back.';
+}
 function speakLocal(text, force) {
   if (!force && profile() && profile().minimal && text.length > 40) return;      // brief mode: only short confirmations are spoken
   if (!('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const v = {precision: [.95, 1], experiment: [1.1, 1.2], caution: [1.05, .85], brief: [1.15, 1], sleepy: [.8, .85], curious: [1, 1.1], bored: [.85, .9]}[moodName]; if (v) { u.rate = v[0]; u.pitch = v[1]; }      // the voice follows the mood
+    const u = new SpeechSynthesisUtterance(text), jv = jarvisVoice();
+    if (jv) { u.voice = jv; u.lang = jv.lang; }
+    const v = {precision: [.95, 1], experiment: [1.1, 1.2], caution: [1.05, .85], brief: [1.15, 1], sleepy: [.8, .85], curious: [1, 1.1], bored: [.85, .9]}[moodName];
+    u.rate = clamp(JV.rate * (v ? v[0] : 1), 0.5, 1.6); u.pitch = clamp(JV.pitch * (v ? v[1] : 1), 0.5, 1.6);      // the calm base voice, nudged by the mood
     u.onstart = () => { localSpeaking = true; faceSync(); };
     u.onboundary = () => faceBeat();                    // one beat per spoken word, when the browser reports word boundaries
     u.onend = u.onerror = () => { localSpeaking = false; speakEndAt = performance.now(); faceSync(); };
@@ -2448,6 +2470,8 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/^(?:hide|close|dismiss) (?:the )?diagnostics?(?: panel| hud| window)?$/.test(t)) return SpatialHud.close() ? 'Diagnostics closed.' : 'Diagnostics are not open.';
   if (/^(?:turn |switch )?(?:spatial |pinch )(?:gestures?|controls?|hud) (on|off)$/.test(t)) { const on = /on$/.test(t); store.set('gx', on ? '1' : '0'); SpatialHud.setEnabled(on); return on ? 'Spatial gestures are on.' : 'Spatial gestures are off. Say show diagnostics to open the panel by voice.'; }
   { const m = /^pinch (?:sensitivity )?(easy|easier|normal|firm|firmer|harder)$/.exec(t); if (m) { const l = {easier: 'easy', firmer: 'firm', harder: 'firm'}[m[1]] || m[1]; SpatialHud.setSensitivity(l); store.set('gxSens', l); return 'Pinch sensitivity: ' + l + '.'; } }
+  if (/^(?:change|switch|next|another|different) (?:the |your )?voice$/.test(t)) return cycleVoice();
+  if (/^(?:jarvis voice|use the jarvis voice|reset (?:the |your )?voice|default voice)$/.test(t)) { voiceName = ''; store.set('voiceName', ''); speakLocal('Good evening. At your service.', true); const v = jarvisVoice(); return 'Back to the Jarvis voice' + (v ? ' (' + v.name + ').' : '.'); }
   if (/^(?:clean slate|reset(?: the)? (?:hud|screen|demo|everything)|start over|new (?:run|visitor))$/.test(t)) { const r = resetToCleanState({hard: /everything/.test(t)}); return r.kept.length ? 'Clean slate. The ' + r.kept.join(' and the ') + ' stayed on, that is for a person to clear.' : 'Clean slate.'; }
   if (/^(?:run |start |open )?(?:the )?(?:accuracy|latency|benchmark|performance)(?: and latency)?(?: test)?$/.test(t)) { Bench.open(); return 'Opening the accuracy and latency test.'; }
   if (/^(?:system check|preflight|pre-flight|are you ready)$/.test(t)) { const bad = Bench.preflight().filter(x => x.ok === false); return bad.length ? 'Not ready: ' + bad.map(x => x.name.toLowerCase()).join(', ') + '.' : 'All systems ready.'; }
@@ -2541,6 +2565,11 @@ function runCommand(raw, source = 'typed') {
   if (/^(again|repeat|repeat that|do it again)$/.test(t)) {
     const prev = hist.find(h => !/^(again|repeat|repeat that|do it again)$/.test(normText(h)));
     if (prev) runCommand(prev, source); else toast('Nothing to repeat yet.');
+    return;
+  }
+  if (Bench.active && !/\b(emergency stop|e stop|estop|halt|stop everything|stop the (hand|arm))\b/.test(t)) {      // during the accuracy test the e-stop is the only command that works
+    if (/^(?:cancel|stop|end|abort|close)(?: the)?(?: accuracy| latency)?(?: test)?$/.test(t)) { Bench.close(); setReply('Test cancelled.', 'local'); }
+    else toast('The accuracy test is running. Only the emergency stop works until it ends. Say cancel to end it.', 3500);
     return;
   }
   cmdSource = source; touch(); Demo.seen(t); if (!awake) setAwake(true, false);
@@ -2692,7 +2721,7 @@ function onCore(m) {
   else if (m.type === 'estop') setEstop(true, false);
   else if (m.type === 'lock') { if (m.on !== locked) setLocked(m.on, false); }
   else if (m.type === 'ghost') setGhost(!!m.on);
-  else if (m.type === 'hand_command') applyCommandPose(m.angles);
+  else if (m.type === 'hand_command') { if (!Bench.active) applyCommandPose(m.angles); }      // a pose from the core would spoil a running test
   else if (m.type === 'remote_state') PhoneRemote.onState(m);      // the Phone remote (APP 40B)
   else if (m.type === 'remote_cmd') PhoneRemote.onCmd(m);
 }
@@ -3586,7 +3615,7 @@ function touch() {
   if (drowsy) { const was = drowsy; drowsy = 0; faceStartleUntil = lastActive + 900; setTimeout(faceSync, 950); Persona.drowsyChanged(0, was); faceSync(); Persona.react('startle'); }      // woken from drowsing: eyes pop open, the hand twitches up
 }
 function drowsyTick(idle, limit) {      // before auto-sleep it gets drowsy: eyes droop at 60% of the idle time, nearly shut at 85%, then the usual sleep animation
-  const calm = awake && AUTO_SLEEP_MS && !estop && !locked && !mirror && !showMode && !busy() && rec.phase === 'idle' && !isSpeaking() && coreState !== 'thinking' && !faceWaiting;
+  const calm = awake && AUTO_SLEEP_MS && !estop && !locked && !mirror && !showMode && !busy() && !Bench.active && rec.phase === 'idle' && !isSpeaking() && coreState !== 'thinking' && !faceWaiting;
   const lvl = !calm ? 0 : idle > limit * .85 ? 2 : idle > limit * .6 ? 1 : 0;
   if (lvl === drowsy) return;
   const prev = drowsy; drowsy = lvl; faceSync(); Persona.drowsyChanged(lvl, prev);
@@ -4033,7 +4062,7 @@ const Persona = (() => {
   const ampNow = () => (MOOD_AMP[moodName] || 1) * (state === 'low' ? .6 : 1);
   function applyRest() { NAMES.forEach(n => { REST[n] = clamp(REST0[n] + (MOOD_REST[moodName] || 0) - drowsy * 12, 20, 178); }); }
   const can = () => enabled() && !(profile() && profile().still) && ui.mode === 'JARVIS' && awake && !estop && !locked && !linkTrouble && !mirror && !busy() &&
-    rec.phase === 'idle' && rps.phase === 'idle' && !FingerAngles.isCalibrating() && !showMode && !animating;
+    rec.phase === 'idle' && rps.phase === 'idle' && !FingerAngles.isCalibrating() && !showMode && !animating && !Bench.active;
   const talking = () => coreState === 'speaking' || localSpeaking;
 
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; cur = null; }
@@ -6092,7 +6121,9 @@ const PhoneRemote = (() => {
    From those it works out how far behind the arm follows, how closely it copies the hand, and how long the camera-to-tracker step takes.
    If the arm is connected it also times camera -> tracker -> Bluetooth write acknowledged.
    What it can NOT see: where the physical fingers really are. The arm has no position sensor, so this measures the software pipeline.
-   It costs one boolean check per frame while no test is running. Closing every finger tightly is the fist e-stop, so the test asks for a half close.
+   While it runs (waiting for the hand, the count-in and the 15 s) NOTHING else may move or change the arm: gestures, voice and typed commands, poses from the core, idle moves, auto-sleep and Pinch Mode are all held off.
+   Only the emergency stop works (button, fist, voice, phone). Closing every finger tightly is the fist e-stop, so the test asks for a half close.
+   It costs one boolean check per frame while no test is running.
    ===================================================================== */
 const Bench = (() => {
   const WAIT_MS = 20000, COUNT_MS = 3000, RUN_MS = 15000, MIN_RANGE = 40, GAP_MS = 150, STEP = 10, MAX_LAG = 400;
@@ -6150,12 +6181,14 @@ const Bench = (() => {
   }
   function start() {
     const no = refuse(); if (no) { msg.textContent = no; return; }
+    try { SpatialHud.close(); SpatialHud.setMode(false, 'test'); closeHub(); setMirror(false); if (showMode) setShowMode(false); resetGestures(); } catch (e) { console.warn('bench clear', e); }      // nothing else may be running or armed while the test measures
     phase = 'wait'; rows = []; e2e = []; seen = 0; outBox.hidden = true; barw.hidden = false; fill.style.width = '0'; setBtns({}); tBegin = performance.now();
     msg.textContent = 'Show your hand to the camera…';
     clearInterval(timer); timer = setInterval(tick, 100);
   }
   function tick() {
     const now = performance.now(), why = refuse();
+    touch();                                              // no auto-sleep or idle slideshow while the test runs
     if (why && phase !== 'run') { abort(why); return; }
     if (phase === 'wait') {
       seen = now - lastHandAt < 250 ? (seen || now) : 0;
@@ -6307,7 +6340,7 @@ const Bench = (() => {
   $('bench-open').onclick = open; $('bench-go').onclick = start; $('bench-x').onclick = close; $('bench-x2').onclick = close; $('bench-csv').onclick = download; $('bench-copy').onclick = copy;
   $('bench-hcsv').onclick = dlHistory; $('bench-hclear').onclick = clearHist;
   Object.assign(api, {open, close, preflight, summaryText});
-  Object.defineProperties(api, {last: {get: () => last}, phase: {get: () => phase}});      // live values (Object.assign would copy them once)
+  Object.defineProperties(api, {last: {get: () => last}, phase: {get: () => phase}, active: {get: () => phase === 'wait' || phase === 'count' || phase === 'run'}});      // live values (Object.assign would copy them once)
   return api;
 })();
 
@@ -6406,7 +6439,7 @@ $('start').onclick = async () => {
       const P = wl || sm.lm.map(p => ({x: p.x, y: p.y * asp, z: p.z}));
       if (wl && need3D()) track3D(wl);                 // the 3D hand is not on screen: skip its smoothing
       OperatorHandshake.feed(P, Math.hypot(lm[0].x - lm[9].x, (lm[0].y - lm[9].y) * asp));   // hand shape + palm signature (palm length in the frame gates the distance)
-      const spatial = SpatialHud.enabled && (SpatialHud.mode || SpatialHud.isOpen()) ? SpatialHud.feed(sm.lm, pick.wl || P, asp, performance.now(), pick.lm) : NO_SPATIAL;      // pinch mode and the sweep only matter while Pinch Mode is on or the diagnostics are open      // Pinch Mode pointer and the sweep (APP 40): lightly filtered landmarks for the pointer, raw ones for the pinch ratio and the sweep speed
+      const spatial = SpatialHud.enabled && !Bench.active && (SpatialHud.mode || SpatialHud.isOpen()) ? SpatialHud.feed(sm.lm, pick.wl || P, asp, performance.now(), pick.lm) : NO_SPATIAL;      // pinch mode and the sweep only matter while Pinch Mode is on or the diagnostics are open      // Pinch Mode pointer and the sweep (APP 40): lightly filtered landmarks for the pointer, raw ones for the pinch ratio and the sweep speed
 
       const feat = FingerAngles.measure(P);
       FingerAngles.sample(feat);                     // feeds the finger calibration while one is running
@@ -6420,7 +6453,7 @@ $('start').onclick = async () => {
 
       rpsSample(raw);
       // Pinch Mode switch: all four fingers (not the thumb) down and up twice, fast. A flick in progress pauses the palm / thumb holds below.
-      const flickBusy = SpatialHud.fingers(Math.min(vals.index, vals.middle, vals.ring, vals.pinky), Math.max(vals.index, vals.middle, vals.ring, vals.pinky), performance.now(), performance.now() - handSince >= FLICK_SETTLE_MS);      // calibrated angles, not the sensitivity-scaled ones: the slider must not move the flick's thresholds
+      const flickBusy = SpatialHud.fingers(Math.min(vals.index, vals.middle, vals.ring, vals.pinky), Math.max(vals.index, vals.middle, vals.ring, vals.pinky), performance.now(), performance.now() - handSince >= FLICK_SETTLE_MS && !Bench.active);      // calibrated angles, not the sensitivity-scaled ones: the slider must not move the flick's thresholds
 
       // e. safety gestures: a fist is the emergency stop, a fast wrist whip starts the slow-wave guard
       // Fist = instant e-stop (raw values, ~3 frames of debounce). Works in every mode, even while a pose runs.
@@ -6433,7 +6466,7 @@ $('start').onclick = async () => {
       if (whip.y !== null && dtw > 0.005 && dtw < 0.12) whip.frames = Math.abs(pick.lm[0].y - whip.y) / dtw > WHIP_SPEED ? whip.frames + 1 : 0;
       else whip.frames = 0;
       whip.y = pick.lm[0].y; whip.t = nowW;      // the whip guard reads the raw wrist, not the smoothed one
-      if (whipOn && whip.frames >= WHIP_FRAMES && nowW >= whip.cool && !guardActive && !estop && !locked && rec.phase === 'idle' && !busy()) { whip.frames = 0; triggerGuard(); }
+      if (whipOn && whip.frames >= WHIP_FRAMES && nowW >= whip.cool && !guardActive && !estop && !locked && rec.phase === 'idle' && !busy() && !Bench.active) { whip.frames = 0; triggerGuard(); }
 
       // f. smooth and show the angles, and record them while recording
       if (busy()) { AngleSmooth.reset(); gest.names = new Set(fistNow ? ['fist'] : []); gest.prog = 0; drawGhost(); return; }   // a pose, sequence, recording playback, guard or sleep animation owns the output
@@ -6453,10 +6486,10 @@ $('start').onclick = async () => {
       peaceFrames = peace ? peaceFrames + 1 : 0;
       peaceOff = peace ? 0 : peaceOff + 1;
       if (peaceOff >= 6) peaceArmed = true;
-      if (peaceFrames >= PEACE_FRAMES && peaceArmed && now >= peaceCool && (!awake || locked) && rec.phase === 'idle') {
+      if (peaceFrames >= PEACE_FRAMES && peaceArmed && now >= peaceCool && (!awake || locked) && rec.phase === 'idle' && !Bench.active) {
         peaceArmed = false; peaceCool = now + PEACE_COOLDOWN_MS; gestureBlockUntil = now + GESTURE_BLOCK_MS; wakeByPeace();
       }
-      const blocked = now < gestureBlockUntil || rec.phase !== 'idle' || rps.phase !== 'idle' || OperatorHandshake.getState().calibrating || FingerAngles.isCalibrating() || spatial.blocksHolds || flickBusy;   // an open palm is also what calibration asks for; a sweep, pinch or drag also pauses the palm and shaka holds      // no lock, show-mode or mirror gestures while recording
+      const blocked = now < gestureBlockUntil || Bench.active || rec.phase !== 'idle' || rps.phase !== 'idle' || OperatorHandshake.getState().calibrating || FingerAngles.isCalibrating() || spatial.blocksHolds || flickBusy;   // an open palm is also what calibration asks for; a sweep, pinch or drag also pauses the palm and shaka holds      // no lock, show-mode or mirror gestures while recording
 
       const thumbDir = (() => { const a = lm[2], b = lm[4], dy = (b.y - a.y) * asp, dx = b.x - a.x; return dy / (Math.hypot(dx, dy) || 1); })();
       const thumbOnly = smooth.thumb > 100 && ['index','middle','ring','pinky'].every(n => smooth[n] < 70);
