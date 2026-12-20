@@ -101,8 +101,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Animus</title>
 <link rel="icon" href="data:,">
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<!-- MediaPipe runs from the mediapipe/ folder next to this file, so tracking works with no internet. If that folder is missing, the same files are fetched from the CDN instead. -->
+<script src="mediapipe/drawing_utils.js"></script>
+<script id="mp-check-draw">if (typeof drawConnectors !== 'function') document.write('<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"><\/script>');</script>
+<script src="mediapipe/hands.js"></script>
+<script id="mp-check-hands">window.__mpLocalHands = typeof Hands === 'function'; if (!window.__mpLocalHands) document.write('<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"><\/script>');</script>
 <style>
 /* =====================================================================
    CSS 1. THEME TOKENS AND BASE
@@ -6399,8 +6402,9 @@ $('start').onclick = async () => {
 
     // 4. Every tracker result: pick the hand, smooth it, read the fingers, run the gestures, drive the arm.
     let handsErrors = 0;
+    let mpOk = false;                        // true once the tracker has delivered a result at all
     const safeHands = res => {               // an error in one frame is caught: the filters start again clean, the arm gets nothing from that frame, and the next frame carries on
-      const c0 = performance.now();
+      const c0 = performance.now(); mpOk = true;
       try { onHands(res); if (handsErrors > 0) handsErrors -= 0.02; }
       catch (e) {
         console.warn('tracking frame', e);
@@ -6522,13 +6526,14 @@ $('start').onclick = async () => {
     };
     // 5. Build the tracker, and rebuild it if it fails.
     const makeHands = () => {
-      const h = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
+      const h = new Hands({locateFile: f => window.__mpLocalHands ? new URL('mediapipe/' + f, location.href).href : `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});      // the local folder first, the CDN only if the local files are missing
       h.setOptions(handOptions()); h.onResults(safeHands); handsRef = h; HandGate.reset(); return h;
     };
     hands = makeHands();
     let sendFails = 0, rebuilding = false;
     const rebuild = async () => {            // e.g. the WebGL context was lost: build a fresh tracker instead of failing forever
       rebuilding = true;
+      if (!mpOk && window.__mpLocalHands) { window.__mpLocalHands = false; toast('The local tracker files would not load. Trying the online copy.', 4000); }      // a half-copied mediapipe folder must not leave tracking dead
       try { await hands.close(); } catch {}
       try { hands = makeHands(); sendFails = 0; toast('Hand tracker restarted.'); } catch (e) { console.warn(e); }
       rebuilding = false;

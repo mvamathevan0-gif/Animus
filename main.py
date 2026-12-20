@@ -362,12 +362,31 @@ def save_memory():
 # =====================================================================
 # 5. HUD BRIDGE: static server (index.html and /health) + WebSocket
 # =====================================================================
+MP_DIR = BASE_DIR / "mediapipe"
+MP_NAME_RE = re.compile(r"[A-Za-z0-9_.\-]+")
+
+def mediapipe_file(path):
+    """/mediapipe/<name> -> the file in the mediapipe folder next to this script (the hand-tracking model and code, so tracking works offline), or None.
+    Only a plain file name in that one folder: no sub-folders, no '..', nothing else from this directory."""
+    if not path.startswith("/mediapipe/"):
+        return None
+    name = path[len("/mediapipe/"):]
+    if not MP_NAME_RE.fullmatch(name) or name.startswith("."):
+        return None
+    f = MP_DIR / name
+    return f if f.is_file() else None
+
 class HudHandler(http.server.SimpleHTTPRequestHandler):
-    """Serves index.html and a read-only /health report. Nothing else from this folder."""
+    """Serves index.html, the mediapipe/ files, and a read-only /health report. Nothing else from this folder."""
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".data": "application/octet-stream",
+                      ".binarypb": "application/octet-stream", ".tflite": "application/octet-stream", ".js": "text/javascript"}
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self.path = "/index.html"
+            return super().do_GET()
+        if mediapipe_file(path):
+            self.path = path
             return super().do_GET()
         if path == "/health":
             body = json.dumps({"ok": True, "version": "3.3", "hud_clients": len(CLIENTS), "locked": LOCKED,
@@ -384,9 +403,15 @@ class HudHandler(http.server.SimpleHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self.path = "/index.html"
             return super().do_HEAD()
+        if mediapipe_file(path):
+            self.path = path
+            return super().do_HEAD()
         self.send_error(404)
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")      # always serve the latest index.html
+        if self.path.split("?")[0].startswith("/mediapipe/"):
+            self.send_header("Cache-Control", "public, max-age=604800")      # about 24 MB that never changes: the browser keeps it
+        else:
+            self.send_header("Cache-Control", "no-store")                    # always serve the latest index.html
         super().end_headers()
     def log_message(self, *a): pass
 
