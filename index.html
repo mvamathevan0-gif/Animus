@@ -771,6 +771,29 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .bench-btns{position:sticky;bottom:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:8px;margin:10px -16px -14px;padding:10px 16px 14px;background:#060e18;border-top:1px solid var(--line)}
 .bench-btn{border:1px solid var(--accent);background:transparent;color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
 .bench-btn[hidden]{display:none}.bench-btn:disabled{opacity:.45;cursor:default}
+#pipe{position:fixed;z-index:6000;left:36px;bottom:104px;width:318px;padding:9px 11px 8px;border:1px solid rgba(77,163,255,.30);border-radius:14px;background:rgba(6,14,24,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:11.5px/1.35 var(--mono,ui-monospace,monospace);color:#e8f0ff;pointer-events:none}
+#pipe[hidden],#pp-tab[hidden]{display:none}
+.pp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;letter-spacing:.12em;color:var(--dim);font-size:10px;margin-bottom:6px}
+.pp-head #pp-mode{letter-spacing:.02em;color:var(--accent);text-transform:none;margin-left:auto}
+#pp-x{pointer-events:auto;border:0;background:transparent;color:inherit;font-size:15px;line-height:1;cursor:pointer;padding:0 2px}
+.pp-chain{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:center}.pp-chain i{color:var(--dim);font-style:normal}
+.pp-chip{padding:2px 6px;border-radius:7px;border:1px solid rgba(255,255,255,.14);color:var(--dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:opacity .4s}
+.pp-chip.on{color:#fff;border-color:var(--pc,#4da3ff);box-shadow:0 0 8px var(--pc,#4da3ff);animation:ppPulse 1s ease-in-out infinite}
+.pp-chip.done{color:#e8f0ff;border-color:var(--pc,#4da3ff)}.pp-chip.err{color:#ff9aa6;border-color:#ff4d5e}
+#pipe.quiet .pp-chip{opacity:.5}
+#pp-line{min-height:1.5em;margin:6px 0 4px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pp-wave{width:100%;height:52px;display:block}
+#pp-tab{position:fixed;z-index:6000;left:0;bottom:104px;writing-mode:vertical-rl;padding:8px 4px;border:1px solid rgba(77,163,255,.3);border-left:0;border-radius:0 8px 8px 0;background:rgba(6,14,24,.6);color:var(--dim);font:10px var(--mono,monospace);letter-spacing:.14em;cursor:pointer}
+/* in Jarvis mode the left side holds the text box, so the panel moves to the empty space in the right column */
+:root[data-ui="JARVIS"] #pipe{left:auto;right:24px;bottom:122px}
+:root[data-ui="JARVIS"] #pp-tab{left:auto;right:0;bottom:122px;border-left:1px solid rgba(77,163,255,.3);border-right:0;border-radius:8px 0 0 8px}
+@keyframes ppPulse{50%{box-shadow:0 0 2px var(--pc,#4da3ff)}}
+@media (max-width:760px),(prefers-reduced-motion:reduce){.pp-chip.on{animation:none}}
+@media (max-width:900px){#pipe,#pp-tab{display:none!important}}
+#jarvis-ring{position:fixed;z-index:6500;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:30px;height:30px;border-radius:50%;border:3px solid #34d399;background:transparent;box-shadow:0 0 10px rgba(52,211,153,.55),inset 0 0 6px rgba(52,211,153,.35);cursor:pointer;padding:0;animation:ringPulse 2.6s ease-in-out infinite}
+#jarvis-ring[hidden]{display:none}#jarvis-ring:hover{box-shadow:0 0 16px rgba(52,211,153,.9),inset 0 0 8px rgba(52,211,153,.5)}
+@keyframes ringPulse{50%{box-shadow:0 0 18px rgba(52,211,153,.85),inset 0 0 8px rgba(52,211,153,.5)}}
+@media (prefers-reduced-motion:reduce){#jarvis-ring{animation:none}}
 #link-strip{position:fixed;z-index:8500;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:min(460px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(6,14,24,.92);font-size:13.5px;pointer-events:none}
 #link-strip[hidden]{display:none}#link-strip button{pointer-events:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
 #link-strip.danger{border-color:var(--danger,#ff3344);color:#ffd6da}#link-strip.warn{border-color:var(--warn,#fbbf24);color:#ffe9a8}#link-strip.dim{color:var(--dim,#8ca0bd)}
@@ -971,6 +994,16 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           </div>
         </div>
       </div>
+      <aside id="pipe" aria-label="Voice and command pipeline" hidden>
+        <div class="pp-head"><span>PIPELINE</span><span id="pp-mode"></span><button id="pp-x" type="button" aria-label="Hide the pipeline panel">–</button></div>
+        <div class="pp-chain" id="pp-chain">
+          <span class="pp-chip" data-s="wake">WAKE</span><i>→</i><span class="pp-chip" data-s="stt">STT</span><i>→</i><span class="pp-chip" data-s="route">ROUTE</span><i>→</i><span class="pp-chip" data-s="tx">ESP32</span>
+        </div>
+        <div id="pp-line"></div>
+        <canvas id="pp-wave" width="500" height="104"></canvas>
+      </aside>
+      <button id="pp-tab" type="button" hidden>PIPELINE</button>
+      <button id="jarvis-ring" type="button" aria-label="Run the accuracy and latency test" title="Run the accuracy and latency test" hidden></button>
       <div id="link-strip" role="status" aria-live="polite" hidden><span id="ls-txt"></span><button id="ls-btn" type="button" hidden></button></div>
       <div id="phone-inbox" hidden aria-live="polite"></div>
       <div class="metrics" id="metrics">
@@ -1839,12 +1872,14 @@ let awake = false, estop = false, mirror = false, attract = false, animating = f
 let showMode = false, offlineForced = false, netDown = !navigator.onLine, trackingOff = false;
 let locked = store.get('locked', '0') === '1';
 let coreState = 'idle', btName = '', btBatt = '', armedUntil = 0;
+const modeSmoothAdd = () => { const p = MODE_PROFILE[moodName]; return p && p.smoothAdd ? p.smoothAdd : 0; };
 const MOOD_NAMES = ['normal', 'precision', 'experiment', 'caution', 'brief', 'sleepy', 'curious', 'bored'];
 const MODE_PROFILE = {      // the four operating modes. speed and grip are CEILINGS on top of the sliders: leaving the mode gives the sliders back unchanged
-  precision:  {label: 'Precision',  speed: 450, grip: 80,  still: true,  terse: 2, say: 'Slow and exact, with no surprise movement.'},
-  experiment: {label: 'Experiment', speed: 900, grip: 100, still: false, chatty: true, say: 'Quick and expressive, and the safety limits stay on.'},
-  caution:    {label: 'Caution',    speed: 300, grip: 60,  still: true,  blunt: true, confirm: true, say: 'Tight limits, and big moves need your confirmation.'},
-  brief:      {label: 'Brief',      speed: 600, grip: 80,  still: true,  terse: 1, minimal: true, say: 'Minimal replies and conservative defaults.'},
+  // (the internal ids stay the same; the names are what the person sees.) smoothAdd moves the smoothing slider: more smoothing = steadier but later, less = lower lag but jumpier
+  precision:  {label: 'Precision', speed: 450,  grip: 80,  still: true,  terse: 2, smoothAdd: 25,  say: 'Most accurate: heavier smoothing, a low speed limit, no idle moves.'},
+  experiment: {label: 'Quick',     speed: 1200, grip: 100, still: false, chatty: true, smoothAdd: -25, say: 'Lowest lag: light smoothing and a high speed limit. The safety limits stay on.'},
+  caution:    {label: 'Visitor',   speed: 300,  grip: 60,  still: true,  blunt: true, confirm: true, smoothAdd: 10, say: 'Safe for new people: tight limits, and big moves need your confirmation.'},
+  brief:      {label: 'Booth',     speed: 600,  grip: 80,  still: true,  terse: 1, minimal: true, booth: true, smoothAdd: 0, say: 'For the stand: short replies, and it resets itself between visitors.'},
 };
 let moodName = store.get('mood', 'normal'); if (!MOOD_NAMES.includes(moodName)) moodName = 'normal';
 let moodEvent = () => {}, limitNote = () => {};      // filled in by the Mood and Guard modules      // filled in by the Mood module: the first paint can run an e-stop before that module exists
@@ -2473,6 +2508,7 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/^(?:hide|close|dismiss) (?:the )?diagnostics?(?: panel| hud| window)?$/.test(t)) return SpatialHud.close() ? 'Diagnostics closed.' : 'Diagnostics are not open.';
   if (/^(?:turn |switch )?(?:spatial |pinch )(?:gestures?|controls?|hud) (on|off)$/.test(t)) { const on = /on$/.test(t); store.set('gx', on ? '1' : '0'); SpatialHud.setEnabled(on); return on ? 'Spatial gestures are on.' : 'Spatial gestures are off. Say show diagnostics to open the panel by voice.'; }
   { const m = /^pinch (?:sensitivity )?(easy|easier|normal|firm|firmer|harder)$/.exec(t); if (m) { const l = {easier: 'easy', firmer: 'firm', harder: 'firm'}[m[1]] || m[1]; SpatialHud.setSensitivity(l); store.set('gxSens', l); return 'Pinch sensitivity: ' + l + '.'; } }
+  { const m = /^(?:pipeline|the pipeline|pipeline panel)(?: (on|off|show|hide))?$/.exec(t); if (m) { Pipeline.show(m[1] ? /on|show/.test(m[1]) : !Pipeline.visible); return 'Pipeline panel ' + (Pipeline.visible ? 'on.' : 'off.'); } }
   if (/^(?:change|switch|next|another|different) (?:the |your )?voice$/.test(t)) return cycleVoice();
   if (/^(?:jarvis voice|use the jarvis voice|reset (?:the |your )?voice|default voice)$/.test(t)) { voiceName = ''; store.set('voiceName', ''); speakLocal('Good evening. At your service.', true); const v = jarvisVoice(); return 'Back to the Jarvis voice' + (v ? ' (' + v.name + ').' : '.'); }
   if (/^(?:clean slate|reset(?: the)? (?:hud|screen|demo|everything)|start over|new (?:run|visitor))$/.test(t)) { const r = resetToCleanState({hard: /everything/.test(t)}); return r.kept.length ? 'Clean slate. The ' + r.kept.join(' and the ') + ' stayed on, that is for a person to clear.' : 'Clean slate.'; }
@@ -2576,7 +2612,7 @@ function runCommand(raw, source = 'typed') {
     return;
   }
   cmdSource = source; touch(); Demo.seen(t); if (!awake) setAwake(true, false);
-  setTranscript('“' + raw.trim() + '”');
+  setTranscript('“' + raw.trim() + '”'); Pipeline.stt(raw.trim(), source);
   $('reply').hidden = true; $('rp2').hidden = true; $('reply-src').hidden = true;
   pushHistory(raw.trim());
   const faq = isQuestion(t) ? animusFaq(t) : null;
@@ -2587,10 +2623,10 @@ function runCommand(raw, source = 'typed') {
   if (out0 === null && tn.kind && short) { out0 = Mood.line({normal: 'Thank you.', precision: 'Noted. Thank you.', experiment: 'Aww, thanks!', caution: 'Noted. Thanks.', brief: 'Thanks.', sleepy: 'Mm. Thanks.'}); solo = true; }
   if (out0 === null && tn.harsh && short) { out0 = tn.suffix || Mood.fixed('Understood. I will keep it simple. Tell me what to do.'); solo = true; }
   const out = out0 === null ? null : (solo ? out0 : (tn.prefix || '') + Mood.say(out0) + (tn.suffix ? ' ' + tn.suffix : ''));
-  if (out !== null) { setReply(out, 'local'); if (source === 'voice') speakLocal(out); return; }
+  if (out !== null) { Pipeline.route('local'); setReply(out, 'local'); Pipeline.reply(0); if (source === 'voice') speakLocal(out); return; }
   if (wsOpen()) {
     coreSentAt = performance.now();
-    wsSend({type: 'text_command', text: raw.trim(), source});
+    wsSend({type: 'text_command', text: raw.trim(), source}); Pipeline.route('core');
     setReply('Thinking…', 'core');
     corePending = setTimeout(() => setReply('The voice core did not answer in 25 seconds. It may be busy, or the cloud AI may be unreachable. Check the terminal running animus.py.', 'error'), CORE_TIMEOUT_MS);
   } else {
@@ -2719,7 +2755,9 @@ function onCore(m) {
     aiStatus = m.ai || aiStatus; renderConn(); syncPhoneUI();
     if (m.type === 'hello') { if (m.estop === true && !estop) setEstop(true, false); if (m.locked === true && !locked) setLocked(true, false); }      // a stop or lock the phone made while this page was not connected is never lost
   } else if (m.type === 'transcript') { touch(); if (performance.now() - coreSentAt > 3000) lastCoreTranscriptAt = performance.now(); setTranscript('“' + m.text + '”', true); $('reply').hidden = true; $('rp2').hidden = true; }
-  else if (m.type === 'reply') { setReply(m.text, 'core'); if (coreState === 'thinking') { coreState = 'idle'; renderState(); } }
+  else if (m.type === 'reply') { setReply(m.text, 'core'); if (coreState === 'thinking') { coreState = 'idle'; renderState(); } Pipeline.reply(); }
+  else if (m.type === 'pipe') Pipeline.onPipe(m);
+  else if (m.type === 'level') Pipeline.onLevel(m);
   else if (m.type === 'hud_command') runCommand(String(m.text || ''), 'voice');      // spoken to the core's microphone, but only the HUD can act on it (sleep, Jarvis, camera)
   else if (m.type === 'estop') setEstop(true, false);
   else if (m.type === 'lock') { if (m.on !== locked) setLocked(m.on, false); }
@@ -2758,7 +2796,7 @@ async function bleWrite(str) {            // payload must stay <= 20 bytes; reso
   try {
     await Promise.race([bleSend(bleChar, enc.encode(str)),
       new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('BLE write timed out')), BLE_WRITE_TIMEOUT_MS); })]);
-    pushLink(true); bleFails = 0; if (linkTrouble && bleChar) armLinkBack(); return true;
+    pushLink(true); bleFails = 0; if (linkTrouble && bleChar) armLinkBack(); Pipeline.tx(str); return true;
   }
   catch (e) { console.warn('BLE write', e); pushLink(false); if (++bleFails === 5 && bleWanted) armLinkLost(); return false; }      // five failed writes in a row is a dead link even if no disconnect event came
   finally { clearTimeout(timer); bleBusy = false; }
@@ -2967,7 +3005,7 @@ function sendStop(tries = 0) {            // a stop that the Bluetooth stack dro
 const IDLE_HINT = 'Show ✌, or say “Hey Animus”.';
 function setAwake(on, notify = true) {
   if (on && locked) return;
-  const was = awake; awake = on;
+  const was = awake; awake = on; if (on && !was) Pipeline.wake('awake');
   if (on) touch();
   if (on !== was) setTranscript(on ? 'Awake. Speak or type below.' : IDLE_HINT, on);
   if (on && !was) { faceGreet(); faceStartleUntil = performance.now() + 900; setTimeout(faceSync, 950); wakeStretch = !Mood.willGreet(); setTimeout(() => { wakeStretch = false; }, 8000); setTimeout(() => Mood.dayGreeting(), 2800); }      // waking: eyes pop open, then the hand stretches
@@ -3847,7 +3885,7 @@ HandSmooth.setProfile(store.get('fast', '1') === '1' ? 'fast' : 'steady');
 const AngleSmooth = (() => {
   const st = {}; NAMES.forEach(n => { st[n] = {x: null, dx: 0, t: 0, out: 0}; });
   const al = (c, dt) => { const r = 6.283185 * c * dt; return r / (r + 1); };
-  const minCut = () => 12 * Math.pow(.5 / 12, clamp(smoothPct, 0, 90) / 90);
+  const minCut = () => 12 * Math.pow(.5 / 12, clamp(smoothPct + modeSmoothAdd(), 0, 90) / 90);      // the slider, nudged by the mode
   return {
     step(n, v, t) {
       const s = st[n];
@@ -4651,17 +4689,17 @@ const Demo = (() => {
    that start Caution, Sleepy, Bored or Curious by themselves. Also tone reading and the first-wake greeting.
    ===================================================================== */
 const Mood = (() => {
-  const WORD = 'precision|precise|focus|focused|experiment|experimental|sandbox|caution|cautious|guarded|careful|brief|quiet|minimal|sleepy|drowsy|tired|curious|bored|normal|neutral|calm|playful|silly|mad|angry|grumpy|nervous|anxious|scared';
+  const WORD = 'precision|precise|focus|focused|quick|fast|responsive|low lag|experiment|experimental|sandbox|visitor|guest|safe|caution|cautious|guarded|careful|booth|stand|brief|quiet|minimal|sleepy|drowsy|tired|curious|bored|normal|neutral|calm|playful|silly';
   const ALIAS = {precision: 'precision', precise: 'precision', focus: 'precision', focused: 'precision', calm: 'precision', 'calm down': 'precision',
-    experiment: 'experiment', experimental: 'experiment', sandbox: 'experiment', playful: 'experiment', silly: 'experiment', 'lighten up': 'experiment', 'have fun': 'experiment',
-    caution: 'caution', cautious: 'caution', guarded: 'caution', careful: 'caution', mad: 'caution', angry: 'caution', grumpy: 'caution', nervous: 'caution', anxious: 'caution', scared: 'caution',
-    brief: 'brief', quiet: 'brief', minimal: 'brief', 'keep it short': 'brief', 'keep it brief': 'brief',
+    quick: 'experiment', fast: 'experiment', responsive: 'experiment', 'low lag': 'experiment', experiment: 'experiment', experimental: 'experiment', sandbox: 'experiment', playful: 'experiment', silly: 'experiment', 'lighten up': 'experiment', 'have fun': 'experiment',
+    visitor: 'caution', guest: 'caution', safe: 'caution', caution: 'caution', cautious: 'caution', guarded: 'caution', careful: 'caution',
+    booth: 'brief', stand: 'brief', brief: 'brief', quiet: 'brief', minimal: 'brief', 'keep it short': 'brief', 'keep it brief': 'brief',
     sleepy: 'sleepy', drowsy: 'sleepy', tired: 'sleepy', curious: 'curious', bored: 'bored', normal: 'normal', neutral: 'normal', 'snap out of it': 'normal'};
   const FEEL = {normal: 'normal', sleepy: 'sleepy', curious: 'curious', bored: 'bored'};
   // a mode needs a verb ("be precise") or the word "mode"; the old one-word moods still work on their own
   const RE_VERB = new RegExp('^(?:please )?(?:be|get|feel|act|go|turn|switch to|change to|put on|enter|start|use) (?:a |the |more )?(?:bit |little )?(' + WORD + ')(?: mood| mode| now| please| again)?$');
   const RE_MODE = new RegExp('^(' + WORD + ') (?:mood|mode)$');
-  const RE_BARE = /^(calm|playful|mad|angry|grumpy|sleepy|drowsy|tired|normal|neutral|silly|nervous|anxious|scared|curious|bored|calm down|snap out of it|lighten up|have fun|keep it short|keep it brief)$/;
+  const RE_BARE = /^(calm|playful|sleepy|drowsy|tired|normal|neutral|silly|curious|bored|calm down|snap out of it|lighten up|have fun|keep it short|keep it brief)$/;
   const RE_STAY = new RegExp('^(?:stay|remain|keep) (?:in )?(?:a |the )?(' + WORD + ')(?: mood| mode)?$');
   const RE_AUTO = /^(?:be yourself|be natural|act natural|auto(?:matic)? mood(?: on)?|mood swings on|feel free)$/;
   const RE_AUTO_OFF = /^(?:auto(?:matic)? mood off|mood swings off|stop changing moods?|no mood swings)$/;
@@ -4679,7 +4717,7 @@ const Mood = (() => {
   let manual = store.get('mood', ''), manualPerm = store.get('moodPerm', '0') === '1', manualUntil = +store.get('moodUntil', 0) || 0;
   let T = 0, changedAt = -1e9, cand = '', candSince = 0, reason = '', quirkIn = rnd(420, 900), handSeenAt = -1e9, wasSeen = false, lastSaved = -1e9, skip = '';
   let clockHour = null, ff = false, frustration = 0, frustAt = -1e9;
-  const autoOn = () => store.get('auto', '1') === '1';
+  const autoOn = () => store.get('auto', '0') === '1';      // the automatic feelings are off unless you turn them on
   const manualActive = () => !!manual && MOOD_NAMES.includes(manual) && (manualPerm || Date.now() < manualUntil);
   function clearManual() { manual = ''; manualPerm = false; store.set('mood', ''); store.set('moodPerm', '0'); }
   const now = () => { const d = new Date(); if (clockHour !== null) d.setHours(clockHour, 0, 0, 0); return d; };      // the demo can move the clock
@@ -4712,14 +4750,20 @@ const Mood = (() => {
     moodName = name; changedAt = T; wsSend({type: 'mood', mood: name});      // the voice core gets it too, so AI answers follow the mode
     faceSync(); Persona.moodChanged();
     if (how === 'manual') { Persona.react('mood-' + name); Sfx.chime(); }
-    else if (!ff && awake && !locked && ui.mode !== 'SLEEP') toast(name === 'caution' ? 'Caution mode on: ' + reason + '.' : 'Feeling ' + (FEEL[name] || name), 3600);      // a mode of its own: a quiet note, no speech
+    else if (!ff && awake && !locked && ui.mode !== 'SLEEP') toast(MODE_PROFILE[name] ? MODE_PROFILE[name].label + ' mode on' + (name === 'caution' ? ': ' + reason + '. It stays until you pick another mode.' : '.') : 'Feeling ' + (FEEL[name] || name), 4200);      // a mode of its own: a quiet note, no speech
     refreshTip();
+  }
+  /* After an e-stop or a lost arm link it drops to Visitor mode (tight limits) and STAYS there until a person picks another mode. This is the one automatic change that protects people. */
+  function latchVisitor(why) {
+    if (demoRunning || ff) return;
+    manual = 'caution'; manualPerm = true; store.set('mood', 'caution'); store.set('moodPerm', '1');
+    reason = why; applyMood('caution', 'auto');
   }
   function event(kind) {
     switch (kind) {
       case 'praise': bond = Math.min(100, bond + 1); store.set('bond', String(bond)); break;
-      case 'estop': F.risk = Math.min(1, F.risk + .6); cause.risk = 'the emergency stop was pressed'; break;
-      case 'linklost': F.risk = Math.min(1, F.risk + .6); cause.risk = 'I lost the arm for a moment'; break;
+      case 'estop': F.risk = Math.min(1, F.risk + .6); cause.risk = 'the emergency stop was pressed'; latchVisitor(cause.risk); break;
+      case 'linklost': F.risk = Math.min(1, F.risk + .6); cause.risk = 'I lost the arm for a moment'; latchVisitor(cause.risk); break;
       case 'camera': F.curiosity = Math.min(1, F.curiosity + .5); cause.curious = 'the camera came on'; break;
       case 'hand': F.curiosity = Math.min(1, F.curiosity + .4); cause.curious = 'a hand showed up'; break;
     }
@@ -4760,10 +4804,14 @@ const Mood = (() => {
       if (w !== cand) { cand = w; candSince = T; }
       if (urgent || (T - candSince >= 4 && T - changedAt >= 25)) { reason = why; applyMood(w, 'auto'); cand = ''; }      // calm changes need a few seconds and a 25 second minimum stay
     }
+    const idleS = (performance.now() - lastActive) / 1000;      // Booth mode: a minute with nobody there, then everything goes back to a clean start for the next visitor
+    if (idleS < 5) boothDone = false;
+    else if (moodName === 'brief' && idleS > 60 && !boothDone && !ff && !demoRunning && !Bench.active && (awake || ui.mode !== 'LIVE' || mirror || showMode)) { boothDone = true; resetToCleanState(); toast('Ready for the next visitor.', 3000); }
     if (!ff && !demoRunning && awake && ui.mode === 'JARVIS') { quirkIn -= dt; if (quirkIn <= 0) { quirkIn = rnd(420, 900); quirk(); } }
     if (awake && T - lastSaved > 30) { lastSaved = T; store.set('lastSeen', String(Date.now())); }
     if (Math.floor(T) % 5 === 0) refreshTip();
   }
+  let boothDone = false;
   let lastTick = performance.now();
   setInterval(() => { const n = performance.now(); tick(Math.min(10, (n - lastTick) / 1000)); lastTick = n; }, 1000);
   if (manual && !manualActive()) clearManual();
@@ -4771,7 +4819,7 @@ const Mood = (() => {
   refreshTip();
 
   // ----- the demo moves the clock and fast-forwards, then puts everything back -----
-  const snapshot = () => ({manual: manualActive() ? manual : '', perm: manualPerm, until: manualUntil, auto: store.get('auto', '1')});
+  const snapshot = () => ({manual: manualActive() ? manual : '', perm: manualPerm, until: manualUntil, auto: store.get('auto', '0')});
   function restore(snap) {
     clockHour = null;
     if (snap.manual) { manual = snap.manual; manualPerm = snap.perm; manualUntil = snap.until; store.set('mood', manual); store.set('moodPerm', manualPerm ? '1' : '0'); store.set('moodUntil', String(manualUntil)); }
@@ -5018,7 +5066,7 @@ rootEl.dataset.ui = ui.mode; paintChip();
 
 /* A bug in one painter must never stop the others, or the HUD would freeze half-drawn: every repeating job runs under its own guard. */
 const safely = (name, fn) => { try { fn(); } catch (e) { console.warn('[' + name + ']', e); } };
-setInterval(() => { safely('hs', paintHs); safely('fa', paintFa); safely('log', paintLog); safely('ui', uiTick); safely('strip', paintLinkStrip); }, 250); paintHs(); paintFa(); paintLog();
+setInterval(() => { safely('hs', paintHs); safely('fa', paintFa); safely('log', paintLog); safely('ui', uiTick); safely('strip', paintLinkStrip); safely('ring', paintRing); }, 250); paintHs(); paintFa(); paintLog();
 let lastErrToast = 0;
 addEventListener('error', () => { if (performance.now() - lastErrToast > 8000) { lastErrToast = performance.now(); toast('Something went wrong in the background. The HUD keeps running.', 3500); } });
 addEventListener('unhandledrejection', e => { console.warn('unhandled', e.reason); if (performance.now() - lastErrToast > 8000) { lastErrToast = performance.now(); toast('A background task failed. The HUD keeps running.', 3500); } });
@@ -5035,6 +5083,7 @@ function paintLinkStrip() {
   bar.hidden = !txt; bar.className = cls; $('ls-txt').textContent = txt;
   const b = $('ls-btn'); b.hidden = !act; b.textContent = label; b.onclick = act;
 }
+function paintRing() { const r = $('jarvis-ring'); if (r) r.hidden = !(ui.mode === 'JARVIS' && !Bench.active && $('bench').hidden && !estop); }      // a small green ring, only in Jarvis mode
 function connectNow() { clearTimeout(wsRetryT); wsTries = 0; try { if (ws) { ws.onclose = null; ws.close(); } } catch {} connectWS(); }
 
 /* =====================================================================
@@ -6130,6 +6179,7 @@ const PhoneRemote = (() => {
    ===================================================================== */
 const Bench = (() => {
   const WAIT_MS = 20000, COUNT_MS = 3000, RUN_MS = 15000, MIN_RANGE = 40, GAP_MS = 150, STEP = 10, MAX_LAG = 400;
+  const releasePeek = () => { if (ui.peek.has('test') && !api.active) setPeek('test', false); };      // the camera the ring switched on for the test goes off again after it
   const dlg = $('bench'), msg = $('bench-msg'), fill = $('bench-fill'), barw = $('bench-barwrap'), outBox = $('bench-out'), cv = $('bench-cv');
   const api = {on: false};
   const KEEP = 30;                                              // saved tests kept on this device, oldest dropped first
@@ -6177,10 +6227,11 @@ const Bench = (() => {
     msg.textContent = 'Hold one hand in front of the camera. When it starts, open and close your fingers about half way, steadily, one cycle every two seconds, for 15 seconds. Do not make a tight fist: that is the emergency stop.';
     setBtns({go: 'Start'}); paintPre();
   }
-  function close() { abort(''); phase = 'closed'; dlg.hidden = true; clearInterval(timer); timer = 0; api.on = false; }
+  function close() { abort(''); phase = 'closed'; dlg.hidden = true; clearInterval(timer); timer = 0; api.on = false; releasePeek(); }
   function abort(why) {
     clearInterval(timer); timer = 0; api.on = false;
     if (phase === 'wait' || phase === 'count' || phase === 'run') { phase = 'ready'; barw.hidden = true; if (why) msg.textContent = why; setBtns({go: 'Try again'}); }
+    releasePeek();
   }
   function start() {
     const no = refuse(); if (no) { msg.textContent = no; return; }
@@ -6232,7 +6283,7 @@ const Bench = (() => {
             per: Object.fromEntries(NAMES.map((nm, c) => [nm, best.per[c]])), rangeAvg: range.reduce((a, b) => a + b, 0) / fingers,
             vis: {p50: pct(vis, .5), p95: pct(vis, .95), max: Math.max(...vis)}, e2e: e2e.length >= 5 ? {n: e2e.length, p50: pct(e2e, .5), p95: pct(e2e, .95), max: Math.max(...e2e)} : null,
             coverage: Math.round(100 * valid.reduce((a, b) => a + b, 0) / N),
-            settings: {tier: perf, camera: $('webcam').videoWidth + 'x' + $('webcam').videoHeight, targetFps: PERF[perf].fps, grip: effGrip(), speedLimit: effSlew() >= SLEW_OFF ? 'off' : effSlew(), arm: !!bleChar},
+            settings: {tier: perf, camera: $('webcam').videoWidth + 'x' + $('webcam').videoHeight, targetFps: PERF[perf].fps, mode: (MODE_PROFILE[moodName] || {label: 'Normal'}).label, grip: effGrip(), speedLimit: effSlew() >= SLEW_OFF ? 'off' : effSlew(), arm: !!bleChar},
             T, C, N};
   }
 
@@ -6251,13 +6302,13 @@ const Bench = (() => {
       cell(r.e2e ? Math.round(r.e2e.p50) + ' / ' + Math.round(r.e2e.p95) + ' ms' : 'not measured', r.e2e ? 'camera to arm write, median / 95%' : 'arm not connected'),
       cell(f1(r.fps) + ' fps', 'tracking rate (' + r.gaps + ' dropouts)'));
     const diff = prev ? ' Last time (' + whenShort(prev.t) + '): lag ' + Math.round(prev.lag) + ' ms, error ' + f1(prev.rms) + '°, ' + (r.rms < prev.rms - 0.05 ? 'so this run is more accurate.' : r.rms > prev.rms + 0.05 ? 'so this run is less accurate.' : 'about the same accuracy.') : ' This is your first saved test.';
-    $('bench-note').textContent = 'This measures the software path from camera to commanded angle' + (r.e2e ? ' and the Bluetooth write' : '') + '. The arm has no position sensor, so it cannot see the physical fingers.' + diff + ' Settings: ' + r.settings.tier + ' tier, ' + r.settings.camera + ' camera, grip ' + r.settings.grip + '%.';
+    $('bench-note').textContent = 'This measures the software path from camera to commanded angle' + (r.e2e ? ' and the Bluetooth write' : '') + '. The arm has no position sensor, so it cannot see the physical fingers.' + diff + ' Settings: ' + r.settings.mode + ' mode, ' + r.settings.tier + ' tier, ' + r.settings.camera + ' camera, grip ' + r.settings.grip + '%.';
     if (r.rangeAvg >= MIN_RANGE) {                       // a run where the fingers hardly moved is shown but not saved: it would spoil the comparison
       history.push({t: r.t, lag: Math.round(r.lagMs), rms: +r.rms.toFixed(2), rms0: +r.rms0.toFixed(2), max: +r.max.toFixed(1), fps: +r.fps.toFixed(1), gaps: r.gaps, cov: r.coverage, range: Math.round(r.rangeAvg),
-        v50: Math.round(r.vis.p50), v95: Math.round(r.vis.p95), e50: r.e2e ? Math.round(r.e2e.p50) : null, e95: r.e2e ? Math.round(r.e2e.p95) : null, tier: r.settings.tier, cam: r.settings.camera, grip: r.settings.grip, arm: r.settings.arm});
+        v50: Math.round(r.vis.p50), v95: Math.round(r.vis.p95), e50: r.e2e ? Math.round(r.e2e.p50) : null, e95: r.e2e ? Math.round(r.e2e.p95) : null, tier: r.settings.tier, cam: r.settings.camera, grip: r.settings.grip, arm: r.settings.arm, mode: r.settings.mode});
       history = history.slice(-KEEP); saveHist(history);
     } else $('bench-note').textContent += ' (Not saved: too little movement to compare.)';
-    outBox.hidden = false; draw(r); paintHist(r.t); setBtns({go: 'Run again', copy: true, csv: true});
+    outBox.hidden = false; draw(r); paintHist(r.t); setBtns({go: 'Run again', copy: true, csv: true}); releasePeek();
   }
   /* ---- saved tests: a table, with the change since the test before, and a trend chart ---- */
   function paintHist(nowT) {
@@ -6268,7 +6319,7 @@ const Bench = (() => {
     for (let i = history.length - 1; i >= 0; i--) {
       const x = history[i], p = i ? history[i - 1] : null, tr = el('tr', null, x.t === nowT ? 'now' : '');
       const delta = (v, pv, unit, lowerBetter = true) => { const c = el('td', Math.round(v * 10) / 10 + unit); if (p && pv != null && Math.abs(v - pv) > (unit === '°' ? 0.05 : 2)) { const better = lowerBetter ? v < pv : v > pv, d = el('span', (v < pv ? ' ▼' : ' ▲'), better ? 'good' : 'worse'); c.append(d); } return c; };
-      tr.append(el('td', whenShort(x.t) + (x.rms === bestRms && history.length > 1 ? ' ★' : '')), delta(x.lag, p && p.lag, ' ms'), delta(x.rms, p && p.rms, '°'), delta(x.v95, p && p.v95, ' ms'), x.e95 != null ? delta(x.e95, p && p.e95, ' ms') : el('td', '–'), delta(x.fps, p && p.fps, '', false), el('td', x.tier + ' · ' + x.cam + (x.arm ? ' · arm' : '')));
+      tr.append(el('td', whenShort(x.t) + (x.rms === bestRms && history.length > 1 ? ' ★' : '')), delta(x.lag, p && p.lag, ' ms'), delta(x.rms, p && p.rms, '°'), delta(x.v95, p && p.v95, ' ms'), x.e95 != null ? delta(x.e95, p && p.e95, ' ms') : el('td', '–'), delta(x.fps, p && p.fps, '', false), el('td', (x.mode || 'Normal') + ' · ' + x.tier + ' · ' + x.cam + (x.arm ? ' · arm' : '')));
       tb.append(tr);
     }
     drawTrend();
@@ -6286,8 +6337,8 @@ const Bench = (() => {
     g.fillStyle = '#8ca0bd'; g.fillText(whenShort(history[0].t), px, py + ph + 14); const e = whenShort(history[n - 1].t); g.fillText(e, px + pw - g.measureText(e).width, py + ph + 14);
   }
   function historyCsv() {
-    const head = 'date,lag_ms,error_deg_rms,error_no_lag_deg,worst_miss_deg,camera_to_tracker_p50_ms,camera_to_tracker_p95_ms,to_arm_p50_ms,to_arm_p95_ms,fps,dropouts,hand_seen_pct,finger_movement_deg,tier,camera,grip_pct,arm_connected';
-    return head + '\n' + history.map(x => [new Date(x.t).toISOString(), x.lag, x.rms, x.rms0, x.max, x.v50, x.v95, x.e50 ?? '', x.e95 ?? '', x.fps, x.gaps, x.cov, x.range, x.tier, x.cam, x.grip, x.arm ? 'yes' : 'no'].join(',')).join('\n') + '\n';
+    const head = 'date,lag_ms,error_deg_rms,error_no_lag_deg,worst_miss_deg,camera_to_tracker_p50_ms,camera_to_tracker_p95_ms,to_arm_p50_ms,to_arm_p95_ms,fps,dropouts,hand_seen_pct,finger_movement_deg,tier,camera,grip_pct,arm_connected,mode';
+    return head + '\n' + history.map(x => [new Date(x.t).toISOString(), x.lag, x.rms, x.rms0, x.max, x.v50, x.v95, x.e50 ?? '', x.e95 ?? '', x.fps, x.gaps, x.cov, x.range, x.tier, x.cam, x.grip, x.arm ? 'yes' : 'no', x.mode || 'Normal'].join(',')).join('\n') + '\n';
   }
   function draw(r) {
     const c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0, 0, W, H);
@@ -6311,11 +6362,11 @@ const Bench = (() => {
       r.e2e ? 'Camera to arm write acknowledged: median ' + Math.round(r.e2e.p50) + ' ms, 95th ' + Math.round(r.e2e.p95) + ' ms (' + r.e2e.n + ' writes).' : 'Arm not connected: Bluetooth timing not measured.',
       'Tracking ' + f1(r.fps) + ' fps over ' + f1(r.dur / 1000) + ' s, ' + r.gaps + ' dropouts (longest ' + Math.round(r.longest) + ' ms), hand seen ' + r.coverage + '% of the time. Finger movement averaged ' + Math.round(r.rangeAvg) + ' deg.',
       'Per finger RMS error: ' + NAMES.map(n => n + ' ' + f1(r.per[n])).join(', ') + '.',
-      'Settings: ' + r.settings.tier + ' tier, camera ' + r.settings.camera + ', target ' + r.settings.targetFps + ' fps, grip ' + r.settings.grip + '%, speed limit ' + r.settings.speedLimit + '.',
+      'Settings: ' + r.settings.mode + ' mode, ' + r.settings.tier + ' tier, camera ' + r.settings.camera + ', target ' + r.settings.targetFps + ' fps, grip ' + r.settings.grip + '%, speed limit ' + r.settings.speedLimit + '.',
       'Method: software pipeline only (tracker angle vs commanded angle). The arm has no position sensor.'].join('\n');
   }
   function csvText() {
-    const r = last, head = ['t_ms', ...NAMES.map(n => 'hand_' + n), ...NAMES.map(n => 'arm_' + n), 'camera_to_tracker_ms'];
+    const head = ['t_ms', ...NAMES.map(n => 'hand_' + n), ...NAMES.map(n => 'arm_' + n), 'camera_to_tracker_ms'];
     return head.join(',') + '\n' + rows.map(x => x.map((v, i) => i === 0 || i === 11 ? Math.round(v) : v.toFixed(1)).join(',')).join('\n') + '\n';
   }
   function download() {
@@ -6340,6 +6391,16 @@ const Bench = (() => {
     if (performance.now() > clearArm) { clearArm = performance.now() + 4000; b.textContent = 'Tap again to delete all'; setTimeout(() => { if (performance.now() >= clearArm) b.textContent = 'Clear history'; }, 4100); return; }
     clearArm = 0; history = []; saveHist(history); b.textContent = 'Clear history'; paintHist(); toast('Saved tests deleted.', 2500);
   }
+  async function fromJarvis() {                       // the green ring: bring the camera up for the test, then start it
+    if (api.active) return;
+    if (ui.mode === 'JARVIS') setPeek('test', true);
+    open(); msg.textContent = 'Starting the camera…'; setBtns({});
+    const t0 = performance.now(); while (camPaused && performance.now() - t0 < 6000) await new Promise(r => setTimeout(r, 150));
+    if (camPaused) { msg.textContent = 'The camera did not start.'; setBtns({go: 'Try again'}); releasePeek(); return; }
+    start();
+  }
+  api.fromJarvis = fromJarvis;
+  $('jarvis-ring').onclick = fromJarvis;
   $('bench-open').onclick = open; $('bench-go').onclick = start; $('bench-x').onclick = close; $('bench-x2').onclick = close; $('bench-csv').onclick = download; $('bench-copy').onclick = copy;
   $('bench-hcsv').onclick = dlHistory; $('bench-hclear').onclick = clearHist;
   Object.assign(api, {open, close, preflight, summaryText});
@@ -6352,6 +6413,122 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   safely('resume', () => { HandSmooth.reset(); AngleSmooth.reset(); HandGate.reset(); resetGestures(); gestureBlockUntil = performance.now() + 400; handSince = 0; lastHandAt = 0; });
 });
+
+/* =====================================================================
+   APP 40D. PIPELINE PANEL AND WAVEFORM
+   While Animus works, a translucent panel shows what is really happening, step by step:
+     [WAKE] -> [STT: "move thumb 45"] -> [ROUTE: GROQ] -> [ESP32: TX 0x41]
+   WAKE and STT come from the voice core (or from what you type), ROUTE is the provider that really answered (Groq, Gemini, local ...),
+   and ESP32 is the last packet actually handed to Bluetooth. Under it a small waveform: the real microphone level while you speak,
+   a different colour and shape while Animus talks (the real level of its speech from the core), and a scanning pulse in the provider's colour
+   while an answer is on its way, so the wait looks like work in progress instead of silence. It never takes a click: only its hide button does.
+   ===================================================================== */
+const Pipeline = (() => {
+  const panel = $('pipe'), tab = $('pp-tab'), cv = $('pp-wave'), g = cv.getContext('2d'), line = $('pp-line');
+  const COL = {groq: '#ff8a3d', gemini: '#6aa7ff', ollama: '#3ddc97', local: '#cfe3ff', core: '#cfe3ff', hud: '#cfe3ff', hand: '#ffd166', safety: '#ff4d5e'};
+  const LABEL = {groq: 'GROQ', gemini: 'GEMINI', ollama: 'OLLAMA', local: 'LOCAL', core: 'CORE', hud: 'HUD', hand: 'PRESET', safety: 'SAFETY'};
+  const MIC = '#34d399', TTS = '#c084fc';
+  const chips = {}; panel.querySelectorAll('.pp-chip').forEach(c => { chips[c.dataset.s] = c; });
+  const buf = new Float32Array(52); let bi = 0;
+  const st = {pendingAt: 0, provider: '', model: '', lastEvent: 0, ttsAt: 0, micAt: 0, micV: 0, txAt: 0, txN: 0, txWin: 0, txRate: 0, replyMs: 0, wakeT: 0};
+  let shown = store.get('pipe', '1') === '1', phaseT = 0;
+  const short = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const chip = (name, text, cls, color) => { const c = chips[name]; if (!c) return; c.textContent = text; c.className = 'pp-chip' + (cls ? ' ' + cls : ''); if (color) c.style.setProperty('--pc', color); };
+  const idleChip = (name, text) => chip(name, text, '');
+  const touchEv = () => { st.lastEvent = performance.now(); panel.classList.remove('quiet'); };
+
+  function wake(via) {
+    touchEv(); st.pendingAt = 0; st.replyMs = 0;
+    chip('wake', 'WAKE' + (via === 'voice' ? ': voice' : via === 'gesture' ? ': ✌' : ''), 'on', MIC); idleChip('stt', 'STT'); idleChip('route', 'ROUTE');
+    clearTimeout(st.wakeT); st.wakeT = setTimeout(() => chip('wake', chips.wake.textContent, 'done', MIC), 700);
+    line.textContent = 'listening…';
+  }
+  function stt(text, via) {
+    touchEv(); if (!chips.wake.classList.contains('done') && !chips.wake.classList.contains('on')) idleChip('wake', 'WAKE');
+    chip('stt', 'STT: “' + short(text, 20) + '”', 'done', via === 'voice' ? MIC : '#4da3ff'); idleChip('route', 'ROUTE'); line.textContent = via === 'voice' ? 'heard you' : 'typed';
+  }
+  function route(provider, model) {
+    touchEv(); st.provider = provider; st.model = model || ''; st.pendingAt = performance.now();
+    const c = COL[provider] || '#cfe3ff'; chip('route', 'ROUTE: ' + (LABEL[provider] || String(provider).toUpperCase()), provider === 'local' || provider === 'hand' || provider === 'hud' || provider === 'safety' ? 'done' : 'on', c);
+    if (provider === 'local' || provider === 'hand' || provider === 'hud' || provider === 'safety') st.pendingAt = 0;
+  }
+  function reply(ms) {
+    touchEv(); const took = ms != null ? ms : st.pendingAt ? Math.round(performance.now() - st.pendingAt) : 0;
+    if (st.provider) chip('route', 'ROUTE: ' + (LABEL[st.provider] || st.provider.toUpperCase()) + (took ? ' · ' + took + ' ms' : ''), 'done', COL[st.provider] || '#cfe3ff');
+    st.pendingAt = 0; st.replyMs = took; line.textContent = took ? 'answered in ' + took + ' ms' : 'done';
+  }
+  function tx(str) {
+    const now = performance.now(); st.txN++; st.txWin++; st.txAt = now;
+    if (now - st.txRate > 1000) { st.txRate = now; st.txPerSec = st.txWin; st.txWin = 0; }
+    if (now - (st.txPaint || 0) < 250) return; st.txPaint = now;                 // repainting the chip four times a second is plenty
+    const b = str && str.length ? str.charCodeAt(0) : 0;
+    chip('tx', 'ESP32: TX 0x' + b.toString(16).toUpperCase().padStart(2, '0') + (st.txPerSec ? ' · ' + st.txPerSec + '/s' : ''), 'on', '#34d399');
+    clearTimeout(st.txT); st.txT = setTimeout(() => { if (performance.now() - st.txAt >= 380) chip('tx', chips.tx.textContent, 'done', '#34d399'); }, 400);
+  }
+  function onPipe(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.stage === 'wake') wake(m.via);
+    else if (m.stage === 'stt') { if (m.text) stt(m.text, m.via); else { chip('stt', 'STT: (nothing heard)', 'err'); line.textContent = 'I did not catch that'; } }
+    else if (m.stage === 'route') { route(String(m.provider || 'core'), m.model); line.textContent = (m.attempt > 1 ? 'retrying ' : 'asking ') + (LABEL[m.provider] || m.provider) + (m.model ? ' · ' + short(m.model, 24) : '') + '…'; }
+    else if (m.stage === 'route_error') { touchEv(); chip('route', 'ROUTE: ' + (LABEL[m.provider] || m.provider) + ' ✕', 'err', '#ff4d5e'); line.textContent = short(m.why || 'that provider failed', 40) + ', trying the next'; }
+    else if (m.stage === 'reply') reply(Math.round(+m.ms || 0));
+    else if (m.stage === 'tts') { st.ttsAt = m.on ? performance.now() : 0; if (m.on) line.textContent = 'speaking…'; }
+  }
+  function onLevel(m) {
+    const v = clamp(+m.v || 0, 0, 1), now = performance.now(); buf[bi = (bi + 1) % buf.length] = v;
+    if (m.src === 'tts') st.ttsAt = now; else { st.micAt = now; st.micV = v; }
+  }
+
+  /* ---- drawing ---- */
+  const modeNow = () => {
+    const now = performance.now();
+    if (now - st.ttsAt < 450) return 'tts';                                  // the core's real speech level
+    if (st.pendingAt || coreState === 'thinking') return 'wait';
+    if (coreState === 'speaking' || (typeof isSpeaking === 'function' && isSpeaking())) return 'tts';
+    if (coreState === 'listening' || (now - st.micAt < 300 && st.micV > .2)) return 'mic';
+    return now - st.micAt < 1500 ? 'meter' : 'idle';
+  };
+  let lastDraw = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (panel.hidden || document.hidden) return;
+    const m = modeNow(); if (t - lastDraw < (m === 'idle' ? 130 : 33)) return; lastDraw = t;
+    const W = cv.width, H = cv.height, mid = H / 2, n = buf.length; g.clearRect(0, 0, W, H);
+    const val = i => buf[(bi + 1 + i) % n];
+    if (m === 'mic' || m === 'meter') {                                   // the microphone: bars, green when you are talking
+      const hot = m === 'mic'; g.fillStyle = hot ? MIC : 'rgba(52,211,153,.35)';
+      for (let i = 0; i < n; i++) { const h = Math.max(2, val(i) * (H - 10)), x = i * (W / n) + 1; g.fillRect(x, mid - h / 2, W / n - 3, h); }
+    } else if (m === 'tts') {                                             // Animus talking: a smooth mirrored curve in violet
+      const synth = performance.now() - st.ttsAt > 450;                    // the browser's own voice has no level: a gentle stand-in
+      g.beginPath(); g.moveTo(0, mid);
+      for (let i = 0; i < n; i++) { const v = synth ? .35 + .3 * Math.sin(t / 130 + i * .6) * Math.sin(t / 410 + i * .2) : val(i), x = i * (W / (n - 1)); g.lineTo(x, mid - v * (mid - 5)); }
+      for (let i = n - 1; i >= 0; i--) { const v = synth ? .35 + .3 * Math.sin(t / 130 + i * .6) * Math.sin(t / 410 + i * .2) : val(i), x = i * (W / (n - 1)); g.lineTo(x, mid + v * (mid - 5)); }
+      g.closePath(); g.fillStyle = 'rgba(192,132,252,.28)'; g.fill(); g.strokeStyle = TTS; g.lineWidth = 2; g.stroke();
+    } else if (m === 'wait') {                                            // waiting for the cloud: a pulse sweeps the line in the provider's colour
+      const col = COL[st.provider] || '#4da3ff', p = ((t / 900) % 1), x0 = p * W;
+      g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
+      const grd = g.createLinearGradient(x0 - 140, 0, x0, 0); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, col);
+      g.strokeStyle = grd; g.lineWidth = 3; g.beginPath(); g.moveTo(x0 - 140, mid); g.lineTo(x0, mid); g.stroke();
+      g.fillStyle = col; g.beginPath(); g.arc(x0, mid, 5, 0, 7); g.fill();
+      if (st.pendingAt && t - phaseT > 100) { phaseT = t; line.textContent = 'waiting for ' + (LABEL[st.provider] || 'the answer') + '… ' + ((performance.now() - st.pendingAt) / 1000).toFixed(1) + ' s'; }
+    } else {                                                              // idle: a faint breathing line
+      const a = .12 + .08 * Math.sin(t / 900); g.strokeStyle = 'rgba(77,163,255,' + a + ')'; g.lineWidth = 2; g.beginPath(); g.moveTo(8, mid); g.lineTo(W - 8, mid); g.stroke();
+    }
+  }
+  requestAnimationFrame(frame);
+
+  setInterval(() => {                                                       // slow housekeeping, only while the panel is on screen
+    if (panel.hidden) return;
+    const p = MODE_PROFILE[moodName]; $('pp-mode').textContent = (p ? p.label : 'Normal') + (p ? ' · ' + p.speed + '/' + p.grip : '');
+    if (performance.now() - st.lastEvent > 12000) panel.classList.add('quiet');
+    if (st.pendingAt && performance.now() - st.pendingAt > 40000) { st.pendingAt = 0; chip('route', chips.route.textContent, 'err', '#ff4d5e'); }
+  }, 1000);
+
+  function show(on) { shown = !!on; store.set('pipe', shown ? '1' : '0'); panel.hidden = !shown; tab.hidden = shown; }
+  $('pp-x').onclick = () => show(false); tab.onclick = () => show(true);
+  show(shown);
+  return {wake, stt, route, reply, tx, onPipe, onLevel, show, get visible() { return shown; }};
+})();
 
 /* =====================================================================
    APP 41. LAUNCH

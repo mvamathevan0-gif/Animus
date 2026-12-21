@@ -11,6 +11,8 @@ Health:  http://localhost:8000/health shows which keys and models are working (n
 """
 import os
 import re
+import math
+import array
 import hmac
 import socket
 import secrets
@@ -116,9 +118,9 @@ ESTOP = False                           # mirrors the HUD emergency stop
 MOOD = "normal"                          # set by the HUD (precision, experiment, caution, brief, sleepy, curious, bored); it flavours AI answers
 MOOD_STYLE = {
     "precision": " Current mode: precision. Answer in one or two short, exact sentences with numbers and units where they help. No filler, no jokes.",
-    "experiment": " Current mode: experiment. Be playful and chatty and narrate what you try, but never suggest moves that could overshoot or damage the hardware.",
-    "caution": " Current mode: caution. Be blunt and direct. State warnings and limits plainly, and never encourage risky moves.",
-    "brief": " Current mode: brief. Answer in the fewest words possible, ideally one short sentence.",
+    "experiment": " Current mode: quick. Be fast and snappy: one or two short, lively sentences. Never suggest moves that could overshoot or damage the hardware.",
+    "caution": " Current mode: visitor. The person is new to this. Be friendly, explain simply, state warnings and limits plainly, and never encourage risky moves.",
+    "brief": " Current mode: booth. Answer in the fewest words possible, ideally one short sentence, because people are reading this at a busy stand.",
     "sleepy": " Current mood: sleepy. Sound drowsy, with short sentences, but still be helpful.",
     "curious": " Current mood: curious. Sound intrigued, and ask a short follow-up question when it fits, but answer first.",
     "bored": " Current mood: bored. Sound a bit flat and unimpressed, brief, never rude, and still correct and helpful.",
@@ -202,6 +204,11 @@ def _order(models, key):
     good = LAST_GOOD.get(key)
     return [good] + [m for m in models if m != good] if good in models else list(models)
 
+def pipe(stage, **kw):
+    """Tell the HUD where a command is in its journey (wake, heard, which provider, answered, speaking). Cheap when no HUD is open."""
+    if CLIENTS:
+        push("pipe", stage=stage, **kw)
+
 def _try_models(provider, models, call):
     """Try each model in turn. A bad key stops immediately; busy or flaky errors get one quick retry."""
     st = AI[provider]
@@ -210,8 +217,11 @@ def _try_models(provider, models, call):
         for attempt in (1, 2):
             try:
                 print(f"[ANIMUS Core] {st['label']} ({m})...", flush=True)
+                pipe("route", provider=provider, model=m, attempt=attempt)
+                t0 = time.time()
                 out = call(m)
                 if out:
+                    pipe("reply", provider=provider, model=m, ms=int((time.time() - t0) * 1000))
                     LAST_GOOD[provider] = m
                     st.update(ok=True, error="")
                     return out
@@ -222,6 +232,7 @@ def _try_models(provider, models, call):
                 last = why
                 log.warning("%s %s attempt %d failed: %s: %s", provider, m, attempt, type(e).__name__, e)
                 print(f"[{st['label']} error ({m})]: {why}", flush=True)
+                pipe("route_error", provider=provider, why=why[:80])
                 if kind == "auth":
                     st.update(ok=False, error=why)
                     return None
@@ -899,6 +910,21 @@ PIPER_RATE = os.environ.get("ANIMUS_PIPER_RATE", "22050")
 VOICE_SPEED = os.environ.get("ANIMUS_VOICE_SPEED", "148")
 VOICE_PITCH = os.environ.get("ANIMUS_VOICE_PITCH", "32")
 
+_PIPER_FLAG = {}
+
+def _piper_raw_flag(piper):
+    """Older Piper spells it --output_raw, newer ones --output-raw. Ask the program once which one it knows."""
+    if piper not in _PIPER_FLAG:
+        flag = "--output_raw"
+        try:
+            helptext = subprocess.run([piper, "--help"], capture_output=True, text=True, timeout=5)
+            if "--output-raw" in (helptext.stdout + helptext.stderr) and "--output_raw" not in (helptext.stdout + helptext.stderr):
+                flag = "--output-raw"
+        except Exception:
+            pass
+        _PIPER_FLAG[piper] = flag
+    return _PIPER_FLAG[piper]
+
 def tts_plan():
     """(say command, play command, name) for the best voice installed, or None."""
     aplay = shutil.which("aplay")
@@ -906,7 +932,7 @@ def tts_plan():
         return None
     piper = shutil.which("piper")
     if piper and PIPER_MODEL and Path(PIPER_MODEL).is_file():
-        return [piper, "--model", PIPER_MODEL, "--output_raw"], [aplay, "-q", "-r", PIPER_RATE, "-f", "S16_LE", "-t", "raw", "-"], "piper"
+        return [piper, "--model", PIPER_MODEL, _piper_raw_flag(piper)], [aplay, "-q", "-r", PIPER_RATE, "-f", "S16_LE", "-t", "raw", "-"], "piper"
     ng = shutil.which("espeak-ng")
     old = shutil.which("espeak")
     exe = ng or old
@@ -914,6 +940,31 @@ def tts_plan():
         return None
     voice = os.environ.get("ANIMUS_VOICE") or ("en-gb-x-rp" if ng else "en-uk")
     return [exe, "-v", voice, "-s", VOICE_SPEED, "-p", VOICE_PITCH, "--stdin", "--stdout"], [aplay, "-q"], "espeak-ng" if ng else "espeak"
+
+def pump_audio(src, dst, chunk=2048):
+    """Copy the synthesized speech to the speaker and tell the HUD how loud it is (for its waveform). Stops quietly if the speaker goes away."""
+    first, last = True, 0.0
+    read = getattr(src, "read1", None) or src.read
+    while True:
+        data = read(chunk)
+        if not data:
+            break
+        try:
+            dst.write(data)
+            dst.flush()
+        except (BrokenPipeError, OSError, ValueError):
+            break
+        body = data[44:] if first and data[:4] == b"RIFF" else data
+        first = False
+        now = time.monotonic()
+        if CLIENTS and now - last >= 0.04 and len(body) >= 4:
+            last = now
+            try:
+                samples = array.array("h", body[: len(body) // 2 * 2])
+                rms = math.sqrt(sum(x * x for x in samples) / len(samples)) / 32768.0
+                push("level", src="tts", v=round(min(1.0, (rms / 0.15) ** 0.6), 2))
+            except Exception:
+                pass
 
 def speak(text):
     global _warned_tts
@@ -933,16 +984,22 @@ def speak(text):
     say_cmd, play_cmd, _name = plan
     push("state", state="speaking")
     try:
+        pipe("tts", on=True)
         say = subprocess.Popen(say_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        play = subprocess.Popen(play_cmd, stdin=say.stdout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        say.stdout.close()
+        play = subprocess.Popen(play_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         say.stdin.write((spoken + "\n").encode())
         say.stdin.close()
+        pump_audio(say.stdout, play.stdin)
+        try:
+            play.stdin.close()
+        except Exception:
+            pass
         play.wait()
         say.wait()
     except Exception:
         pass
     finally:
+        pipe("tts", on=False)
         push("state", state="idle")
 
 # =====================================================================
@@ -1028,6 +1085,7 @@ def hand_command(text):
         return "Emergency stop is active. Press resume on the HUD first."
     t = text.lower()
     angles = next((PRESETS[p] for w, p in PRESET_WORDS if re.search(rf"\b{w}\b", t)), None)
+    pipe("route", provider="hand" if angles is not None else "ollama", model="" if angles is not None else OLLAMA_MODEL)
     if angles is None:
         if requests is None:
             return "I need the requests package to ask the local hand model. Run pip install requests."
@@ -1091,12 +1149,14 @@ def process_command(text, typed=False):
     log.info("command: %s", text)
     push("transcript", text=text)
     push("state", state="thinking")
+    pipe("stt", text=text[:90], via="typed" if typed else "voice")
 
     if SHUTDOWN_RE.match(cmd) or (typed and cmd in ("shutdown", "quit", "exit")):
         RUNNING = False
         return "Shutting down ANIMUS systems."
     if is_estop_request(cmd):
         ESTOP = True
+        pipe("route", provider="safety")
         push("estop", on=True)
         return "Emergency stop sent."
     if HIDE_MODEL_RE.search(cmd):
@@ -1126,6 +1186,7 @@ def process_command(text, typed=False):
     if TIME_RE.match(cmd):
         return f"The current time is {time.strftime('%I:%M %p')}."
     if CLIENTS and HUD_RE.match(cmd):
+        pipe("route", provider="hud")
         push("hud_command", text=text)
         return None                      # the HUD answers; handle_text then sets the state back to idle
     if VISION_RE.search(cmd):
@@ -1135,6 +1196,7 @@ def process_command(text, typed=False):
         return "Dispatching vision interface." if ok else f"Could not open a browser. Visit {HUD_URL}"
     if cmd in PRESETS or cmd.replace(" sign", "") in PRESETS or (HAND_RE.search(cmd) and not QUESTION_RE.match(cmd)):
         return hand_command(text)
+    pipe("route", provider="core")
     return ask_llm(text)
 
 def handle_text(text, typed=False):
@@ -1204,7 +1266,13 @@ class Voice:
             restore_stderr(old)
 
     def read(self):
-        return self.mic.read(CHUNK, exception_on_overflow=False)
+        raw = self.mic.read(CHUNK, exception_on_overflow=False)
+        if CLIENTS:                                         # the HUD draws this as the live waveform (about 12 times a second)
+            try:
+                push("level", src="mic", v=round(min(1.0, (self.rms(raw) / 0.12) ** 0.6), 2))
+            except Exception:
+                pass
+        return raw
 
     def rms(self, raw):
         a = self.np.frombuffer(raw, dtype=self.np.int16).astype(self.np.float32) / 32768.0
@@ -1318,6 +1386,7 @@ def voice_loop(v):
         score = v.score(v.read())
         print(f"\r[Listening...] Wake Score: {score:.4f}   ", end="", flush=True)
         if score > WAKE_THRESHOLD or WAKE_EVENT.is_set():
+            pipe("wake", via="gesture" if WAKE_EVENT.is_set() else "voice")
             WAKE_EVENT.clear()
             print(f"\n\n⚡ [ANIMUS]: Wake! (score {score:.3f}) Listening...", flush=True)
             v.oww.reset()
@@ -1331,6 +1400,7 @@ def voice_loop(v):
             if text:
                 handle_text(text)
             else:
+                pipe("stt", text="", via="voice")
                 push("state", state="idle")
             v.drain()
 
