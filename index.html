@@ -746,7 +746,7 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .remote-pair[hidden]{display:none}
 .remote-url{font:12px/1.4 var(--mono);color:var(--accent);word-break:break-all;user-select:all;-webkit-user-select:all}
 #remote-err{color:var(--warn)}.remote-note{color:var(--dim);font-size:11.5px}
-#bench{position:fixed;z-index:7000;left:0;right:0;bottom:0;display:grid;place-items:center;pointer-events:none;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px)}
+#bench{position:fixed;z-index:7000;left:0;right:0;bottom:0;display:grid;place-items:center;pointer-events:none;padding:12px 12px calc(env(safe-area-inset-bottom) + 64px)}
 #bench[hidden]{display:none}
 .bench-card{pointer-events:auto;width:min(700px,100%);max-height:84vh;overflow:auto;background:#060e18;border:1px solid var(--accent);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.55)}
 .bench-card h2{margin:0;font-size:17px}
@@ -771,30 +771,34 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .bench-btns{position:sticky;bottom:-14px;z-index:2;display:flex;flex-wrap:wrap;gap:8px;margin:10px -16px -14px;padding:10px 16px 14px;background:#060e18;border-top:1px solid var(--line)}
 .bench-btn{border:1px solid var(--accent);background:transparent;color:inherit;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
 .bench-btn[hidden]{display:none}.bench-btn:disabled{opacity:.45;cursor:default}
-#pipe{position:fixed;z-index:6000;left:36px;bottom:104px;width:318px;padding:9px 11px 8px;border:1px solid rgba(77,163,255,.30);border-radius:14px;background:rgba(6,14,24,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:11.5px/1.35 var(--mono,ui-monospace,monospace);color:#e8f0ff;pointer-events:none}
+#dock{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;min-height:50px;padding:6px 24px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(6,13,27,.7)}
+.dock-status{display:flex;align-items:center;gap:18px;flex:none}
+#pipe{flex:1 1 560px;min-width:0;display:flex;align-items:center;gap:12px;font:11.5px/1.3 var(--mono,ui-monospace,monospace);color:#e8f0ff}
 #pipe[hidden],#pp-tab[hidden]{display:none}
-.pp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;letter-spacing:.12em;color:var(--dim);font-size:10px;margin-bottom:6px}
-.pp-head #pp-mode{letter-spacing:.02em;color:var(--accent);text-transform:none;margin-left:auto}
-#pp-x{pointer-events:auto;border:0;background:transparent;color:inherit;font-size:15px;line-height:1;cursor:pointer;padding:0 2px}
-.pp-chain{display:flex;flex-wrap:wrap;gap:4px 3px;align-items:center}.pp-chain i{color:var(--dim);font-style:normal}
-.pp-chip{padding:2px 6px;border-radius:7px;border:1px solid rgba(255,255,255,.14);color:var(--dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:opacity .4s}
+.pp-chain{display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0}.pp-chain i{color:var(--dim);font-style:normal}
+.pp-chip{flex:none;padding:2px 7px;border-radius:7px;border:1px solid rgba(255,255,255,.14);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .4s}
+.pp-chip[data-s="stt"]{flex:0 1 auto;min-width:46px;max-width:190px}
 .pp-chip.on{color:#fff;border-color:var(--pc,#4da3ff);box-shadow:0 0 8px var(--pc,#4da3ff);animation:ppPulse 1s ease-in-out infinite}
 .pp-chip.done{color:#e8f0ff;border-color:var(--pc,#4da3ff)}.pp-chip.err{color:#ff9aa6;border-color:#ff4d5e}
 #pipe.quiet .pp-chip{opacity:.5}
-#pp-line{min-height:1.5em;margin:6px 0 4px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pp-wave{width:100%;height:52px;display:block}
-#pp-tab{position:fixed;z-index:6000;left:0;bottom:104px;writing-mode:vertical-rl;padding:8px 4px;border:1px solid rgba(77,163,255,.3);border-left:0;border-radius:0 8px 8px 0;background:rgba(6,14,24,.6);color:var(--dim);font:10px var(--mono,monospace);letter-spacing:.14em;cursor:pointer}
-/* in Jarvis mode the left side holds the text box, so the panel moves to the empty space in the right column */
-:root[data-ui="JARVIS"] #pipe{left:auto;right:24px;bottom:122px}
-:root[data-ui="JARVIS"] #pp-tab{left:auto;right:0;bottom:122px;border-left:1px solid rgba(77,163,255,.3);border-right:0;border-radius:8px 0 0 8px}
+#pp-line{flex:1 1 90px;min-width:0;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pp-wave{flex:none;width:190px;height:38px;display:block}
+#pp-mode{flex:none;color:var(--accent);letter-spacing:.02em}
+#pp-x{flex:none;border:0;background:transparent;color:var(--dim);font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
+#pp-tab{margin-left:auto;padding:5px 10px;border:1px solid rgba(77,163,255,.3);border-radius:8px;background:transparent;color:var(--dim);font:10px var(--mono,monospace);letter-spacing:.14em;cursor:pointer}
 @keyframes ppPulse{50%{box-shadow:0 0 2px var(--pc,#4da3ff)}}
-@media (max-width:760px),(prefers-reduced-motion:reduce){.pp-chip.on{animation:none}}
-@media (max-width:900px){#pipe,#pp-tab{display:none!important}}
-#jarvis-ring{position:fixed;z-index:6500;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:30px;height:30px;border-radius:50%;border:3px solid #34d399;background:transparent;box-shadow:0 0 10px rgba(52,211,153,.55),inset 0 0 6px rgba(52,211,153,.35);cursor:pointer;padding:0;animation:ringPulse 2.6s ease-in-out infinite}
+@media (max-width:1500px){#pp-line{display:none}}
+#dock{margin-top:auto;position:sticky;bottom:0;z-index:6}   /* always the last thing on screen */
+@media (max-width:900px){#dock{padding:6px 16px calc(6px + env(safe-area-inset-bottom))}#pipe{flex:1 1 100%;flex-wrap:wrap;gap:6px}#pp-wave{width:120px;height:28px}}
+@media (max-width:900px){body:not(.phone) #dock{padding-bottom:48px}}   /* room for the Hardware tab, which sits at the bottom here */
+body.phone #dock{position:fixed;left:0;right:0;bottom:calc(74px + env(safe-area-inset-bottom));padding:4px 16px;min-height:0}   /* just above the Ask bar */
+@media (prefers-reduced-motion:reduce){.pp-chip.on{animation:none}}
+#toast{bottom:76px!important}
+#jarvis-ring{position:fixed;z-index:6500;right:14px;bottom:calc(env(safe-area-inset-bottom) + 66px);width:30px;height:30px;border-radius:50%;border:3px solid #34d399;background:transparent;box-shadow:0 0 10px rgba(52,211,153,.55),inset 0 0 6px rgba(52,211,153,.35);cursor:pointer;padding:0;animation:ringPulse 2.6s ease-in-out infinite}
 #jarvis-ring[hidden]{display:none}#jarvis-ring:hover{box-shadow:0 0 16px rgba(52,211,153,.9),inset 0 0 8px rgba(52,211,153,.5)}
 @keyframes ringPulse{50%{box-shadow:0 0 18px rgba(52,211,153,.85),inset 0 0 8px rgba(52,211,153,.5)}}
 @media (prefers-reduced-motion:reduce){#jarvis-ring{animation:none}}
-#link-strip{position:fixed;z-index:8500;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:min(460px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(6,14,24,.92);font-size:13.5px;pointer-events:none}
+#link-strip{position:fixed;z-index:8500;left:12px;bottom:calc(env(safe-area-inset-bottom) + 64px);max-width:min(460px,calc(100vw - 24px));display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(6,14,24,.92);font-size:13.5px;pointer-events:none}
 #link-strip[hidden]{display:none}#link-strip button{pointer-events:auto;border:1px solid currentColor;background:transparent;color:inherit;border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
 #link-strip.danger{border-color:var(--danger,#ff3344);color:#ffd6da}#link-strip.warn{border-color:var(--warn,#fbbf24);color:#ffe9a8}#link-strip.dim{color:var(--dim,#8ca0bd)}
 #phone-inbox{position:fixed;z-index:9000;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));display:grid;gap:8px}
@@ -816,6 +820,17 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
 .gx-ri.danger{border-color:var(--danger)}.gx-ri.danger b,.gx-ri.danger span{color:var(--danger)}.gx-ri.danger.sel{background:rgba(255,77,94,.3);box-shadow:0 0 18px var(--danger)}
 .gx-rdot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);pointer-events:none}
 .gx-radial.fire .gx-ri.sel{transform:scale(1.4);opacity:0;transition:transform .2s,opacity .2s}
+/* ---- POLISH: looks only, follows the theme colour. Delete this block to undo. ---- */
+header,#dock{background:rgba(5,11,23,.82);backdrop-filter:blur(10px)}
+.video{border-radius:20px;border-color:var(--line2);box-shadow:0 0 0 4px rgba(56,189,248,.04),0 18px 50px rgba(0,0,0,.45)}
+.video::before,.video::after{width:26px;height:26px;top:auto;left:auto;opacity:.9}
+.video::before{top:12px;left:12px;border-top-left-radius:10px}
+.video::after{bottom:12px;right:12px;border-bottom-right-radius:10px}
+.panel{border-radius:20px;background:linear-gradient(180deg,var(--raise),var(--panel) 220px)}
+.bar{height:8px;border-radius:99px}
+.bar i{border-radius:99px;box-shadow:0 0 10px var(--accent)}
+.pp-chip{border-radius:99px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -846,9 +861,6 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
   <!-- header: brand, status dots, mode chip, switches, emergency stop -->
   <header>
     <div class="brand">Animus</div>
-    <div class="status"><i class="dot" id="core-dot"></i><span id="core-txt">Voice core offline</span></div>
-    <div class="status"><i class="dot" id="bt-dot"></i><span id="bt-txt">Arm not connected</span></div>
-    <div class="status"><i class="dot" id="wake-dot"></i><span id="wake-txt">Wake word off</span></div>
     <div class="actions">
       <button class="mode-chip" id="mode-chip" type="button" data-mode="LIVE" title="Click, or press J, to switch Jarvis mode on or off" aria-label="Interface mode LIVE. Press to start Jarvis mode."><i aria-hidden="true"></i><span id="mode-chip-txt">LIVE</span></button>
       <button class="switch" id="offlinebtn" type="button" aria-pressed="false" title="Test or demo offline mode"><span class="track"></span><span>Offline</span></button>
@@ -994,15 +1006,6 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           </div>
         </div>
       </div>
-      <aside id="pipe" aria-label="Voice and command pipeline" hidden>
-        <div class="pp-head"><span>PIPELINE</span><span id="pp-mode"></span><button id="pp-x" type="button" aria-label="Hide the pipeline panel">–</button></div>
-        <div class="pp-chain" id="pp-chain">
-          <span class="pp-chip" data-s="wake">WAKE</span><i>→</i><span class="pp-chip" data-s="stt">STT</span><i>→</i><span class="pp-chip" data-s="route">ROUTE</span><i>→</i><span class="pp-chip" data-s="tx">ESP32</span>
-        </div>
-        <div id="pp-line"></div>
-        <canvas id="pp-wave" width="500" height="104"></canvas>
-      </aside>
-      <button id="pp-tab" type="button" hidden>PIPELINE</button>
       <button id="jarvis-ring" type="button" aria-label="Run the accuracy and latency test" title="Run the accuracy and latency test" hidden></button>
       <div id="link-strip" role="status" aria-live="polite" hidden><span id="ls-txt"></span><button id="ls-btn" type="button" hidden></button></div>
       <div id="phone-inbox" hidden aria-live="polite"></div>
@@ -1020,6 +1023,7 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
           <div class="stat"><b id="m-vis">0</b><span>ms in hands.send (inference)</span></div>
           <div class="stat"><b id="m-cb">0</b><span>ms in our handler (main thread)</span></div>
           <div class="stat"><b id="m-bound">--</b><span>bottleneck</span></div>
+          <div class="stat"><b id="m-cam">--</b><span>camera fps (what the camera really delivers)</span></div>
         </div>
         <button id="bench-open" class="bench-btn" type="button">Run accuracy and latency test</button>
       </div>
@@ -1108,6 +1112,28 @@ body.phone #demo{bottom:96px;padding:10px 14px 12px}
       </div>
     </aside>
   </main>
+
+  <!-- =====================================================================
+       HTML 4B. BOTTOM DOCK
+       Voice core / arm / wake-word status on the left, the live pipeline (wake, heard, route, arm packet) and the waveform on the right.
+       ===================================================================== -->
+  <footer id="dock">
+    <div class="dock-status">
+      <div class="status"><i class="dot" id="core-dot"></i><span id="core-txt">Voice core offline</span></div>
+      <div class="status"><i class="dot" id="bt-dot"></i><span id="bt-txt">Arm not connected</span></div>
+      <div class="status"><i class="dot" id="wake-dot"></i><span id="wake-txt">Wake word off</span></div>
+    </div>
+    <div id="pipe" aria-label="Voice and command pipeline" hidden>
+      <div class="pp-chain" id="pp-chain">
+        <span class="pp-chip" data-s="wake">WAKE</span><i>→</i><span class="pp-chip" data-s="stt">STT</span><i>→</i><span class="pp-chip" data-s="route">ROUTE</span><i>→</i><span class="pp-chip" data-s="tx">ESP32</span>
+      </div>
+      <div id="pp-line"></div>
+      <canvas id="pp-wave" width="500" height="104"></canvas>
+      <span id="pp-mode"></span>
+      <button id="pp-x" type="button" aria-label="Hide the pipeline">–</button>
+    </div>
+    <button id="pp-tab" type="button" hidden>PIPELINE</button>
+  </footer>
 
   <!-- =====================================================================
        HTML 6. OVERLAYS
@@ -1641,7 +1667,7 @@ const HandGate = (() => {
     for (let i = 0; i < 21; i++) if (!okPt(lm[i])) return 'bad landmarks';
     if (wl && wl.length >= 21) for (let i = 0; i < 21; i++) { const p = wl[i]; if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) return 'bad landmarks'; }
     if (!Number.isFinite(score)) score = 1;
-    if (score < CFG.MIN_SCORE) return 'low confidence';
+    if (score < (active ? 0.5 : CFG.MIN_SCORE)) return 'low confidence';      // the score is left/right certainty, which dips when the hand turns
     const palm = d2(lm[0], lm[9], asp);
     if (!(palm >= CFG.MIN_PALM)) return 'too small';
     if (palm > CFG.MAX_PALM) return 'too close';
@@ -1919,14 +1945,14 @@ let layoutPref = store.get('layout', 'auto');
 let perf = store.get('perf', mqPhone.matches ? 'balanced' : 'full'); if (!PERF[perf]) perf = 'full';
 let handsRef = null;
 // fast defaults: one hand and the light model. With two hands allowed the detector runs on every frame looking for the second hand, which is slow.
-const handOptions = () => ({maxNumHands: store.get('crowd', '0') === '1' ? 2 : 1, modelComplexity: store.get('hiacc', '0') === '1' ? 1 : 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+const handOptions = () => ({maxNumHands: store.get('crowd', '0') === '1' ? 2 : 1, modelComplexity: store.get('hiacc', '0') === '1' ? 1 : 0, minDetectionConfidence: 0.5, minTrackingConfidence: 0.4});      // a lower tracking bar keeps the fast tracker on the hand through quick moves instead of falling back to the slower search (HandGate still rejects shapes that are not a hand)
 let camFacing = 'user', camStream = null, torchOK = false, torchOn = false, viewMirror = true;
 let keepOn = store.get('keepon', '1') === '1', wakeLock = null, wsRetryT = null, wsTries = 0;
 const phoneActive = () => layoutPref === 'phone' || (layoutPref === 'auto' && mqPhone.matches);
 let ghostAuto = false, ghostAutoT = null;
 let bleWanted = false, battWarned = false, lastFrameAt = 0, gotFrame = false, camRetryAt = -1e9;   // -1e9: the first stall may be retried straight away
 const PERF_LOG = new URLSearchParams(location.search).get('perflog') === '1';      // open the page with ?perflog=1 to print these numbers to the console every second
-const stats = {fps: 0, lat: 0, msgs: 0, visLat: 0, cbMs: 0, gapMs: 0, bound: '--'};      // lat = result delay (what the arm sees); visLat = how long hands.send() took; cbMs = our own handler per frame; gapMs = time between sends
+const stats = {fps: 0, lat: 0, msgs: 0, visLat: 0, cbMs: 0, gapMs: 0, camFps: 0, bound: '--'};      // lat = result delay (what the arm sees); visLat = how long hands.send() took; cbMs = our own handler per frame; gapMs = time between sends
 const latHist = [], linkHist = [];
 let latSrc = 'VISION', lastHandAt = 0;
 const t0 = performance.now();
@@ -2029,7 +2055,7 @@ function updateMetrics() {
   $('m-lat').textContent = Math.round(last);
   $('m-p95').textContent = Math.round(p95);
   $('m-src').textContent = latSrc === 'VISION' ? 'vision only' : 'vision to Bluetooth';
-  $('m-vis').textContent = stats.visLat; $('m-cb').textContent = stats.cbMs; $('m-bound').textContent = stats.bound;
+  $('m-cam').textContent = stats.camFps || '--'; $('m-vis').textContent = stats.visLat; $('m-cb').textContent = stats.cbMs; $('m-bound').textContent = stats.bound;
   $('m-drop').textContent = bleChar ? (linkHist.length ? Math.round(drops / linkHist.length * 100) + '%' : '0%') : 'n/a';
 }
 setInterval(() => { if (!document.hidden) { drawSpark(); updateMetrics(); } }, 200);
@@ -3833,7 +3859,7 @@ const HandSmooth = (() => {
   const mk = () => ({minCut: 1.6, beta: 14, dCut: 1, p: null, d: null, v: null, t: 0});
   const show = mk(), lmL = mk(), wlL = mk();
   // [minCut, beta, speed cutoff] for: the steady skeleton, the light image landmarks (control), the light world landmarks (control)
-  const PROFILES = {steady: [[1.6, 14, 1], [1.5, 20, 1], [1.5, 30, 1]], fast: [[3.0, 40, 6], [3.0, 45, 6], [3.0, 60, 6]]};
+  const PROFILES = {steady: [[1.6, 14, 1], [1.5, 20, 1], [1.5, 30, 1]], fast: [[1.8, 40, 6], [3.0, 45, 6], [3.0, 60, 6]]};
   let lastShow = null, fast = false, lead = 0;
   const al = (c, dt) => { const r = 6.283185 * c * dt; return r / (r + 1); };
   function setProfile(name) {
@@ -3872,7 +3898,7 @@ const HandSmooth = (() => {
     last: () => lastShow,
     reset() { show.p = lmL.p = wlL.p = null; lastShow = null; },
     setProfile,
-    tune(visLat) { lead = fast ? Math.max(25, Math.min(60, 0.8 * (visLat + 20))) / 1000 : 0; },     // how far to look ahead, from the measured tracker delay
+    tune(visLat) { lead = fast && visLat !== null ? Math.max(25, Math.min(60, 0.8 * (visLat + 20))) / 1000 : 0; },     // how far to look ahead, from the measured tracker delay
     get profile() { return fast ? 'fast' : 'steady'; }
   };
 })();
@@ -3895,7 +3921,8 @@ const AngleSmooth = (() => {
       const dt = clamp((t - s.t) / 1000, .004, .25); s.t = t;
       s.dx += al(.8, dt) * ((v - s.x) / dt - s.dx);
       s.x += al(minCut() + .01 * Math.abs(s.dx), dt) * (v - s.x);
-      if (Math.abs(s.x - s.out) > 1.5) s.out = s.x;
+      const off = s.x - s.out;                                              // half a degree of slack hides jitter without stair steps
+      if (s.x > 179 || s.x < 1) s.out = s.x; else if (Math.abs(off) > .5) s.out = s.x - Math.sign(off) * .5;
       return s.out;
     },
     reset() { NAMES.forEach(n => { st[n].x = null; }); }
@@ -6567,7 +6594,7 @@ $('start').onclick = async () => {
       // Where is the time going? visLat is the inference side (hands.send), cbMs is our own handler on the main thread, gapMs is the wait between sends.
       stats.visLat = sendN ? Math.round(sendSum / sendN) : 0; stats.cbMs = sendN ? Math.round(cbSum / sendN * 10) / 10 : 0; stats.gapMs = gapN ? Math.round(gapSum / gapN) : 0;
       stats.bound = !sendN ? '--' : stats.fps >= PERF[perf].fps * 0.9 ? 'none (on target)' : stats.cbMs > stats.visLat * 0.5 || stats.cbMs > 12 ? 'main thread / render' : 'inference';
-      window.ANIMUS_PERF = {fps: stats.fps, visLat: stats.visLat, cbMs: stats.cbMs, gapMs: stats.gapMs, bound: stats.bound, target: PERF[perf].fps, tier: perf};
+      window.ANIMUS_PERF = {camFps: stats.camFps, fps: stats.fps, visLat: stats.visLat, cbMs: stats.cbMs, gapMs: stats.gapMs, bound: stats.bound, target: PERF[perf].fps, tier: perf};
       if (PERF_LOG && sendN) console.info('[perf]', JSON.stringify(window.ANIMUS_PERF));
       sendSum = 0; sendN = 0; cbSum = 0; gapSum = 0; gapN = 0;
       // auto speed-up: if tracking stays well below the tier's frame rate, step the quality tier down (never back up by itself)
@@ -6579,6 +6606,28 @@ $('start').onclick = async () => {
 
     // 4. Every tracker result: pick the hand, smooth it, read the fingers, run the gestures, drive the arm.
     let handsErrors = 0;
+    // LOCKED OVERLAY: draw the exact frame the tracker measured under its skeleton, so the two cannot drift apart.
+    // Only while the tracker is fast enough (on at 18 fps, off under 14); below that the live video looks better.
+    let lockView = false;
+    // GLIDE: in live view the skeleton is redrawn on every screen refresh, easing toward the newest result, so it does not hop at the tracker's rate.
+    let goal = null, shown = null, glideAt = 0;
+    const paint = l => {      // theme-coloured bones with a soft halo (two strokes, much cheaper than a canvas shadow), white joints
+      const ks = canvas.width / 1280, c = document.documentElement.dataset.ui === 'JARVIS' ? '#4ade80' : '#38bdf8';
+      drawConnectors(ctx, l, HAND_CONNECTIONS, {color: c + '40', lineWidth: 10 * ks});
+      drawConnectors(ctx, l, HAND_CONNECTIONS, {color: c, lineWidth: 3 * ks});
+      drawLandmarks(ctx, l, {color: c, fillColor: '#FFFFFF', lineWidth: 2 * ks, radius: 4 * ks});
+    };
+    const glide = t => {
+      requestAnimationFrame(glide);
+      const dt = Math.min(100, t - glideAt); glideAt = t;
+      if (!goal) { shown = null; return; }
+      if (lockView || camPaused || performance.now() - lastFrameAt > 500) return;
+      const k = 1 - Math.exp(-dt / 25);                 // about 25 ms of easing
+      shown = shown ? shown.map((p, i) => ({x: p.x + (goal[i].x - p.x) * k, y: p.y + (goal[i].y - p.y) * k, z: goal[i].z})) : goal;
+      ctx.clearRect(0, 0, canvas.width, canvas.height); paint(shown);
+    };
+    requestAnimationFrame(glide);
+    video.addEventListener('resize', sizeCanvas);      // phone rotated or camera changed shape: keep the overlay matched
     let mpOk = false;                        // true once the tracker has delivered a result at all
     const safeHands = res => {               // an error in one frame is caught: the filters start again clean, the arm gets nothing from that frame, and the next frame carries on
       const c0 = performance.now(); mpOk = true;
@@ -6599,13 +6648,16 @@ $('start').onclick = async () => {
       if (!bleChar) pushLat(visLat, 'VISION');
       // b. the overlay canvas, and which detection is the hand
       const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam') && !GhostTwin.isOn();   // skip drawing while the camera is hidden
-      ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // the camera picture is the <video> underneath: only the skeleton is drawn here
-      const asp = video.videoHeight / video.videoWidth || 9 / 16, ks = canvas.width / 1280;
-      const drawHand = l => { if (!showCam) return; overlayDirty = true; drawConnectors(ctx, l, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, l, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks}); };      // MediaPipe's own look: blue bones, white joints with a red edge
+      ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // clear the last frame
+      lockView = stats.fps >= (lockView ? 14 : 18);
+      if (lockView && showCam && res.image) { ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height); overlayDirty = true; }
+      const asp = video.videoHeight / video.videoWidth || 9 / 16;
+      goal = null;                                      // set again below if this frame has a hand
+      const drawHand = l => { if (!showCam) return; overlayDirty = true; goal = l; if (lockView || !shown) paint(l); };
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
       if (pick && pick.hold) { drawHand(HandSmooth.last() || pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
       if (!pick) { HandSmooth.reset(); AngleSmooth.reset(); OperatorHandshake.feed(null); SpatialHud.lost(); resetGestures(); return; }
-      HandSmooth.tune(visLat);                      // the look-ahead follows the measured tracker delay
+      HandSmooth.tune(lockView ? null : visLat + (window.__frameAge || 0));                      // the look-ahead follows the measured tracker delay
       const sm = HandSmooth.apply(pick.lm, pick.wl, performance.now()), lm = sm.show, wl = sm.wl;      // sm.show: the steady skeleton for the overlay and the eyes. sm.lm and sm.wl: lightly filtered, they make the finger angles
       // c. publish the smoothed hand to the rest of the app
       const tHand = performance.now();
@@ -6717,20 +6769,39 @@ $('start').onclick = async () => {
     };
 
     // 6. The frame loop: each new video frame goes to the tracker at the chosen rate.
-    let last = 0, lastVT = -1, mpBusy = false, lastSendAt = 0;
-    const loop = async t => {
-      // one hands.send() in flight at a time (mpBusy). The small tolerance keeps a 30 fps target from slipping to 20 (two 60 Hz frames are just under 33.3 ms), and an unchanged video frame is never sent twice
-      if (!mpBusy && !document.hidden && !rebuilding && !camPaused && t - last >= 1000 / PERF[perf].fps - 4 && video.readyState >= 2 && video.currentTime !== lastVT) {
-        mpBusy = true; last = t; lastVT = video.currentTime; sendStart = performance.now();
-        if (lastSendAt) { gapSum += sendStart - lastSendAt; gapN++; } lastSendAt = sendStart;
-        try { await hands.send({image: video}); sendFails = 0; sendSum += performance.now() - sendStart; sendN++; }
-        catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
-        finally { mpBusy = false; }
-      }
+    /* FRAMES. The camera announces every new picture (requestVideoFrameCallback) and the tracker gets it at once, instead of waiting for the next screen refresh (up to 16 ms, 8 on average).
+       The newest frame always wins: if the tracker is still busy when a picture arrives, that is remembered and the newest picture is sent the instant the tracker is free, so a slow moment never builds a queue of old frames.
+       Where the browser has no frame callback, the old screen-refresh loop runs instead, and it also acts as a safety net if the callbacks ever stop. */
+    let last = 0, lastVT = -1, mpBusy = false, lastSendAt = 0, frameWaiting = false, rvfcAt = 0, camFrames = 0, lowCamSec = 0, camWarned = false;
+    window.__frameAge = 0;
+    const gate = () => !document.hidden && !rebuilding && !camPaused && video.readyState >= 2;
+    async function sendNow(t) {
+      if (mpBusy) { frameWaiting = true; return; }
+      if (!gate() || t - last < 1000 / PERF[perf].fps - 6 || video.currentTime === lastVT) return;
+      mpBusy = true; frameWaiting = false; last = t; lastVT = video.currentTime; sendStart = performance.now();
+      if (lastSendAt) { gapSum += sendStart - lastSendAt; gapN++; } lastSendAt = sendStart;
+      try { await hands.send({image: video}); sendFails = 0; sendSum += performance.now() - sendStart; sendN++; }
+      catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
+      finally { mpBusy = false; if (frameWaiting && gate()) { frameWaiting = false; sendNow(performance.now()); } }
+    }
+    const onFrame = (now, meta) => {
+      video.requestVideoFrameCallback(onFrame);                       // ask for the next one first
+      rvfcAt = performance.now(); camFrames++;
+      window.__frameAge = meta && meta.presentationTime ? clamp(rvfcAt - meta.presentationTime, 0, 100) : 0;      // how old the picture already is when we get it
+      sendNow(rvfcAt);
+    };
+    if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(onFrame);
+    const loop = t => {
+      if (performance.now() - rvfcAt > 120) sendNow(t);               // no frame callback lately (or none at all): the screen-refresh loop does the job
       if (document.hidden || camPaused) lastSendAt = 0;
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    setInterval(() => {                                               // the camera's own frame rate, and the hint that matters most: a dim room makes a webcam slow down
+      stats.camFps = camFrames; camFrames = 0;
+      if (!camPaused && camStream && !document.hidden && 'requestVideoFrameCallback' in video && stats.camFps > 0 && stats.camFps < PERF[perf].fps * 0.75) lowCamSec++; else lowCamSec = 0;
+      if (lowCamSec >= 6 && !camWarned) { camWarned = true; toast('Your camera is only delivering ' + stats.camFps + ' frames a second. Webcams slow down in dim light, so brighter light will make tracking smoother.', 7000); }
+    }, 1000);
     lastFrameAt = performance.now();
     // 7. Watchdog: restart the camera or the tracker if frames or results stop.
     let lastVideoAt = performance.now();                      // last time the video actually presented a new frame
