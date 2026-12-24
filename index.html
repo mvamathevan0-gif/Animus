@@ -831,6 +831,19 @@ header,#dock{background:rgba(5,11,23,.82);backdrop-filter:blur(10px)}
 .bar i{border-radius:99px;box-shadow:0 0 10px var(--accent)}
 .pp-chip{border-radius:99px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* ---- DIAGNOSTIC SCREEN ---- */
+#diag{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;gap:12px;padding:20px;color:#cfeaff;font:13px ui-monospace,monospace;overflow:hidden;
+  background:linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px) 0 0/32px 100%,rgba(2,7,16,.96)}
+#diag::after{content:"";position:absolute;left:0;right:0;top:-120px;height:120px;pointer-events:none;background:linear-gradient(transparent,rgba(56,189,248,.28));border-bottom:2px solid #38bdf8;animation:dg-scan 2.4s linear infinite}
+@keyframes dg-scan{to{top:100%}}
+@keyframes dg-in{from{opacity:0;transform:translateX(-24px);background:#38bdf8}}
+#diag h2{margin:0;font-size:clamp(20px,4vw,38px);letter-spacing:.18em;text-shadow:0 0 18px #38bdf8}
+#dg-log{flex:1;min-height:0;overflow:auto;border:1px solid rgba(56,189,248,.35);padding:10px}
+#dg-log div{animation:dg-in .35s ease-out;padding:2px 0;white-space:pre-wrap}
+#diag .PASS{color:#4ade80}#diag .FAIL{color:#ff4d5e}#diag .SKIP{color:#fbbf24}
+#dg-bar{height:4px;background:#38bdf8;box-shadow:0 0 12px #38bdf8;width:0;transition:width .3s}
+#diag button,#dg-open{font:inherit;color:#cfeaff;background:transparent;border:1px solid #38bdf8;border-radius:6px;padding:6px 14px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#diag::after,#dg-log div{animation:none}#diag::after{display:none}}
 </style>
 </head>
 <body>
@@ -1655,6 +1668,7 @@ const HandGate = (() => {
     RATIO_MIN: 0.08, RATIO_MAX: 1.4, // anatomy check on bone / palm ratios (needs world landmarks)
     STICKY_DIST: 0.25,               // a candidate this close to the last wrist is the same hand
     ACCEPT_FRAMES: 2,                // clean frames in a row before a new hand counts
+    INSTANT_SCORE: 0.85,             // a clear hand this confident counts on its very first frame
     LOST_GRACE_MS: 180               // dropouts shorter than this are bridged
   };
   const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
@@ -1707,7 +1721,7 @@ const HandGate = (() => {
     if (!active) {
       const same = cand.n && d2(pick.lm[0], {x: cand.x, y: cand.y}, asp) <= CFG.STICKY_DIST;
       cand.n = same ? cand.n + 1 : 1; cand.x = pick.lm[0].x; cand.y = pick.lm[0].y;
-      if (cand.n < CFG.ACCEPT_FRAMES) { info.state = 'acquiring'; return null; }
+      if (cand.n < CFG.ACCEPT_FRAMES && !(pick.score >= CFG.INSTANT_SCORE)) { info.state = 'acquiring'; return null; }
     }
     active = {lm: pick.lm, wl: pick.wl, score: pick.score, t: now};
     info.state = 'tracking'; info.score = pick.score;
@@ -6684,6 +6698,7 @@ $('start').onclick = async () => {
         raw[n] = target[n];
       });
 
+      if (window.__diag) return;                     // diagnostic open: read the fingers, but fire no gestures and send nothing on
       rpsSample(raw);
       // Pinch Mode switch: all four fingers (not the thumb) down and up twice, fast. A flick in progress pauses the palm / thumb holds below.
       const flickBusy = SpatialHud.fingers(Math.min(vals.index, vals.middle, vals.ring, vals.pinky), Math.max(vals.index, vals.middle, vals.ring, vals.pinky), performance.now(), performance.now() - handSince >= FLICK_SETTLE_MS && !Bench.active);      // calibrated angles, not the sensitivity-scaled ones: the slider must not move the flick's thresholds
@@ -6763,7 +6778,7 @@ $('start').onclick = async () => {
     const rebuild = async () => {            // e.g. the WebGL context was lost: build a fresh tracker instead of failing forever
       rebuilding = true;
       if (!mpOk && window.__mpLocalHands) { window.__mpLocalHands = false; toast('The local tracker files would not load. Trying the online copy.', 4000); }      // a half-copied mediapipe folder must not leave tracking dead
-      try { await hands.close(); } catch {}
+      try { await Promise.race([hands.close(), new Promise(r => setTimeout(r, 2000))]); } catch {}      // a hung tracker may never finish closing
       try { hands = makeHands(); sendFails = 0; toast('Hand tracker restarted.'); } catch (e) { console.warn(e); }
       rebuilding = false;
     };
@@ -6772,17 +6787,18 @@ $('start').onclick = async () => {
     /* FRAMES. The camera announces every new picture (requestVideoFrameCallback) and the tracker gets it at once, instead of waiting for the next screen refresh (up to 16 ms, 8 on average).
        The newest frame always wins: if the tracker is still busy when a picture arrives, that is remembered and the newest picture is sent the instant the tracker is free, so a slow moment never builds a queue of old frames.
        Where the browser has no frame callback, the old screen-refresh loop runs instead, and it also acts as a safety net if the callbacks ever stop. */
-    let last = 0, lastVT = -1, mpBusy = false, lastSendAt = 0, frameWaiting = false, rvfcAt = 0, camFrames = 0, lowCamSec = 0, camWarned = false;
+    let last = 0, lastVT = -1, mpBusy = false, lastSendAt = 0, frameWaiting = false, rvfcAt = 0, sendId = 0, camFrames = 0, lowCamSec = 0, camWarned = false;
     window.__frameAge = 0;
     const gate = () => !document.hidden && !rebuilding && !camPaused && video.readyState >= 2;
     async function sendNow(t) {
       if (mpBusy) { frameWaiting = true; return; }
       if (!gate() || t - last < 1000 / PERF[perf].fps - 6 || video.currentTime === lastVT) return;
+      const id = ++sendId;
       mpBusy = true; frameWaiting = false; last = t; lastVT = video.currentTime; sendStart = performance.now();
       if (lastSendAt) { gapSum += sendStart - lastSendAt; gapN++; } lastSendAt = sendStart;
       try { await hands.send({image: video}); sendFails = 0; sendSum += performance.now() - sendStart; sendN++; }
       catch (e) { console.warn(e); if (++sendFails >= 5) rebuild(); }
-      finally { mpBusy = false; if (frameWaiting && gate()) { frameWaiting = false; sendNow(performance.now()); } }
+      finally { if (id !== sendId) return; mpBusy = false; if (frameWaiting && gate()) { frameWaiting = false; sendNow(performance.now()); } }
     }
     const onFrame = (now, meta) => {
       video.requestVideoFrameCallback(onFrame);                       // ask for the next one first
@@ -6827,6 +6843,9 @@ $('start').onclick = async () => {
       const now = performance.now(), tr = camStream.getVideoTracks()[0];
       if (!hasVFC && tr && tr.readyState === 'live' && !tr.muted && framesAdvanced()) markVideo();      // no frame callbacks here: a live track is not enough, the picture must be changing
       // video.currentTime keeps ticking on a dead camera, and the tracker keeps returning results for the same frozen frame, so neither shows a stall
+      if (mpBusy && !rebuilding && now - sendStart > (gotFrame ? 6000 : 25000)) {      // a frame that never comes back would block every later one
+        sendId++; mpBusy = false; lastFrameAt = now; rebuild(); return;
+      }
       const trackerLimit = gotFrame ? 8000 : 25000;      // the first result can take a while: the tracker is still loading its model
       if ((now - lastFrameAt > trackerLimit || now - lastVideoAt > 5000) && now - camRetryAt > 15000) {
         camRetryAt = now; toast('The camera stalled. Restarting it…');
@@ -6840,6 +6859,72 @@ $('start').onclick = async () => {
     toast('Hand tracking could not start.');
   }
 };
+
+/* ===== SYSTEM DIAGNOSTIC: real checks, repeated; SKIP is never counted as a pass ===== */
+(() => {
+  const ROUNDS = 3, wait = ms => new Promise(r => setTimeout(r, ms));
+  const MOVES = {Open: [1,1,1,1,1], Fist: [0,0,0,0,0], Point: [null,1,0,0,0], Peace: [null,1,1,0,0], Rock: [null,1,0,0,1]};      // null: thumb not judged
+  const mk = (id, text, cls) => { const e = document.createElement(id); e.textContent = text || ''; if (cls) e.className = cls; return e; };
+  const fakeHand = () => { const lm = [{x: .5, y: .8, z: 0}]; for (let f = 0; f < 5; f++) for (let j = 1; j < 5; j++) lm.push({x: .45 + f * .025, y: .8 - j * .09, z: 0}); return lm; };
+  const gate = (lm, score) => { HandGate.reset(); const r = HandGate.select({multiHandLandmarks: [lm], multiHandWorldLandmarks: [lm.map(p => ({x: p.x * .2, y: p.y * .2, z: 0}))], multiHandedness: [{score}]}, .75, performance.now()); HandGate.reset(); return r; };
+  const toggle = async (read, set) => { const was = read(); set(!was); await wait(350); const flipped = read() !== was; set(was); await wait(350); return flipped && read() === was; };
+  // each check returns [true | false | null (skipped), detail]
+  const CHECKS = [
+    ['Camera frames', () => camStream && !camPaused ? [performance.now() - lastFrameAt < 1500, Math.round(performance.now() - lastFrameAt) + ' ms since last result'] : [null, 'camera off']],
+    ['Tracking speed', () => camStream && !camPaused ? [stats.fps >= 12, stats.fps + ' fps (pass is 12+)'] : [null, 'camera off']],
+    ['Tracker files', () => window.__mpLocalHands ? [true, 'local folder'] : [null, 'from internet: fails offline']],
+    ['Hand filter: real hand', () => [!!gate(fakeHand(), .95), 'synthetic hand accepted']],
+    ['Hand filter: junk', () => [!gate(fakeHand().slice(0, 5), .95), 'broken input rejected']],
+    ['Pose library', () => { const bad = Object.keys(POSES).filter(k => !NAMES.every(n => POSES[k][n] >= 0 && POSES[k][n] <= 180)); return [!bad.length, bad.join(', ') || Object.keys(POSES).length + ' poses in range']; }],
+    ['Show mode on/off', async () => [await toggle(() => showMode, setShowMode), 'switch and restore']],
+    ['Mirror on/off', async () => [await toggle(() => mirror, setMirror), 'switch and restore']],
+    ['Pinch mode on/off', async () => SpatialHud.enabled ? [await toggle(() => !!SpatialHud.mode, v => SpatialHud.setMode(v, 'diag')), 'switch and restore'] : [null, 'disabled']],
+    ['Voice core link', () => wsOpen() ? [true, 'linked'] : [null, 'offline']],
+    ['Speech recognition', () => window.SpeechRecognition || window.webkitSpeechRecognition ? [true, 'browser supports it (mic not tested)'] : [null, 'not in this browser']],
+    ['Saved settings', () => { store.set('diag', '1'); return [store.get('diag', '') === '1', 'write and read back']; }],
+    ['Emergency stop', () => [estop ? null : true, estop ? 'currently ON' : 'clear (not pressed by this test)']]];
+  let running = false, box = null;
+  async function run() {
+    if (running) return;
+    if (bleChar) { toast('Disconnect the arm first. The diagnostic switches modes.', 4000); return; }
+    running = window.__diag = true;
+    box = mk('div'); box.id = 'diag';
+    const head = mk('h2', 'SYSTEM DIAGNOSTIC'), now = mk('div'), bar = mk('div'), log = mk('div'), row = mk('div'), stop = mk('button', 'Close');
+    bar.id = 'dg-bar'; log.id = 'dg-log'; row.append(stop); box.append(head, now, bar, log, row); document.body.append(box);
+    let dead = false; stop.onclick = () => { dead = true; box.remove(); if (!running) window.__diag = false; };
+    const tally = new Map(), total = ROUNDS * CHECKS.length + Object.keys(MOVES).length; let done = 0;
+    const note = (name, ok, detail) => { const k = ok === null ? 'SKIP' : ok ? 'PASS' : 'FAIL'; (tally.get(name) || tally.set(name, []).get(name)).push(k);
+      log.append(mk('div', '[' + k + '] ' + name + '  ' + detail, k)); log.scrollTop = log.scrollHeight; bar.style.width = (++done / total * 100) + '%'; };
+    try {
+      for (let r = 1; r <= ROUNDS && !dead; r++) for (const [name, fn] of CHECKS) {
+        if (dead) break;
+        now.textContent = 'ROUND ' + r + '/' + ROUNDS + '  ▸ TESTING ' + name.toUpperCase();
+        await wait(160);
+        try { note(name, ...await fn()); } catch (e) { note(name, false, e.message); }
+      }
+      for (const [move, want] of Object.entries(MOVES)) {
+        if (dead) break;
+        let hits = 0, seen = false; const end = performance.now() + 6000;
+        while (!dead && hits < 5 && performance.now() < end && camStream && !camPaused) {
+          now.textContent = 'SHOW ME: ' + move.toUpperCase() + '   ' + Math.ceil((end - performance.now()) / 1000) + ' s';
+          const live = performance.now() - lastHandAt < 400; seen = seen || live;
+          hits = live && want.every((w, i) => w === null || (w ? raw[NAMES[i]] > 110 : raw[NAMES[i]] < 70)) ? hits + 1 : 0;
+          await wait(100);
+        }
+        note('Hand move: ' + move, hits >= 5 ? true : seen ? false : null, hits >= 5 ? 'read correctly' : seen ? 'fingers did not match' : 'no hand seen');
+      }
+    } finally { running = false; if (dead) window.__diag = false; }
+    if (dead) return;
+    const all = [...tally], failed = all.filter(([, v]) => v.includes('FAIL')), flaky = all.filter(([, v]) => new Set(v).size > 1), skipped = all.filter(([, v]) => v.every(x => x === 'SKIP'));
+    head.textContent = failed.length ? 'FAULT DETECTED' : skipped.length ? 'PARTIAL: ' + skipped.length + ' NOT TESTED' : 'ALL CHECKS PASSED';
+    head.className = failed.length ? 'FAIL' : skipped.length ? 'SKIP' : 'PASS';
+    now.textContent = 'Failed: ' + (failed.map(x => x[0]).join(', ') || 'none') + '  |  Inconsistent between rounds: ' + (flaky.map(x => x[0]).join(', ') || 'none');
+    log.append(mk('div', 'Not covered: servos, ESP32, microphone, wake word, Jarvis mode.')); log.scrollTop = log.scrollHeight;
+    const copy = mk('button', 'Copy report'); copy.onclick = () => navigator.clipboard.writeText(head.textContent + '\n' + log.innerText).then(() => copy.textContent = 'Copied', () => copy.textContent = 'Copy blocked'); row.append(copy);
+  }
+  const open = mk('button', 'Run diagnostic'); open.id = 'dg-open'; open.type = 'button'; open.onclick = run;
+  document.getElementById('dock').append(open);
+})();
 </script>
 </body>
 </html>
