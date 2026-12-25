@@ -821,14 +821,14 @@ body.phone #dock{position:fixed;left:0;right:0;bottom:calc(74px + env(safe-area-
 .gx-rdot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);pointer-events:none}
 .gx-radial.fire .gx-ri.sel{transform:scale(1.4);opacity:0;transition:transform .2s,opacity .2s}
 /* ---- POLISH: looks only, follows the theme colour. Delete this block to undo. ---- */
-header,#dock{background:rgba(5,11,23,.82);backdrop-filter:blur(10px)}
+header,#dock{background:rgba(5,11,23,.94)}
 .video{border-radius:20px;border-color:var(--line2);box-shadow:0 0 0 4px rgba(56,189,248,.04),0 18px 50px rgba(0,0,0,.45)}
 .video::before,.video::after{width:26px;height:26px;top:auto;left:auto;opacity:.9}
 .video::before{top:12px;left:12px;border-top-left-radius:10px}
 .video::after{bottom:12px;right:12px;border-bottom-right-radius:10px}
 .panel{border-radius:20px;background:linear-gradient(180deg,var(--raise),var(--panel) 220px)}
 .bar{height:8px;border-radius:99px}
-.bar i{border-radius:99px;box-shadow:0 0 10px var(--accent)}
+.bar i{border-radius:99px}
 .pp-chip{border-radius:99px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* ---- DIAGNOSTIC SCREEN ---- */
@@ -3873,7 +3873,7 @@ const HandSmooth = (() => {
   const mk = () => ({minCut: 1.6, beta: 14, dCut: 1, p: null, d: null, v: null, t: 0});
   const show = mk(), lmL = mk(), wlL = mk();
   // [minCut, beta, speed cutoff] for: the steady skeleton, the light image landmarks (control), the light world landmarks (control)
-  const PROFILES = {steady: [[1.6, 14, 1], [1.5, 20, 1], [1.5, 30, 1]], fast: [[1.8, 40, 6], [3.0, 45, 6], [3.0, 60, 6]]};
+  const PROFILES = {steady: [[1.6, 14, 1], [1.5, 20, 1], [1.5, 30, 1]], fast: [[3.0, 40, 6], [3.0, 45, 6], [3.0, 60, 6]]};
   let lastShow = null, fast = false, lead = 0;
   const al = (c, dt) => { const r = 6.283185 * c * dt; return r / (r + 1); };
   function setProfile(name) {
@@ -6622,25 +6622,6 @@ $('start').onclick = async () => {
     let handsErrors = 0;
     // LOCKED OVERLAY: draw the exact frame the tracker measured under its skeleton, so the two cannot drift apart.
     // Only while the tracker is fast enough (on at 18 fps, off under 14); below that the live video looks better.
-    let lockView = false;
-    // GLIDE: in live view the skeleton is redrawn on every screen refresh, easing toward the newest result, so it does not hop at the tracker's rate.
-    let goal = null, shown = null, glideAt = 0;
-    const paint = l => {      // theme-coloured bones with a soft halo (two strokes, much cheaper than a canvas shadow), white joints
-      const ks = canvas.width / 1280, c = document.documentElement.dataset.ui === 'JARVIS' ? '#4ade80' : '#38bdf8';
-      drawConnectors(ctx, l, HAND_CONNECTIONS, {color: c + '40', lineWidth: 10 * ks});
-      drawConnectors(ctx, l, HAND_CONNECTIONS, {color: c, lineWidth: 3 * ks});
-      drawLandmarks(ctx, l, {color: c, fillColor: '#FFFFFF', lineWidth: 2 * ks, radius: 4 * ks});
-    };
-    const glide = t => {
-      requestAnimationFrame(glide);
-      const dt = Math.min(100, t - glideAt); glideAt = t;
-      if (!goal) { shown = null; return; }
-      if (lockView || camPaused || performance.now() - lastFrameAt > 500) return;
-      const k = 1 - Math.exp(-dt / 25);                 // about 25 ms of easing
-      shown = shown ? shown.map((p, i) => ({x: p.x + (goal[i].x - p.x) * k, y: p.y + (goal[i].y - p.y) * k, z: goal[i].z})) : goal;
-      ctx.clearRect(0, 0, canvas.width, canvas.height); paint(shown);
-    };
-    requestAnimationFrame(glide);
     video.addEventListener('resize', sizeCanvas);      // phone rotated or camera changed shape: keep the overlay matched
     let mpOk = false;                        // true once the tracker has delivered a result at all
     const safeHands = res => {               // an error in one frame is caught: the filters start again clean, the arm gets nothing from that frame, and the next frame carries on
@@ -6663,15 +6644,20 @@ $('start').onclick = async () => {
       // b. the overlay canvas, and which detection is the hand
       const showCam = !document.body.classList.contains('pm') && !$('video').classList.contains('hide-cam') && !GhostTwin.isOn();   // skip drawing while the camera is hidden
       ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // clear the last frame
-      lockView = stats.fps >= (lockView ? 14 : 18);
-      if (lockView && showCam && res.image) { ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height); overlayDirty = true; }
       const asp = video.videoHeight / video.videoWidth || 9 / 16;
-      goal = null;                                      // set again below if this frame has a hand
-      const drawHand = l => { if (!showCam) return; overlayDirty = true; goal = l; if (lockView || !shown) paint(l); };
+      const ks = canvas.width / 1280;
+      // CLASSIC VIEW (as in the early version): the frame MediaPipe measured, with its raw points on top, drawn before any filtering.
+      // Display only: the hand filter and smoothing below still decide what the arm and gestures get.
+      if (showCam && res.image) {
+        ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height); overlayDirty = true;
+        const seen = res.multiHandLandmarks && res.multiHandLandmarks[0];
+        if (seen) { drawConnectors(ctx, seen, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, seen, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks}); }
+      }
+      const drawHand = () => {};                        // already drawn above
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
       if (pick && pick.hold) { drawHand(HandSmooth.last() || pick.lm); return; }         // a short dropout: keep gesture holds running, skip this frame
       if (!pick) { HandSmooth.reset(); AngleSmooth.reset(); OperatorHandshake.feed(null); SpatialHud.lost(); resetGestures(); return; }
-      HandSmooth.tune(lockView ? null : visLat + (window.__frameAge || 0));                      // the look-ahead follows the measured tracker delay
+      HandSmooth.tune(visLat + (window.__frameAge || 0));                      // the look-ahead follows the measured tracker delay
       const sm = HandSmooth.apply(pick.lm, pick.wl, performance.now()), lm = sm.show, wl = sm.wl;      // sm.show: the steady skeleton for the overlay and the eyes. sm.lm and sm.wl: lightly filtered, they make the finger angles
       // c. publish the smoothed hand to the rest of the app
       const tHand = performance.now();
