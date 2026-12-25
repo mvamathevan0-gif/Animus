@@ -6646,12 +6646,19 @@ $('start').onclick = async () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height); overlayDirty = false;       // clear the last frame
       const asp = video.videoHeight / video.videoWidth || 9 / 16;
       const ks = canvas.width / 1280;
-      // CLASSIC VIEW (as in the early version): the frame MediaPipe measured, with its raw points on top, drawn before any filtering.
-      // Display only: the hand filter and smoothing below still decide what the arm and gestures get.
-      if (showCam && res.image) {
-        ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height); overlayDirty = true;
-        const seen = res.multiHandLandmarks && res.multiHandLandmarks[0];
-        if (seen) { drawConnectors(ctx, seen, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, seen, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks}); }
+      // LIVE VIEW: the <video> underneath plays in real time. Points are unfiltered and pushed forward by the tracker's delay so they keep up.
+      // Display only. Open the page with ?locked=1 for the frame-locked picture instead.
+      const seen = showCam && res.multiHandLandmarks && res.multiHandLandmarks[0];
+      if (!seen) canvas._trail = null;
+      else {
+        const t = performance.now(), was = canvas._trail, dt = was ? t - was.t : 0, locked = /[?&]locked=1/.test(location.search);
+        const vel = seen.map((q, i) => dt > 0 && dt < 250 ? {x: (was.vel[i].x + (q.x - was.p[i].x) / dt) / 2, y: (was.vel[i].y + (q.y - was.p[i].y) / dt) / 2} : {x: 0, y: 0});
+        canvas._trail = {t, p: seen, vel};
+        const ahead = locked ? 0 : Math.min(80, visLat + 10), push = d => Math.max(-.06, Math.min(.06, d * ahead));      // capped, so a sudden move cannot fling a point
+        const pts = seen.map((q, i) => { const still = Math.hypot(vel[i].x, vel[i].y) < .00015; return {x: q.x + (still ? 0 : push(vel[i].x)), y: q.y + (still ? 0 : push(vel[i].y)), z: q.z}; });
+        if (locked && res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
+        overlayDirty = true;
+        drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, pts, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks});
       }
       const drawHand = () => {};                        // already drawn above
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
