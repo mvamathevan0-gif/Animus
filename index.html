@@ -839,6 +839,36 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #diag button,#dg-open{font:inherit;color:#c5d1e0;background:transparent;border:1px solid #2a3b57;border-radius:6px;padding:6px 16px;margin-right:8px;cursor:pointer}
 #diag button:hover,#dg-open:hover{border-color:#38bdf8}
 @media (prefers-reduced-motion:reduce){#dg-log div{animation:none}}
+/* ---- OPERATOR BADGE ---- */
+#opb{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;display:flex;gap:8px;align-items:center;padding:6px 14px;border:1px solid #e8b23c;border-radius:6px;background:rgba(6,10,18,.85);color:#e8b23c;font:600 11px ui-monospace,monospace;letter-spacing:.18em;white-space:nowrap;pointer-events:none}
+#opb i{width:8px;height:8px;transform:rotate(45deg);border:1px solid currentColor}#opb i.on{background:currentColor}
+#opb.me{border-color:#38bdf8;color:#38bdf8;animation:op-in .7s ease-out}
+@keyframes op-in{0%{box-shadow:0 0 0 0 #38bdf8;letter-spacing:.6em}100%{box-shadow:0 0 0 22px transparent}}
+/* ---- REFINEMENT: static styling only, so it costs nothing while tracking. Delete this block to undo. ---- */
+header h1,header .brand{letter-spacing:.22em;text-transform:uppercase;font-size:16px}
+header{box-shadow:inset 0 -1px 0 rgba(56,189,248,.22)}
+#dock{box-shadow:inset 0 1px 0 rgba(56,189,248,.22)}
+.panel h2,.panel h3{font:600 11px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
+.panel{border-radius:14px}.video{border-radius:14px}
+.bar{height:6px}
+.bar~*{font-variant-numeric:tabular-nums}
+.pp-chip,#dg-open{border-radius:6px;letter-spacing:.08em}
+button{transition:border-color .15s,filter .15s}
+button:hover{filter:brightness(1.15)}
+/* ---- MIRROR LAYOUT + WAKE EFFECTS ---- */
+.panel{background:rgba(10,18,32,.82);border-color:rgba(56,189,248,.22)}
+#fx-ring{position:fixed;inset:0;z-index:998;pointer-events:none;opacity:0;--c:#38bdf8;box-shadow:inset 0 0 0 2px var(--c),inset 0 0 70px var(--c)}
+#fx-ring.go{animation:fx-ripple 1.2s ease-out}#fx-ring.stop{--c:#ff4d5e;opacity:.75}
+@keyframes fx-ripple{0%{opacity:0;clip-path:inset(48% 48%)}25%{opacity:1;clip-path:inset(0)}45%{opacity:.3}65%{opacity:.9}100%{opacity:0;clip-path:inset(0)}}
+#fx-say{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:998;pointer-events:none;max-width:80vw;padding:10px 24px;border:1px solid #38bdf8;border-radius:8px;background:rgba(6,10,18,.92);color:#eef4fb;font:600 22px ui-monospace,monospace;letter-spacing:.08em;text-align:center}
+#fx-rail{display:grid;gap:10px;margin-bottom:12px;font:600 11px ui-monospace,monospace;letter-spacing:.08em}
+#fx-rail div{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#fx-path span{flex:1;text-align:center;padding:5px 0;border:1px solid #24344f;border-radius:5px;color:#64748b}
+#fx-path span.on{color:#061018;background:#38bdf8;border-color:#38bdf8}
+#fx-rail button{font:inherit;color:#eef4fb;background:transparent;border:1px solid #38bdf8;border-radius:6px;padding:7px;cursor:pointer;width:100%}
+#b-thumb{background:#f472b6!important}#b-index{background:#38bdf8!important}#b-middle{background:#4ade80!important}#b-ring{background:#fbbf24!important}#b-pinky{background:#a78bfa!important}
+@media (prefers-reduced-motion:reduce){#fx-ring.go{animation-name:fx-fade}}
+@keyframes fx-fade{30%{opacity:.8}}
 </style>
 </head>
 <body>
@@ -1716,7 +1746,7 @@ let dispEaseUntil = 0, aiStatus = null;
 const easeIO = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gest = {names: new Set(), prog: 0, kind: ''};                       // active gesture, shown on the 2D hand
-let safeOn = store.get('safe', '1') === '1';
+let safeOn = true;      // every page load starts as GUEST
 const SAFE_FLOOR = 45, SAFE_DPS = 90;      // guest-safe: fingers stop at 45 degrees (0 is fully closed), and move at most 90 degrees a second
 let hist = []; try { const h = JSON.parse(store.get('history', '[]')); if (Array.isArray(h)) hist = h.filter(x => typeof x === 'string').slice(0, 5); } catch {}
 let histIdx = -1, histDraft = '';
@@ -3162,14 +3192,13 @@ function sendVoice(text) {                // skip if the Python core already han
    ===================================================================== */
 const SLOW_WAVE = t => Object.fromEntries(NAMES.map((n, i) => [n, 120 + 50 * Math.sin(2 * Math.PI * (t / 1.6 - i * 0.12))]));
 function setSafe(on) {
-  safeOn = on; store.set('safe', on ? '1' : '0'); $('safe-toggle').setAttribute('aria-pressed', on);
+  safeOn = on; if (window.paintOp) paintOp(); $('safe-toggle').setAttribute('aria-pressed', on);
   toast(on ? 'Guest safe limits on' : 'Guest safe limits OFF: full grip and speed', 3000);
 }
-let safeAsk = 0;
-$('safe-toggle').onclick = () => {      // turning protection off takes two clicks, so a guest cannot do it by accident
+$('safe-toggle').onclick = e => {      // on: any click. Off: your hand code, or Shift+click as your backup
   if (!safeOn) return setSafe(true);
-  if (performance.now() - safeAsk < 3000) return setSafe(false);
-  safeAsk = performance.now(); toast('Click again to turn guest safe limits off', 3000);
+  if (e.shiftKey) return setSafe(false);
+  toast('Show your operator code to unlock', 3000);
 };
 
 /* =====================================================================
@@ -6418,7 +6447,7 @@ $('start').onclick = async () => {
         const pts = seen.map((q, i) => { const still = Math.hypot(vel[i].x, vel[i].y) < .00015; return {x: q.x + (still ? 0 : push(vel[i].x)), y: q.y + (still ? 0 : push(vel[i].y)), z: q.z}; });
         if (locked && res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
         overlayDirty = true;
-        drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, pts, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks});
+        fxHand(ctx, pts, ks);
       }
       const drawHand = () => {};                        // already drawn above
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
@@ -6450,6 +6479,7 @@ $('start').onclick = async () => {
         raw[n] = target[n];
       });
 
+      if (window.opCode) opCode(raw);
       if (window.__diag) return;                     // diagnostic open: read the fingers, but fire no gestures and send nothing on
       rpsSample(raw);
       // Pinch Mode switch: all four fingers (not the thumb) down and up twice, fast. A flick in progress pauses the palm / thumb holds below.
@@ -6667,6 +6697,82 @@ $('start').onclick = async () => {
   }
   const open = mk('button', 'Run diagnostic'); open.id = 'dg-open'; open.type = 'button'; open.onclick = run;
   document.getElementById('dock').append(open);
+})();
+
+/* ===== OPERATOR CODE: three poses, held in order. A few comparisons per tracker result, so it costs almost nothing ===== */
+(() => {
+  const CODE = ['POINT', 'ROCK', 'THREE'];      // change to your own. Choices: POINT, ROCK, THREE, PINKY
+  const SHAPES = {POINT: [1, 0, 0, 0], ROCK: [1, 0, 0, 1], THREE: [1, 1, 1, 0], PINKY: [0, 0, 0, 1]};   // index, middle, ring, pinky (1 = straight)
+  const HOLD_MS = 500, STEP_MS = 5000, AWAY_MS = 5000;
+  let step = 0, since = 0, last = 0;
+  const badge = document.createElement('div'); badge.id = 'opb'; $('video').append(badge);
+  window.paintOp = () => {
+    badge.className = safeOn ? '' : 'me';
+    const label = document.createElement('span'); label.textContent = safeOn ? 'GUEST' : 'OPERATOR';
+    badge.replaceChildren(label, ...(safeOn ? CODE.map((_, n) => { const d = document.createElement('i'); d.className = n < step ? 'on' : ''; return d; }) : []));
+  };
+  window.opCode = a => {
+    if (!safeOn || estop || locked || rps.phase !== 'idle' || FingerAngles.isCalibrating()) { since = 0; return; }
+    const now = performance.now();
+    if (step && now - last > STEP_MS) { step = 0; paintOp(); }
+    const ok = SHAPES[CODE[step]].every((w, i) => w ? a[NAMES[i + 1]] > 120 : a[NAMES[i + 1]] < 80);
+    if (!ok) { since = 0; return; }
+    if (!since) since = now;
+    if (now - since < HOLD_MS) return;
+    since = 0; last = now; step++;
+    if (step === CODE.length) { step = 0; setSafe(false); } else paintOp();
+  };
+  setInterval(() => {      // you walked away, or pressed stop: the next person is a guest
+    if (!safeOn && (estop || locked || performance.now() - lastHandAt > AWAY_MS)) setSafe(true);
+  }, 500);
+  paintOp();
+})();
+
+/* ===== MIRROR RAIL + WAKE EFFECTS. Added around the existing functions; nothing runs per screen frame ===== */
+const FX_COLORS = ['#f472b6', '#38bdf8', '#4ade80', '#fbbf24', '#a78bfa'];      // thumb to pinky, same as the sliders
+function fxHand(c, p, ks) {
+  c.save(); c.lineCap = c.lineJoin = 'round';
+  const path = ids => { c.beginPath(); ids.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](p[i].x * c.canvas.width, p[i].y * c.canvas.height)); c.stroke(); };
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2 * ks; path([0, 5, 9, 13, 17, 0]);
+  FX_COLORS.forEach((col, f) => { const b = f * 4 + 1, ids = [0, b, b + 1, b + 2, b + 3]; c.strokeStyle = col;
+    c.globalAlpha = .25; c.lineWidth = 9 * ks; path(ids.slice(1)); c.globalAlpha = 1; c.lineWidth = 2.5 * ks; path(ids); });
+  c.fillStyle = '#fff'; c.beginPath(); p.forEach(q => { const x = q.x * c.canvas.width, y = q.y * c.canvas.height; c.moveTo(x + 3 * ks, y); c.arc(x, y, 3 * ks, 0, 7); }); c.fill();
+  c.restore();
+}
+(() => {
+  const el = (tag, id, html) => { const e = document.createElement(tag); if (id) e.id = id; if (html) e.innerHTML = html; return e; };
+  const ring = el('div', 'fx-ring'), say = el('div', 'fx-say'); say.hidden = true; document.body.append(ring, say);
+  const ripple = color => { if (estop) return; ring.style.setProperty('--c', color); ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go'); };
+  let audio = null, wokeAt = 0, sayT = 0, lastSaid = '';
+  const chime = () => { try { audio = audio || new AudioContext(); audio.resume(); [660, 990].forEach((hz, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .11;
+    o.frequency.value = hz; g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .36); }); } catch {} };
+  document.addEventListener('click', () => { try { audio = audio || new AudioContext(); audio.resume(); } catch {} }, {once: true});      // browsers allow sound only after a click
+  const wake = () => { if (performance.now() - wokeAt < 1500) return; wokeAt = performance.now(); ripple('#38bdf8'); chime(); };
+  const heard = text => { const t = String(text).replace(/[“”]/g, '').trim(); if (!t || (t === lastSaid && !say.hidden)) return; lastSaid = t;
+    say.textContent = '› ' + t.toUpperCase().slice(0, 60); say.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, 1800); ripple('#38bdf8'); };
+
+  const rail = el('div', 'fx-rail', '<div><span id="fx-fps">0 FPS</span><span id="fx-ai">AI: OFFLINE</span></div><div id="fx-path"><span>CAMERA</span><span>TRACKING</span><span>ESP32</span><span>SENT</span></div><button type="button" id="fx-neutral">EMERGENCY NEUTRAL</button>');
+  document.getElementById('joints').before(rail);
+  document.getElementById('fx-neutral').onclick = () => {
+    if (estop || locked) { toast('Release the stop or lock first', 3000); return; }
+    setMirror(false); runPlay([{type: 'pose', angles: Object.fromEntries(NAMES.map(n => [n, 135])), dur: 1500, name: 'Neutral'}], 'Pose');
+  };
+
+  const awake0 = setAwake; setAwake = (on, notify) => { const was = awake; awake0(on, notify); if (awake && !was) wake(); };
+  const safe0 = setSafe; setSafe = on => { safe0(on); ripple(on ? '#e8b23c' : '#38bdf8'); };
+  const cmd0 = runCommand; runCommand = (raw, source) => { heard(raw); return cmd0(raw, source); };
+  const said0 = setTranscript; setTranscript = (...a) => { if (String(a[0]).startsWith('“')) heard(a[0]); return said0(...a); };
+  const pipe0 = Pipeline.onPipe; Pipeline.onPipe = m => { pipe0(m); if (m.stage === 'wake') wake(); if (m.stage === 'reply' && m.provider) document.getElementById('fx-ai').textContent = 'AI: ' + String(m.provider).toUpperCase(); };
+
+  let sentAt = 0; const send0 = sendArm; sendArm = (...a) => { if (bleChar) sentAt = performance.now(); return send0(...a); };
+  const lights = [...rail.querySelectorAll('#fx-path span')];
+  setInterval(() => {
+    const now = performance.now(), cam = !!camStream && !camPaused && now - lastFrameAt < 1500;
+    [cam, cam && now - lastHandAt < 600, !!bleChar, !!bleChar && now - sentAt < 800].forEach((on, i) => lights[i].classList.toggle('on', on));
+    document.getElementById('fx-fps').textContent = (cam ? stats.fps : 0) + ' FPS';
+    if (!wsOpen()) document.getElementById('fx-ai').textContent = 'AI: OFFLINE';
+    ring.classList.toggle('stop', estop); if (estop) ring.style.setProperty('--c', '#ff4d5e');
+  }, 250);
 })();
 </script>
 </body>
