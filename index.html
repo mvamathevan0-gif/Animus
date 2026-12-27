@@ -855,18 +855,11 @@ header{box-shadow:inset 0 -1px 0 rgba(56,189,248,.22)}
 .pp-chip,#dg-open{border-radius:6px;letter-spacing:.08em}
 button{transition:border-color .15s,filter .15s}
 button:hover{filter:brightness(1.15)}
-/* ---- MIRROR LAYOUT + WAKE EFFECTS ---- */
-.panel{background:rgba(10,18,32,.82);border-color:rgba(56,189,248,.22)}
+/* ---- WAKE EFFECTS ---- */
 #fx-ring{position:fixed;inset:0;z-index:998;pointer-events:none;opacity:0;--c:#38bdf8;box-shadow:inset 0 0 0 2px var(--c),inset 0 0 70px var(--c)}
 #fx-ring.go{animation:fx-ripple 1.2s ease-out}#fx-ring.stop{--c:#ff4d5e;opacity:.75}
 @keyframes fx-ripple{0%{opacity:0;clip-path:inset(48% 48%)}25%{opacity:1;clip-path:inset(0)}45%{opacity:.3}65%{opacity:.9}100%{opacity:0;clip-path:inset(0)}}
 #fx-say{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:998;pointer-events:none;max-width:80vw;padding:10px 24px;border:1px solid #38bdf8;border-radius:8px;background:rgba(6,10,18,.92);color:#eef4fb;font:600 22px ui-monospace,monospace;letter-spacing:.08em;text-align:center}
-#fx-rail{display:grid;gap:10px;margin-bottom:12px;font:600 11px ui-monospace,monospace;letter-spacing:.08em}
-#fx-rail div{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-#fx-path span{flex:1;text-align:center;padding:5px 0;border:1px solid #24344f;border-radius:5px;color:#64748b}
-#fx-path span.on{color:#061018;background:#38bdf8;border-color:#38bdf8}
-#fx-rail button{font:inherit;color:#eef4fb;background:transparent;border:1px solid #38bdf8;border-radius:6px;padding:7px;cursor:pointer;width:100%}
-#b-thumb{background:#f472b6!important}#b-index{background:#38bdf8!important}#b-middle{background:#4ade80!important}#b-ring{background:#fbbf24!important}#b-pinky{background:#a78bfa!important}
 @media (prefers-reduced-motion:reduce){#fx-ring.go{animation-name:fx-fade}}
 @keyframes fx-fade{30%{opacity:.8}}
 </style>
@@ -6447,7 +6440,7 @@ $('start').onclick = async () => {
         const pts = seen.map((q, i) => { const still = Math.hypot(vel[i].x, vel[i].y) < .00015; return {x: q.x + (still ? 0 : push(vel[i].x)), y: q.y + (still ? 0 : push(vel[i].y)), z: q.z}; });
         if (locked && res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
         overlayDirty = true;
-        fxHand(ctx, pts, ks);
+        drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, pts, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks});
       }
       const drawHand = () => {};                        // already drawn above
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
@@ -6701,8 +6694,8 @@ $('start').onclick = async () => {
 
 /* ===== OPERATOR CODE: three poses, held in order. A few comparisons per tracker result, so it costs almost nothing ===== */
 (() => {
-  const CODE = ['POINT', 'ROCK', 'THREE'];      // change to your own. Choices: POINT, ROCK, THREE, PINKY
-  const SHAPES = {POINT: [1, 0, 0, 0], ROCK: [1, 0, 0, 1], THREE: [1, 1, 1, 0], PINKY: [0, 0, 0, 1]};   // index, middle, ring, pinky (1 = straight)
+  const CODE = ['ONE', 'TWO', 'THREE', 'FIVE'];      // fingers held up, in order
+  const SHAPES = {ONE: [1, 0, 0, 0], TWO: [1, 1, 0, 0], THREE: [1, 1, 1, 0], FIVE: [1, 1, 1, 1]};   // index, middle, ring, pinky (1 = straight)
   const HOLD_MS = 500, STEP_MS = 5000, AWAY_MS = 5000;
   let step = 0, since = 0, last = 0;
   const badge = document.createElement('div'); badge.id = 'opb'; $('video').append(badge);
@@ -6728,17 +6721,7 @@ $('start').onclick = async () => {
   paintOp();
 })();
 
-/* ===== MIRROR RAIL + WAKE EFFECTS. Added around the existing functions; nothing runs per screen frame ===== */
-const FX_COLORS = ['#f472b6', '#38bdf8', '#4ade80', '#fbbf24', '#a78bfa'];      // thumb to pinky, same as the sliders
-function fxHand(c, p, ks) {
-  c.save(); c.lineCap = c.lineJoin = 'round';
-  const path = ids => { c.beginPath(); ids.forEach((i, n) => c[n ? 'lineTo' : 'moveTo'](p[i].x * c.canvas.width, p[i].y * c.canvas.height)); c.stroke(); };
-  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2 * ks; path([0, 5, 9, 13, 17, 0]);
-  FX_COLORS.forEach((col, f) => { const b = f * 4 + 1, ids = [0, b, b + 1, b + 2, b + 3]; c.strokeStyle = col;
-    c.globalAlpha = .25; c.lineWidth = 9 * ks; path(ids.slice(1)); c.globalAlpha = 1; c.lineWidth = 2.5 * ks; path(ids); });
-  c.fillStyle = '#fff'; c.beginPath(); p.forEach(q => { const x = q.x * c.canvas.width, y = q.y * c.canvas.height; c.moveTo(x + 3 * ks, y); c.arc(x, y, 3 * ks, 0, 7); }); c.fill();
-  c.restore();
-}
+/* ===== WAKE EFFECTS. Added around the existing functions; nothing runs per screen frame ===== */
 (() => {
   const el = (tag, id, html) => { const e = document.createElement(tag); if (id) e.id = id; if (html) e.innerHTML = html; return e; };
   const ring = el('div', 'fx-ring'), say = el('div', 'fx-say'); say.hidden = true; document.body.append(ring, say);
@@ -6751,26 +6734,13 @@ function fxHand(c, p, ks) {
   const heard = text => { const t = String(text).replace(/[“”]/g, '').trim(); if (!t || (t === lastSaid && !say.hidden)) return; lastSaid = t;
     say.textContent = '› ' + t.toUpperCase().slice(0, 60); say.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { say.hidden = true; }, 1800); ripple('#38bdf8'); };
 
-  const rail = el('div', 'fx-rail', '<div><span id="fx-fps">0 FPS</span><span id="fx-ai">AI: OFFLINE</span></div><div id="fx-path"><span>CAMERA</span><span>TRACKING</span><span>ESP32</span><span>SENT</span></div><button type="button" id="fx-neutral">EMERGENCY NEUTRAL</button>');
-  document.getElementById('joints').before(rail);
-  document.getElementById('fx-neutral').onclick = () => {
-    if (estop || locked) { toast('Release the stop or lock first', 3000); return; }
-    setMirror(false); runPlay([{type: 'pose', angles: Object.fromEntries(NAMES.map(n => [n, 135])), dur: 1500, name: 'Neutral'}], 'Pose');
-  };
-
   const awake0 = setAwake; setAwake = (on, notify) => { const was = awake; awake0(on, notify); if (awake && !was) wake(); };
   const safe0 = setSafe; setSafe = on => { safe0(on); ripple(on ? '#e8b23c' : '#38bdf8'); };
   const cmd0 = runCommand; runCommand = (raw, source) => { heard(raw); return cmd0(raw, source); };
   const said0 = setTranscript; setTranscript = (...a) => { if (String(a[0]).startsWith('“')) heard(a[0]); return said0(...a); };
-  const pipe0 = Pipeline.onPipe; Pipeline.onPipe = m => { pipe0(m); if (m.stage === 'wake') wake(); if (m.stage === 'reply' && m.provider) document.getElementById('fx-ai').textContent = 'AI: ' + String(m.provider).toUpperCase(); };
+  const pipe0 = Pipeline.onPipe; Pipeline.onPipe = m => { pipe0(m); if (m.stage === 'wake') wake(); };
 
-  let sentAt = 0; const send0 = sendArm; sendArm = (...a) => { if (bleChar) sentAt = performance.now(); return send0(...a); };
-  const lights = [...rail.querySelectorAll('#fx-path span')];
   setInterval(() => {
-    const now = performance.now(), cam = !!camStream && !camPaused && now - lastFrameAt < 1500;
-    [cam, cam && now - lastHandAt < 600, !!bleChar, !!bleChar && now - sentAt < 800].forEach((on, i) => lights[i].classList.toggle('on', on));
-    document.getElementById('fx-fps').textContent = (cam ? stats.fps : 0) + ' FPS';
-    if (!wsOpen()) document.getElementById('fx-ai').textContent = 'AI: OFFLINE';
     ring.classList.toggle('stop', estop); if (estop) ring.style.setProperty('--c', '#ff4d5e');
   }, 250);
 })();
