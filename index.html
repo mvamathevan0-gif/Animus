@@ -862,6 +862,11 @@ button:hover{filter:brightness(1.15)}
 #fx-say{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:998;pointer-events:none;max-width:80vw;padding:10px 24px;border:1px solid #38bdf8;border-radius:8px;background:rgba(6,10,18,.92);color:#eef4fb;font:600 22px ui-monospace,monospace;letter-spacing:.08em;text-align:center}
 @media (prefers-reduced-motion:reduce){#fx-ring.go{animation-name:fx-fade}}
 @keyframes fx-fade{30%{opacity:.8}}
+/* ---- GESTURE LAB ---- */
+#gl{position:fixed;left:16px;bottom:64px;z-index:997;width:min(320px,calc(100vw - 32px));display:grid;gap:8px;padding:14px;border:1px solid #38bdf8;border-radius:10px;background:rgba(6,10,18,.96);color:#c5d1e0;font:12px ui-monospace,monospace}
+#gl[hidden]{display:none}#gl b{font-size:24px;color:#eef4fb;letter-spacing:.08em;min-height:30px}
+#gl input,#gl button,#gl-open{font:inherit;color:#eef4fb;background:transparent;border:1px solid #2a3b57;border-radius:6px;padding:6px 10px;cursor:pointer}
+#gl-track{height:6px;background:#172235;border-radius:9px;overflow:hidden}#gl-bar{height:100%;width:0;background:#38bdf8;transition:width .15s}
 </style>
 </head>
 <body>
@@ -6473,6 +6478,7 @@ $('start').onclick = async () => {
       });
 
       if (window.opCode) opCode(raw);
+      if (window.teachFrame) teachFrame(P);
       if (window.__diag) return;                     // diagnostic open: read the fingers, but fire no gestures and send nothing on
       rpsSample(raw);
       // Pinch Mode switch: all four fingers (not the thumb) down and up twice, fast. A flick in progress pauses the palm / thumb holds below.
@@ -6743,6 +6749,55 @@ $('start').onclick = async () => {
   setInterval(() => {
     ring.classList.toggle('stop', estop); if (estop) ring.style.setProperty('--c', '#ff4d5e');
   }, 250);
+})();
+
+/* ===== GESTURE LAB: learns a hand shape from a few seconds of examples (nearest example wins). Kept until the page reloads ===== */
+(() => {
+  const NEED = 24, MATCH = .17, TIPS = [4, 8, 12, 16, 20], MIDS = [3, 6, 10, 14, 18];
+  const taught = new Map();
+  let take = null, streak = 0, lastName = '', said = '', seenAt = 0;
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  // distances only, divided by palm length: the same shape reads the same when turned, moved or nearer the camera
+  const shape = P => { const palm = d(P[0], P[9]) || 1, f = []; TIPS.forEach((t, i) => { f.push(d(P[0], P[t]), d(P[0], P[MIDS[i]])); TIPS.slice(i + 1).forEach(u => f.push(d(P[t], P[u]))); }); return f.map(v => v / palm); };
+  const gap = (a, b) => Math.sqrt(a.reduce((n, v, i) => n + (v - b[i]) ** 2, 0) / a.length);
+  const nearest = f => [...taught].map(([name, list]) => [name, list.map(g => gap(f, g)).sort((x, y) => x - y).slice(0, 3).reduce((n, v) => n + v / 3, 0)]).sort((x, y) => x[1] - y[1]);
+  const box = document.createElement('div'); box.id = 'gl'; box.hidden = true;
+  box.innerHTML = '<div>GESTURE LAB · screen only, arm paused</div><b id="gl-out">—</b><div id="gl-track"><div id="gl-bar"></div></div><div id="gl-info">Name a shape, press Teach, then hold it.</div><input id="gl-name" maxlength="16" placeholder="name, e.g. rocket"><button type="button" id="gl-teach">Teach</button><button type="button" id="gl-reset">Forget all</button><button type="button" id="gl-close">Close</button>';
+  document.body.append(box);
+  const q = id => box.querySelector('#gl-' + id), info = t => { q('info').textContent = t; };
+  const show = (text, pct) => { q('out').textContent = text; q('bar').style.width = pct + '%'; };
+  const open = document.createElement('button'); open.id = 'gl-open'; open.type = 'button'; open.textContent = 'Teach gesture'; document.getElementById('dock').append(open);
+  open.onclick = () => { box.hidden = false; window.__diag = true; };
+  q('close').onclick = () => { box.hidden = true; take = null; window.__diag = false; };
+  q('reset').onclick = () => { taught.clear(); take = null; said = ''; show('—', 0); info('All taught shapes forgotten.'); };
+  q('name').onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); };      // typing must not trigger shortcuts
+  q('teach').onclick = () => {
+    const name = q('name').value.trim().toUpperCase();
+    if (!name) { info('Type a name first.'); return; }
+    take = {name, list: [], from: performance.now() + 2500}; info('Get ready: make the shape…');
+  };
+  window.teachFrame = P => {
+    if (box.hidden) return;
+    window.__diag = true; seenAt = performance.now();
+    const f = shape(P);
+    if (take) {
+      if (seenAt < take.from) return;
+      if (take.list.length && gap(f, take.list[0]) > MATCH) { take.list = []; info('Hold still…'); }      // the shape changed: start the take again
+      take.list.push(f); show(take.name, take.list.length / NEED * 100);
+      if (take.list.length < NEED) return;
+      const clash = nearest(f).find(([n, v]) => n !== take.name && v < MATCH * .7);
+      if (clash) info('Too close to ' + clash[0] + '. Try a more different shape.');
+      else { taught.set(take.name, take.list); info('Learned ' + take.name + '. Relax, then make it again. ' + taught.size + ' known.'); }
+      take = null; said = q('name').value.trim().toUpperCase(); return;
+    }
+    const [best, second] = nearest(f);
+    const sure = best && best[1] < MATCH && (!second || second[1] - best[1] > .03), name = sure ? best[0] : '';
+    streak = name && name === lastName ? streak + 1 : 0; lastName = name;
+    if (!name) { said = ''; show(taught.size ? 'NOT SURE' : '—', 0); return; }
+    show(name, Math.round(100 * (1 - best[1] / MATCH * .5)));      // closeness to your examples, not a probability
+    if (streak >= 4 && said !== name) { said = name; try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(name.toLowerCase())); } catch {} }
+  };
+  setInterval(() => { if (!box.hidden && !take && performance.now() - seenAt > 800) { said = ''; show('—', 0); } }, 400);
 })();
 </script>
 </body>
