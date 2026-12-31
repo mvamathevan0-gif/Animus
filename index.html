@@ -880,6 +880,15 @@ body.phone #dg-open,body.phone #gl-open{display:none}      /* laptop tools: they
 #pl canvas{width:100%;height:auto}#pl h3{margin:0;letter-spacing:.14em;color:#eef4fb;text-align:center;overflow-wrap:anywhere}
 #pl button{font:inherit;color:#c5d1e0;background:transparent;border:1px solid #2a3b57;border-radius:6px;padding:5px 12px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){#pl article{animation:none;transition:none}}
+#pl section{counter-reset:pose}
+#pl article{position:relative;overflow:hidden;counter-increment:pose;border-color:transparent;background:repeating-linear-gradient(transparent 0 3px,rgba(125,211,252,.07) 3px 4px) padding-box,linear-gradient(160deg,#0b1c33,#14122e 60%,#082a2c) padding-box,linear-gradient(135deg,#38bdf8,#a78bfa 35%,#2dd4bf 65%,#f472b6) border-box}
+#pl article::before{content:"NO. " counter(pose,decimal-leading-zero);position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:.2em;color:#7dd3fc}
+#pl article::after{content:"";position:absolute;inset:-60%;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.16) 49%,rgba(167,139,250,.2) 53%,transparent 60%);transform:translateX(-60%);animation:pl-sheen 4.5s ease-in-out infinite}
+@keyframes pl-sheen{55%,100%{transform:translateX(60%)}}
+#pl canvas{filter:drop-shadow(0 0 8px rgba(56,189,248,.8));background:radial-gradient(closest-side,rgba(56,189,248,.2),transparent)}
+#pl h3{text-shadow:0 0 12px #38bdf8}#pl article button{position:relative;z-index:1}
+#pl article:hover{box-shadow:0 10px 34px rgba(167,139,250,.45)}
+@media (prefers-reduced-motion:reduce){#pl article::after{display:none}}
 </style>
 </head>
 <body>
@@ -4151,7 +4160,9 @@ const Guard = (() => {
   }
   function note(kind) {                                          // blunt and direct: say why a limit just changed what the hand did
     const p = profile(), now = performance.now();
-    if (!p || linkTrouble || estop || now - lastNote < 8000) return;      // never talk over a safety alert
+    const said = note.said || (note.said = new Set()), key = p && p.label + kind;
+    if (!p || linkTrouble || estop || said.has(key) || now - lastNote < 8000) return;
+    said.add(key);      // never talk over a safety alert
     lastNote = now;
     const text = kind === 'grip' ? `Limit: ${p.label} mode caps grip at ${p.grip} percent, so the fingers will not close fully.` : `Limit: ${p.label} mode caps speed at ${p.speed} degrees a second, so that move is slowed down.`;
     setReply(Mood.fixed(text), 'warn'); if (p.blunt) speakLocal(text);
@@ -6451,11 +6462,12 @@ $('start').onclick = async () => {
       const seen = showCam && res.multiHandLandmarks && [...res.multiHandLandmarks].sort((m, n) => far(m) - far(n))[0];
       if (!seen) canvas._trail = null;
       else {
-        const t = performance.now(), was = canvas._trail, dt = was ? t - was.t : 0, locked = /[?&]locked=1/.test(location.search);
-        const vel = seen.map((q, i) => dt > 0 && dt < 250 ? {x: (was.vel[i].x + (q.x - was.p[i].x) / dt) / 2, y: (was.vel[i].y + (q.y - was.p[i].y) / dt) / 2} : {x: 0, y: 0});
-        canvas._trail = {t, p: seen, vel};
-        const ahead = locked ? 0 : Math.min(80, visLat + 10), push = d => Math.max(-.06, Math.min(.06, d * ahead));      // capped, so a sudden move cannot fling a point
-        const pts = seen.map((q, i) => { const still = Math.hypot(vel[i].x, vel[i].y) < .00015; return {x: q.x + (still ? 0 : push(vel[i].x)), y: q.y + (still ? 0 : push(vel[i].y)), z: q.z}; });
+        const t = performance.now(), was = canvas._trail, dt = was ? Math.max((t - was.t) / 1000, .001) : 0, locked = /[?&]locked=1/.test(location.search);
+        const alpha = cut => 1 / (1 + 1 / (2 * Math.PI * cut * dt)), fresh = !was || dt > .3;
+        const vel = seen.map((q, i) => { if (fresh) return {x: 0, y: 0}; const v = was.vel[i], a = alpha(1); return {x: v.x + a * ((q.x - was.p[i].x) / dt - v.x), y: v.y + a * ((q.y - was.p[i].y) / dt - v.y)}; });
+        const pts = seen.map((q, i) => { if (fresh) return {x: q.x, y: q.y, z: q.z}; const o = was.p[i], a = alpha(1.2 + 25 * Math.hypot(vel[i].x, vel[i].y));      // still hand: heavy smoothing; moving hand: almost none
+          return {x: o.x + a * (q.x - o.x), y: o.y + a * (q.y - o.y), z: q.z}; });
+        canvas._trail = {t, p: pts, vel};
         if (locked && res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
         overlayDirty = true;
         drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, pts, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks});
@@ -6859,6 +6871,21 @@ $('start').onclick = async () => {
     if (streak >= 4 && said !== name) { said = name; try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(name.toLowerCase())); } catch {} }
   };
   setInterval(() => { if (!box.hidden && !take && performance.now() - seenAt > 800) { said = ''; show('—', 0); } }, 400);
+})();
+
+/* ===== OPERATOR WELCOME: full limits and one greeting (not again for two minutes) ===== */
+(() => {
+  let greeted = -1e9;
+  const base = setSafe;
+  setSafe = on => {
+    const was = safeOn; base(on);
+    if (on || !was) return;
+    Mood.set('normal', false); Limits.put(100, 900);      // full grip for you, at a steady top speed
+    if (performance.now() - greeted < 120000) return;
+    greeted = performance.now();
+    const text = 'Hello, operator. Grip 100 percent. Tracking ' + (camStream && !camPaused ? 'online' : 'offline') + '. Arm ' + (bleChar ? 'connected' : 'not connected') + '. Voice core ' + (wsOpen() ? 'online' : 'offline') + '.';
+    setTimeout(() => { setReply(Mood.fixed(text)); speakLocal(text, true); toast(text, 5000); }, 300);
+  };
 })();
 </script>
 </body>
