@@ -857,7 +857,7 @@ button{transition:border-color .15s,filter .15s}
 button:hover{filter:brightness(1.15)}
 /* ---- WAKE EFFECTS ---- */
 #fx-ring{position:fixed;inset:0;z-index:998;pointer-events:none;opacity:0;--c:#38bdf8;box-shadow:inset 0 0 0 2px var(--c),inset 0 0 70px var(--c)}
-#fx-ring.go{animation:fx-ripple 1.2s ease-out}#fx-ring.stop{--c:#ff4d5e;opacity:.75}
+#fx-ring.go{animation:fx-ripple 1.2s ease-out}#fx-ring.stop{--c:#ff4d5e;opacity:.8;box-shadow:inset 0 0 0 3px var(--c),inset 0 0 18px var(--c)}
 @keyframes fx-ripple{0%{opacity:0;clip-path:inset(48% 48%)}25%{opacity:1;clip-path:inset(0)}45%{opacity:.3}65%{opacity:.9}100%{opacity:0;clip-path:inset(0)}}
 #fx-say{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:998;pointer-events:none;max-width:80vw;padding:10px 24px;border:1px solid #38bdf8;border-radius:8px;background:rgba(6,10,18,.92);color:#eef4fb;font:600 22px ui-monospace,monospace;letter-spacing:.08em;text-align:center}
 @media (prefers-reduced-motion:reduce){#fx-ring.go{animation-name:fx-fade}}
@@ -867,6 +867,19 @@ button:hover{filter:brightness(1.15)}
 #gl[hidden]{display:none}#gl b{font-size:24px;color:#eef4fb;letter-spacing:.08em;min-height:30px}
 #gl input,#gl button,#gl-open{font:inherit;color:#eef4fb;background:transparent;border:1px solid #2a3b57;border-radius:6px;padding:6px 10px;cursor:pointer}
 #gl-track{height:6px;background:#172235;border-radius:9px;overflow:hidden}#gl-bar{height:100%;width:0;background:#38bdf8;transition:width .15s}
+body.phone #dg-open,body.phone #gl-open{display:none}      /* laptop tools: they crowd the camera on a phone */
+
+/* ---- POSE LIBRARY ---- */
+#pl{position:fixed;inset:0;z-index:996;overflow:auto;padding:24px max(16px,calc(50vw - 460px));background:rgba(3,8,18,.96);color:#c5d1e0;font:13px ui-monospace,monospace}
+#pl[hidden]{display:none}#pl header{display:flex;justify-content:space-between;align-items:center;background:none}#pl h2{letter-spacing:.2em;color:#eef4fb}
+#pl section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#pl article{display:grid;gap:8px;justify-items:center;padding:14px;border:1px solid rgba(125,211,252,.55);border-radius:12px;box-shadow:0 0 18px rgba(56,189,248,.18),inset 0 0 24px rgba(56,189,248,.12);
+  background:repeating-linear-gradient(transparent 0 3px,rgba(125,211,252,.06) 3px 4px),linear-gradient(135deg,rgba(56,189,248,.16),rgba(167,139,250,.12) 55%,rgba(45,212,191,.1));animation:pl-in .4s ease-out both;transition:transform .15s}
+#pl article:hover{transform:perspective(600px) rotateX(4deg) translateY(-4px)}
+@keyframes pl-in{from{opacity:0;transform:translateY(18px) scale(.96)}}
+#pl canvas{width:100%;height:auto}#pl h3{margin:0;letter-spacing:.14em;color:#eef4fb;text-align:center;overflow-wrap:anywhere}
+#pl button{font:inherit;color:#c5d1e0;background:transparent;border:1px solid #2a3b57;border-radius:6px;padding:5px 12px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#pl article{animation:none;transition:none}}
 </style>
 </head>
 <body>
@@ -6711,7 +6724,7 @@ $('start').onclick = async () => {
     badge.replaceChildren(label, ...(safeOn ? CODE.map((_, n) => { const d = document.createElement('i'); d.className = n < step ? 'on' : ''; return d; }) : []));
   };
   window.opCode = a => {
-    if (!safeOn || estop || locked || rps.phase !== 'idle' || FingerAngles.isCalibrating()) { since = 0; return; }
+    if (window.__diag || !safeOn || estop || locked || rps.phase !== 'idle' || FingerAngles.isCalibrating()) { since = 0; return; }
     const now = performance.now();
     if (step && now - last > STEP_MS) { step = 0; paintOp(); }
     const ok = SHAPES[CODE[step]].every((w, i) => w ? a[NAMES[i + 1]] > 120 : a[NAMES[i + 1]] < 80);
@@ -6751,10 +6764,12 @@ $('start').onclick = async () => {
   }, 250);
 })();
 
-/* ===== GESTURE LAB: learns a hand shape from a few seconds of examples (nearest example wins). Kept until the page reloads ===== */
+/* ===== GESTURE LAB: learns a hand shape from a few seconds of examples (nearest example wins). Saved in this browser ===== */
 (() => {
   const NEED = 24, MATCH = .17, TIPS = [4, 8, 12, 16, 20], MIDS = [3, 6, 10, 14, 18];
-  const taught = new Map();
+  const taught = new Map(), art = new Map();      // art: the 21 points drawn on each library card
+  try { JSON.parse(store.get('poses', '[]')).forEach(x => { taught.set(x.name, x.list); art.set(x.name, x.pts); }); } catch {}
+  const save = () => store.set('poses', JSON.stringify([...taught].map(([name, list]) => ({name, list, pts: art.get(name)}))));
   let take = null, streak = 0, lastName = '', said = '', seenAt = 0;
   const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
   // distances only, divided by palm length: the same shape reads the same when turned, moved or nearer the camera
@@ -6769,13 +6784,59 @@ $('start').onclick = async () => {
   const open = document.createElement('button'); open.id = 'gl-open'; open.type = 'button'; open.textContent = 'Teach gesture'; document.getElementById('dock').append(open);
   open.onclick = () => { box.hidden = false; window.__diag = true; };
   q('close').onclick = () => { box.hidden = true; take = null; window.__diag = false; };
-  q('reset').onclick = () => { taught.clear(); take = null; said = ''; show('—', 0); info('All taught shapes forgotten.'); };
-  q('name').onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); };      // typing must not trigger shortcuts
+  let wipeAt = 0;
+  q('reset').onclick = () => {
+    if (performance.now() - wipeAt > 3000) { wipeAt = performance.now(); info('Click again to delete every saved pose.'); return; }
+    taught.clear(); art.clear(); save(); take = null; said = ''; show('—', 0); info('Library emptied.');
+  };
+  q('name').onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') q('teach').click(); };      // typing must not trigger shortcuts
   q('teach').onclick = () => {
     const name = q('name').value.trim().toUpperCase();
     if (!name) { info('Type a name first.'); return; }
     take = {name, list: [], from: performance.now() + 2500}; info('Get ready: make the shape…');
   };
+  /* ---- POSE LIBRARY: one holographic card per saved pose ---- */
+  const lib = document.createElement('div'); lib.id = 'pl'; lib.hidden = true; document.body.append(lib);
+  const make = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+  const draw = pts => {
+    const c = make('canvas'); c.width = c.height = 240; if (!pts) return c;
+    const g = c.getContext('2d'), xs = pts.map(v => -v[0]), ys = pts.map(v => v[1]);      // flipped to match the mirrored camera
+    const k = 190 / (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1);
+    const at = i => [120 + (xs[i] - (Math.max(...xs) + Math.min(...xs)) / 2) * k, 120 + (ys[i] - (Math.max(...ys) + Math.min(...ys)) / 2) * k];
+    g.lineCap = g.lineJoin = 'round';
+    for (const [width, color] of [[12, 'rgba(56,189,248,.22)'], [3, '#7dd3fc']]) { g.lineWidth = width; g.strokeStyle = color;
+      for (const chain of [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20], [5, 9, 13, 17]]) { g.beginPath(); chain.forEach((i, n) => g[n ? 'lineTo' : 'moveTo'](...at(i))); g.stroke(); } }
+    g.fillStyle = '#fff'; pts.forEach((_, i) => { g.beginPath(); g.arc(...at(i), 3.5, 0, 7); g.fill(); });
+    return c;
+  };
+  const render = () => {
+    const head = make('header'), close = make('button', 'Close'), grid = make('section');
+    head.append(make('h2', 'POSE LIBRARY · ' + taught.size), close); close.onclick = () => { lib.hidden = true; };
+    [...taught.keys()].forEach((name, n) => {
+      const card = make('article'), del = make('button', 'Delete'); card.style.animationDelay = Math.min(n, 9) * 60 + 'ms';
+      del.onclick = () => { if (del.textContent === 'Delete') { del.textContent = 'Click to confirm'; return; } taught.delete(name); art.delete(name); save(); render(); };
+      card.append(draw(art.get(name)), make('h3', name), del); grid.append(card);
+    });
+    lib.replaceChildren(head, taught.size ? grid : make('p', 'No poses yet. Type: remember this pose as rocket'));
+  };
+  const openLib = () => { render(); lib.hidden = false; };
+  addEventListener('keydown', e => { if (e.key === 'Escape') lib.hidden = true; });
+  let askedAt = 0;
+  const ask = text => {      // returns true when the words were about the library
+    const t = String(text).replace(/[“”.!?]/g, '').trim().replace(/^(hey )?animus[, ]*/i, '');
+    const keep = t.match(/^(?:remember|save|learn) (?:this |that |the |my |a )?(?:pose|move|gesture)(?: (?:as|called|named))?\s*(.*)$/i);
+    if (!keep && !/^(?:(?:show|open)(?: me)?(?: the| my)? )?(?:pose )?(?:library|poses|pose cards)$/i.test(t)) return false;
+    if (performance.now() - askedAt < 1500) return true;
+    askedAt = performance.now();
+    if (!keep) { openLib(); return true; }
+    let n = 1; while (taught.has('POSE ' + n)) n++;
+    lib.hidden = true; open.onclick(); q('name').value = (keep[1] || 'POSE ' + n).slice(0, 16); q('name').blur(); q('teach').click();
+    toast('Hold your pose up to the camera', 2500); return true;
+  };
+  const run0 = runCommand; runCommand = (raw, source) => ask(raw) ? undefined : run0(raw, source);
+  const heard0 = setTranscript; setTranscript = (...a) => { if (String(a[0]).startsWith('“')) ask(a[0]); return heard0(...a); };
+  window.askLibrary = ask;
+
   window.teachFrame = P => {
     if (box.hidden) return;
     window.__diag = true; seenAt = performance.now();
@@ -6787,7 +6848,7 @@ $('start').onclick = async () => {
       if (take.list.length < NEED) return;
       const clash = nearest(f).find(([n, v]) => n !== take.name && v < MATCH * .7);
       if (clash) info('Too close to ' + clash[0] + '. Try a more different shape.');
-      else { taught.set(take.name, take.list); info('Learned ' + take.name + '. Relax, then make it again. ' + taught.size + ' known.'); }
+      else { taught.set(take.name, take.list); art.set(take.name, P.map(v => [+v.x.toFixed(4), +v.y.toFixed(4)])); save(); toast(take.name + ' saved to your pose library', 3000); info('Learned ' + take.name + '. Relax, then make it again. ' + taught.size + ' known.'); }
       take = null; said = q('name').value.trim().toUpperCase(); return;
     }
     const [best, second] = nearest(f);
