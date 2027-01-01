@@ -205,7 +205,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minm
 .video.hide-cam #out,.video.hide-cam #webcam{opacity:0}
 .video.hide-cam{background:radial-gradient(600px 360px at 30% 50%,rgba(56,189,248,.08),transparent 70%),#02050b}
 .pills{position:absolute;top:16px;left:16px;display:flex;gap:8px;z-index:8}
-.state{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(3,6,14,.8);backdrop-filter:blur(6px);border:1px solid var(--line);font-size:13px;font-weight:600}
+.state{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(3,6,14,.8);border:1px solid var(--line);font-size:13px;font-weight:600}
 .state::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--dim)}
 .state.ok::before{background:var(--ok)}
 .state.awake{color:var(--accent);border-color:var(--line2);box-shadow:0 0 18px var(--glow)}.state.awake::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
@@ -366,7 +366,7 @@ body.awake #vstatus{color:var(--accent)}
 /* =====================================================================
    CSS 12. IDLE DEMO AND TOASTS
    ===================================================================== */
-#attract{position:absolute;inset:56px 0 0 0;z-index:40;background:rgba(3,6,14,.82);backdrop-filter:blur(3px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:24px;text-align:center;pointer-events:none}
+#attract{position:absolute;inset:56px 0 0 0;z-index:40;background:rgba(3,6,14,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:24px;text-align:center;pointer-events:none}
 #attract h2{font-size:clamp(22px,3.8vw,50px);font-weight:700;line-height:1.2;max-width:20ch;color:var(--text);margin:0}
 .slide{min-width:min(420px,88vw);background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:20px 26px;text-align:left}
 @media(prefers-reduced-motion:no-preference){.slide{transition:opacity .35s}#attract h2{animation:breathe 3s ease-in-out infinite}@keyframes breathe{50%{opacity:.7}}}
@@ -435,16 +435,16 @@ body.awake #hub-orb{box-shadow:0 0 22px var(--glow)}
 #p-stop.on{background:#fff;color:var(--danger)}
 #p-cluster{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 158px);display:flex;flex-direction:column;gap:10px}
 body.pm #p-cluster{display:none}
-.fab{width:46px;height:46px;border-radius:50%;background:rgba(1,6,23,.78);backdrop-filter:blur(8px);border:1px solid var(--line2);display:grid;place-items:center;color:var(--text)}
+.fab{width:46px;height:46px;border-radius:50%;background:rgba(1,6,23,.78);border:1px solid var(--line2);display:grid;place-items:center;color:var(--text)}
 .fab[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 22%,transparent);border-color:var(--accent);color:var(--accent)}
 .fab[hidden]{display:none}
 #pdock{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 90px)}
-#ptoast{align-self:center;max-width:100%;padding:8px 14px;border-radius:14px;background:rgba(1,6,23,.9);backdrop-filter:blur(10px);border:1px solid var(--line2);font-size:13px;line-height:1.4;max-height:4.3em;overflow:hidden;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .25s,transform .25s}
+#ptoast{align-self:center;max-width:100%;padding:8px 14px;border-radius:14px;background:rgba(1,6,23,.9);border:1px solid var(--line2);font-size:13px;line-height:1.4;max-height:4.3em;overflow:hidden;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .25s,transform .25s}
 #ptoast.on{opacity:1;transform:none;pointer-events:auto}
 #ptoast.open{max-height:40vh;overflow-y:auto}
 #ptoast[data-kind="hear"]{color:var(--dim)}
 #ptoast[data-kind="error"]{border-color:var(--danger);color:#ffb3ba}
-#pill{flex:none;display:flex;align-items:center;gap:8px;height:54px;padding:0 7px 0 9px;border-radius:999px;background:rgba(1,6,23,.92);backdrop-filter:blur(12px);border:1px solid var(--line2);box-shadow:0 8px 26px rgba(0,0,0,.55)}
+#pill{flex:none;display:flex;align-items:center;gap:8px;height:54px;padding:0 7px 0 9px;border-radius:999px;background:rgba(1,6,23,.92);border:1px solid var(--line2);box-shadow:0 8px 26px rgba(0,0,0,.55)}
 #pill:focus-within{border-color:var(--accent)}
 #pill .mark{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#10305f,#020a1f);border:1px solid var(--line2);font-weight:700;font-size:14px;color:var(--accent)}
 body.awake #pill .mark{box-shadow:0 0 12px var(--glow)}
@@ -458,7 +458,7 @@ body.pm #out,body.pm #webcam{opacity:0}
 body.pm .video{background:radial-gradient(520px 380px at 50% 26%,rgba(56,189,248,.11),transparent 70%),#02050b}
 body.pm #ghost{opacity:1;visibility:visible;left:50%;right:auto;top:calc(env(safe-area-inset-top) + 72px);transform:translateX(-50%);width:min(66vw,280px);height:auto}
 body.pm #show-overlay,body.pm #gesture-bar{display:none}
-#pm-bottom{display:none;background:rgba(1,6,23,.84);backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:18px;padding:12px;max-height:min(44vh,calc(100dvh - 380px));min-height:0;overflow-y:auto}
+#pm-bottom{display:none;background:rgba(1,6,23,.84);border:1px solid var(--line2);border-radius:18px;padding:12px;max-height:min(44vh,calc(100dvh - 380px));min-height:0;overflow-y:auto}
 body.pm #pm-bottom{display:block}
 .pm-read{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 #pm-gname{font-weight:600;font-size:15px}
@@ -883,7 +883,8 @@ body.phone #dg-open,body.phone #gl-open{display:none}      /* laptop tools: they
 #pl section{counter-reset:pose}
 #pl article{position:relative;overflow:hidden;counter-increment:pose;border-color:transparent;background:repeating-linear-gradient(transparent 0 3px,rgba(125,211,252,.07) 3px 4px) padding-box,linear-gradient(160deg,#0b1c33,#14122e 60%,#082a2c) padding-box,linear-gradient(135deg,#38bdf8,#a78bfa 35%,#2dd4bf 65%,#f472b6) border-box}
 #pl article::before{content:"NO. " counter(pose,decimal-leading-zero);position:absolute;top:10px;left:12px;font-size:10px;letter-spacing:.2em;color:#7dd3fc}
-#pl article::after{content:"";position:absolute;inset:-60%;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.16) 49%,rgba(167,139,250,.2) 53%,transparent 60%);transform:translateX(-60%);animation:pl-sheen 4.5s ease-in-out infinite}
+#pl article::after{content:"";position:absolute;inset:-60%;pointer-events:none;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.16) 49%,rgba(167,139,250,.2) 53%,transparent 60%);transform:translateX(-60%);}
+#pl article:hover::after{animation:pl-sheen 1.2s ease-out}
 @keyframes pl-sheen{55%,100%{transform:translateX(60%)}}
 #pl canvas{filter:drop-shadow(0 0 8px rgba(56,189,248,.8));background:radial-gradient(closest-side,rgba(56,189,248,.2),transparent)}
 #pl h3{text-shadow:0 0 12px #38bdf8}#pl article button{position:relative;z-index:1}
@@ -997,6 +998,7 @@ body.phone #dg-open,body.phone #gl-open{display:none}      /* laptop tools: they
         </div>
       </div>
     </div>
+      <button class="primary wide" id="demo-open" type="button" style="grid-column:1/-1;margin-top:14px">Demo mode (opens a new tab) ↗</button>
   </div>
 
   <!-- =====================================================================
@@ -6887,6 +6889,13 @@ $('start').onclick = async () => {
     setTimeout(() => { setReply(Mood.fixed(text)); speakLocal(text, true); toast(text, 5000); }, 300);
   };
 })();
+
+/* ===== DEMO MODE: the simple page in a new tab. This tab lets go of the arm first, since only one tab can hold it ===== */
+$('demo-open').onclick = () => {
+  setMirror(false);
+  if (bleDev && bleDev.gatt.connected) { bleWanted = false; bleDev.gatt.disconnect(); }
+  if (!window.open('demo.html', '_blank')) toast('Allow pop-ups to open demo mode', 4000);
+};
 </script>
 </body>
 </html>
