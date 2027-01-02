@@ -890,6 +890,10 @@ body.phone #dg-open,body.phone #gl-open{display:none}      /* laptop tools: they
 #pl h3{text-shadow:0 0 12px #38bdf8}#pl article button{position:relative;z-index:1}
 #pl article:hover{box-shadow:0 10px 34px rgba(167,139,250,.45)}
 @media (prefers-reduced-motion:reduce){#pl article::after{display:none}}
+body.lite *:not(#fx-ring),body.lite *::before,body.lite *::after{animation:none!important;box-shadow:none!important;text-shadow:none!important}
+body.lite #fx-ring:not(.stop),body.lite #hand3d,body.lite .gx-cursor{display:none!important}
+.gx-chip,.gx-cursor{display:none!important}      /* Pinch Mode removed */
+
 </style>
 </head>
 <body>
@@ -982,7 +986,6 @@ body.phone #dg-open,body.phone #gl-open{display:none}      /* laptop tools: they
           <button class="switch" id="trk-crowd" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Ignore bystanders</span></button>
           <button class="switch" id="trk-attract" type="button" aria-pressed="true" style="margin-top:6px"><span class="track"></span><span>Idle demo moves the arm</span></button>
           <button class="switch" id="trk-fast" type="button" aria-pressed="true" style="margin-top:6px"><span class="track"></span><span>Fast tracking (less smoothing, skeleton looks ahead)</span></button>
-          <button class="switch" id="trk-pinch" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Pinch mode (fold four fingers down and up twice)</span></button>
           <button class="switch" id="trk-remote" type="button" aria-pressed="false" style="margin-top:6px"><span class="track"></span><span>Phone remote (shows a link to open on your phone)</span></button>
           <div id="remote-pair" class="remote-pair" hidden><img id="remote-qr" alt="QR code for the phone link" width="150" height="150" hidden><div id="remote-url" class="remote-url"></div><div id="remote-n"></div><div id="remote-err"></div><div class="remote-note">Same Wi-Fi only. A new link every time you turn it on. The phone shows this camera and status (with how old each is), can STOP or LOCK, and can send you a typed message. It cannot resume, unlock or run anything.</div></div>
           <p class="note">Auto speed-up lowers the quality if frames per second stay low. High accuracy and Ignore bystanders (tracks two hands) are more precise but slower.</p>
@@ -2370,8 +2373,7 @@ function localIntent(t) {                 // commands the screen can run itself;
   // the diagnostic HUD by voice
   if (/^(?:show |open |bring up |pull up )?(?:the )?diagnostics?(?: panel| hud| window)?$/.test(t)) { SpatialHud.open(); return 'Diagnostics open. Jarvis mode is ' + jarvisReadout()[0].toLowerCase() + '.'; }
   if (/^(?:hide|close|dismiss) (?:the )?diagnostics?(?: panel| hud| window)?$/.test(t)) return SpatialHud.close() ? 'Diagnostics closed.' : 'Diagnostics are not open.';
-  if (/^(?:turn |switch )?(?:spatial |pinch )(?:gestures?|controls?|hud) (on|off)$/.test(t)) { const on = /on$/.test(t); store.set('gx', on ? '1' : '0'); SpatialHud.setEnabled(on); return on ? 'Spatial gestures are on.' : 'Spatial gestures are off. Say show diagnostics to open the panel by voice.'; }
-  { const m = /^pinch (?:sensitivity )?(easy|easier|normal|firm|firmer|harder)$/.exec(t); if (m) { const l = {easier: 'easy', firmer: 'firm', harder: 'firm'}[m[1]] || m[1]; SpatialHud.setSensitivity(l); store.set('gxSens', l); return 'Pinch sensitivity: ' + l + '.'; } }
+  if (/\b(pinch mode|spatial (gestures|controls?|hud))\b/.test(t)) return 'Pinch mode has been removed.';
   { const m = /^(?:pipeline|the pipeline|pipeline panel)(?: (on|off|show|hide))?$/.exec(t); if (m) { Pipeline.show(m[1] ? /on|show/.test(m[1]) : !Pipeline.visible); return 'Pipeline panel ' + (Pipeline.visible ? 'on.' : 'off.'); } }
   if (/^(?:change|switch|next|another|different) (?:the |your )?voice$/.test(t)) return cycleVoice();
   if (/^(?:jarvis voice|use the jarvis voice|reset (?:the |your )?voice|default voice)$/.test(t)) { voiceName = ''; store.set('voiceName', ''); speakLocal('Good evening. At your service.', true); const v = jarvisVoice(); return 'Back to the Jarvis voice' + (v ? ' (' + v.name + ').' : '.'); }
@@ -2379,7 +2381,6 @@ function localIntent(t) {                 // commands the screen can run itself;
   if (/^(?:run |start |open )?(?:the )?(?:accuracy|latency|benchmark|performance)(?: and latency)?(?: test)?$/.test(t)) { Bench.open(); return 'Opening the accuracy and latency test.'; }
   if (/^(?:system check|preflight|pre-flight|are you ready)$/.test(t)) { const bad = Bench.preflight().filter(x => x.ok === false); return bad.length ? 'Not ready: ' + bad.map(x => x.name.toLowerCase()).join(', ') + '.' : 'All systems ready.'; }
   { const m = /^(?:turn |switch )?phone remote(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !PhoneRemote.state.on; PhoneRemote.set(want); return 'Phone remote ' + (want ? 'starting. The link is in the tracking settings.' : 'off.'); } }
-  { const m = /^(?:turn |switch )?pinch mode(?: (on|off))?$/.exec(t); if (m) { const want = m[1] ? m[1] === 'on' : !SpatialHud.mode; if (!SpatialHud.enabled) return 'Spatial gestures are off. Say spatial gestures on first.'; SpatialHud.setMode(want, 'voice'); return 'Pinch mode ' + (SpatialHud.mode ? 'on' : 'off') + '.'; } }
   { const m = /^(?:turn |switch )?(?:fast tracking|less lag|low lag) (on|off)$/.exec(t); if (m) { store.set('fast', m[1] === 'on' ? '1' : '0'); HandSmooth.setProfile(m[1] === 'on' ? 'fast' : 'steady'); paintTrk(); return 'Fast tracking ' + m[1] + '. ' + (m[1] === 'on' ? 'Less smoothing, and the skeleton looks ahead.' : 'Back to the steady smoothing.'); } }
   { const m = /^(enlarge|bigger|grow|zoom in|shrink|smaller|zoom out|reset size|normal size)(?: the)?(?: diagnostics?(?: panel| hud| window)?)?$/.exec(t);
     if (m && (SpatialHud.isOpen() || /diagnostic/.test(t))) { if (!SpatialHud.isOpen()) SpatialHud.open(); const w = m[1]; SpatialHud.zoom(/enlarge|bigger|grow|zoom in/.test(w) ? 1.25 : /reset|normal/.test(w) ? 1 / (+store.get('gxScale', '1') || 1) : 0.8); return 'Done.'; } }
@@ -3610,7 +3611,6 @@ for (const id in trkMap) $(id).onclick = () => {
   if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }     // applies straight away
 };
 paintTrk();
-$('trk-pinch').onclick = () => SpatialHud.toggleMode('switch');
 /* =====================================================================
    APP 30. SESSION LOG
    Finger angles, arm output, frame rate and delay, ten times a second.
@@ -4279,31 +4279,8 @@ const Demo = (() => {
         turn: {prompt: 'Say or type: mirror me for 6 seconds', test: () => heard(/mirror/), wait: 16000}, act: async () => { say('mirror me for 6 seconds'); await w(7500); }, cleanup: () => { if (mirror) setMirror(false); }}),
       S(1, {needs: 'live', ms: 8000, title: 'Finger calibration', text: 'Finger calibration learns your open and closed range.', spot: ['#joints'], act: async () => { await w(1500); }}),
 
-      /* ===== SPATIAL HUD (camera on) ===== */
-      S(2, {short: 1, needs: 'live', ms: 11000, title: 'Pinch Mode: a finger flick switches it', text: 'Fold your four fingers (not the thumb) down and up, twice, fast. Pinch Mode turns on and your thumb and index tips become a pointer over the whole screen. Do it again to switch it off. Keep the thumb out, or a full fist is the emergency stop.', spot: ['.gx-chip'],
-        pre: async () => { SpatialHud.close(); SpatialHud.setMode(false, 'demo'); await w(300, false); },
-        turn: {cam: true, prompt: 'Fold four fingers down and up twice, fast (thumb out). Or press the PINCH MODE chip.', test: () => gx('mode', d => d.on), wait: 22000},
-        act: async () => { SpatialHud.setMode(true, 'demo'); await w(2500); }}),
-      S(2, {short: 1, needs: 'live', ms: 9000, title: 'Pinch in empty space', text: 'Bring thumb and index fingertip together. The ring is your pinch point. It measures against your palm size, so it works near or far, and a separate release threshold stops flicker. Pinch in empty space and a diagnostic HUD opens right there.',
-        pre: async () => { modeOn(); SpatialHud.close(); await w(350, false); },
-        turn: {prompt: 'Pinch in empty space, away from any panel.', cam: true, test: () => gx('spawn'), wait: 16000}, act: vSpawn, cleanup: vEnd}),
-      S(2, {needs: 'live', ms: 9000, title: 'Live diagnostics, and Jarvis is READY', text: 'Live latency, frame rate and status of vision, camera, voice core, arm link, safety and operator. Opening it set Jarvis mode to READY: awake, listening, one step from the full Jarvis view.', spot: ['.gx-panel'],
-        pre: openHud, act: async () => { await w(1500); }}),
-      S(2, {needs: 'live', ms: 10000, title: 'Drag and scale while pinching', text: 'Keep pinching and move: the panel follows. Move your hand toward the camera to make it bigger, away to make it smaller. Letting go is steady: the panel stops following once your fingers start to open.',
-        pre: openHud, turn: {prompt: 'Pinch the panel header, then move it (and bring your hand closer).', cam: true, test: () => gx('drag') || gx('scale'), wait: 18000}, act: vDrag, cleanup: vEnd}),
-      S(2, {needs: 'live', ms: 11000, title: 'Enlarge it, and press things', text: 'Pinch the + button, or pinch the corner grip and pull, or just move your hand closer. Buttons press like a touchscreen: they fire when you let go, and cancel if you slide off. Sliders follow your pinch.', spot: ['.gx-panel'],
-        pre: openHud, turn: {cam: true, prompt: 'Pinch the + button, or pull the corner grip.', test: () => gx('click', d => d.el && /^zoom/.test(d.el.dataset.act || '')) || gx('scale'), wait: 20000}, act: vEnlarge, cleanup: vEnd}),
-      S(2, {short: 1, needs: 'live', ms: 10000, title: 'Dwell, lock, then pinch', text: 'Hold your pinch point over SELF-TEST. A ring fills in under half a second and locks the spot. Now pinch: it clicks exactly where it locked, even if your fingers drift while closing.', spot: ['.gx-panel'],
-        pre: openHud, turn: {prompt: 'Hover SELF-TEST until the ring locks green, then pinch.', cam: true, test: () => gx('click', d => d.el && d.el.dataset.act === 'selftest'), wait: 20000}, act: vClick, cleanup: vEnd}),
-      S(2, {short: 1, needs: 'live', ms: 11000, title: 'Radial menu: thumb and middle finger', text: 'Touch your thumb to your MIDDLE fingertip, with your index finger held up and apart. A ring of eight actions opens around your hand: the emergency stop at the top, then diagnostics, mirror, record, show mode, Jarvis, the 2D hand, and Pinch Mode off. Flick toward one and let go to choose it. Let go in the middle to cancel.',
-        pre: async () => { modeOn(); SpatialHud.close(); await w(300, false); },
-        turn: {cam: true, prompt: 'Pinch thumb to middle finger, flick toward an item, let go (or let go in the middle to cancel).', test: () => gx('radial-open'), wait: 22000}, act: vRadial, cleanup: () => { vEnd(); try { V().radial.release(); } catch {} SpatialHud.close(); }}),
-      S(2, {short: 1, needs: 'live', ms: 8000, title: 'Sweep to dismiss', text: 'Swipe an open hand sideways, fast. The panel flies off with the speed of your hand and the clean camera view returns. It works even with Pinch Mode off. Sideways only, mostly inside the frame, with a short cooldown so the end of the swipe cannot trigger anything.',
-        pre: openHud, turn: {prompt: 'Swipe your open hand quickly sideways.', cam: true, test: () => gx('dismiss'), wait: 18000}, act: vSweep, cleanup: () => { vEnd(); SpatialHud.close(); }}),
       S(2, {ms: 10000, title: 'Your phone as a remote', text: 'Turn on Phone remote in the tracking settings (animus.py must be running). A link and a QR code appear: open it on a phone on the same Wi-Fi. The phone shows the camera feed and the arm status, each with how old it is, and has a big STOP button and a LOCK button. A message typed on the phone pops up on this screen. It cannot resume, unlock or run anything.', spot: ['#trk-remote'],
         turn: {prompt: 'Optional: turn on Phone remote and open the link on your phone.', test: () => PhoneRemote.state.clients > 0, wait: 25000}, act: async () => { await w(1500); }}),
-      S(2, {needs: 'live', ms: 6000, title: 'Voice and mouse work too', text: 'Say show diagnostics, hide diagnostics, pinch mode on or off, enlarge diagnostics. For testing without a camera, open the page with ?gx=mouse: click to pinch, right button for the radial menu, wheel to scale, Shift and arrow keys to sweep.',
-        turn: {prompt: 'Say or type: show diagnostics', test: () => heard(/diagnostic/), wait: 12000}, act: async () => { say('show diagnostics'); await w(2200); say('hide diagnostics'); await w(800); }, cleanup: () => SpatialHud.close()}),
 
       /* ===== JARVIS ===== */
       S(3, {short: 1, needs: 'jarvis', ms: 7000, title: 'Jarvis mode', text: 'Jarvis drives the hand, not you. The camera and hand tracking switch off, so nothing follows your hand unless you ask for it.', act: async () => { await w(2500); }}),
@@ -5430,7 +5407,7 @@ const SpatialHud = (() => {
 
     /* ---- Pinch Mode ---- */
     function setMode(on, why) {
-      on = !!on; if (on === modeOn) return modeOn;
+      on = false; if (on === modeOn) return modeOn;      // Pinch Mode was removed: nothing can switch it on
       autoOn = false;
       modeOn = on;
       if (!on) { lose(host.now()); closePanel(); }
@@ -5936,7 +5913,7 @@ SpatialHud.init({
     else if (name === 'jarvis') { SpatialHud.close(); if (!enterJarvis('diagnostics')) toast('Jarvis could not start.'); }
   }
 });
-SpatialHud.setEnabled(store.get('gx', '1') === '1');                // saved settings: the kill switch and pinch sensitivity
+SpatialHud.setEnabled(false);                // saved settings: the kill switch and pinch sensitivity
 SpatialHud.setSensitivity(store.get('gxSens', 'normal'));
 
 /* =====================================================================
@@ -6462,6 +6439,7 @@ $('start').onclick = async () => {
       const last = canvas._trail && performance.now() - canvas._trail.t < 500 ? canvas._trail.p[0] : null;      // with two hands, stay on the one already shown
       const far = h => last ? Math.hypot(h[0].x - last.x, h[0].y - last.y) : 0;
       const seen = showCam && res.multiHandLandmarks && [...res.multiHandLandmarks].sort((m, n) => far(m) - far(n))[0];
+      if (window.liteOn && showCam && res.image) { ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height); overlayDirty = true; }      // lite: same picture as demo mode
       if (!seen) canvas._trail = null;
       else {
         const t = performance.now(), was = canvas._trail, dt = was ? Math.max((t - was.t) / 1000, .001) : 0, locked = /[?&]locked=1/.test(location.search);
@@ -6470,9 +6448,10 @@ $('start').onclick = async () => {
         const pts = seen.map((q, i) => { if (fresh) return {x: q.x, y: q.y, z: q.z}; const o = was.p[i], a = alpha(1.2 + 25 * Math.hypot(vel[i].x, vel[i].y));      // still hand: heavy smoothing; moving hand: almost none
           return {x: o.x + a * (q.x - o.x), y: o.y + a * (q.y - o.y), z: q.z}; });
         canvas._trail = {t, p: pts, vel};
-        if (locked && res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
+        if (locked && !window.liteOn && res.image) ctx.drawImage(res.image, 0, 0, canvas.width, canvas.height);
         overlayDirty = true;
-        drawConnectors(ctx, pts, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, pts, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks});
+        const shownPts = window.liteOn ? seen : pts;
+        drawConnectors(ctx, shownPts, HAND_CONNECTIONS, {color: '#4285F4', lineWidth: 3 * ks}); drawLandmarks(ctx, shownPts, {color: '#FF3344', fillColor: '#FFFFFF', radius: 4 * ks});
       }
       const drawHand = () => {};                        // already drawn above
       const pick = HandGate.select(res, asp, performance.now());   // which detection is "the hand": confidence, shape, sticky to the hand already followed
@@ -6492,7 +6471,7 @@ $('start').onclick = async () => {
       // metric 3D landmarks avoid the 16:9 distortion; fall back to image landmarks scaled by aspect
       const P = wl || sm.lm.map(p => ({x: p.x, y: p.y * asp, z: p.z}));
       if (wl && need3D()) track3D(wl);                 // the 3D hand is not on screen: skip its smoothing
-      const spatial = SpatialHud.enabled && !Bench.active ? SpatialHud.feed(sm.lm, pick.wl || P, asp, performance.now(), pick.lm) : NO_SPATIAL;      // pinch mode and the sweep only matter while Pinch Mode is on or the diagnostics are open      // Pinch Mode pointer and the sweep (APP 40): lightly filtered landmarks for the pointer, raw ones for the pinch ratio and the sweep speed
+      const spatial = SpatialHud.enabled && !Bench.active && !window.liteOn ? SpatialHud.feed(sm.lm, pick.wl || P, asp, performance.now(), pick.lm) : NO_SPATIAL;      // pinch mode and the sweep only matter while Pinch Mode is on or the diagnostics are open      // Pinch Mode pointer and the sweep (APP 40): lightly filtered landmarks for the pointer, raw ones for the pinch ratio and the sweep speed
 
       const feat = FingerAngles.measure(P);
       FingerAngles.sample(feat);                     // feeds the finger calibration while one is running
@@ -6677,7 +6656,6 @@ $('start').onclick = async () => {
     ['Pose library', () => { const bad = Object.keys(POSES).filter(k => !NAMES.every(n => POSES[k][n] >= 0 && POSES[k][n] <= 180)); return [!bad.length, bad.join(', ') || Object.keys(POSES).length + ' poses in range']; }],
     ['Show mode on/off', async () => [await toggle(() => showMode, setShowMode), 'switch and restore']],
     ['Mirror on/off', async () => [await toggle(() => mirror, setMirror), 'switch and restore']],
-    ['Pinch mode on/off', async () => SpatialHud.enabled ? [await toggle(() => !!SpatialHud.mode, v => SpatialHud.setMode(v, 'diag')), 'switch and restore'] : [null, 'disabled']],
     ['Voice core link', () => wsOpen() ? [true, 'linked'] : [null, 'offline']],
     ['Speech recognition', () => window.SpeechRecognition || window.webkitSpeechRecognition ? [true, 'browser supports it (mic not tested)'] : [null, 'not in this browser']],
     ['Saved settings', () => { store.set('diag', '1'); return [store.get('diag', '') === '1', 'write and read back']; }],
@@ -6896,6 +6874,29 @@ $('demo-open').onclick = () => {
   if (bleDev && bleDev.gatt.connected) { bleWanted = false; bleDev.gatt.disconnect(); }
   if (!window.open('demo.html', '_blank')) toast('Allow pop-ups to open demo mode', 4000);
 };
+
+/* ===== LITE MODE: everything beside tracking, the arm and voice is switched off. Your settings come back when you leave it ===== */
+(() => {
+  const OFF = {hiacc: '0', crowd: '0', attractArm: '0'};
+  const btn = document.createElement('button'); btn.id = 'lite-btn'; btn.type = 'button'; document.getElementById('dock').append(btn);
+  const ghost0 = drawGhost; drawGhost = () => { if (!window.liteOn) ghost0(); };
+  const apply = on => {
+    window.liteOn = on; store.set('lite', on ? '1' : '0'); document.body.classList.toggle('lite', on);
+    btn.textContent = 'Lite mode: ' + (on ? 'ON' : 'off'); btn.setAttribute('aria-pressed', on);
+    ghostCtx.canvas.style.display = on ? 'none' : '';
+    if (on) {
+      if (SpatialHud.mode) SpatialHud.setMode(false, 'lite');
+      if (!store.get('liteWas', '')) store.set('liteWas', JSON.stringify(Object.fromEntries(Object.entries(trkMap).filter(([, [k]]) => k in OFF).map(([, [k, d]]) => [k, store.get(k, d)]))));
+      for (const k in OFF) store.set(k, OFF[k]);
+    } else {
+      try { for (const [k, v] of Object.entries(JSON.parse(store.get('liteWas', '{}') || '{}'))) store.set(k, v); } catch {}
+      store.set('liteWas', ''); ensure3D();
+    }
+    paintTrk(); if (handsRef) { try { handsRef.setOptions(handOptions()); } catch (e) { console.warn(e); } }
+  };
+  btn.onclick = () => apply(!window.liteOn);
+  apply(store.get('lite', '0') === '1');
+})();
 </script>
 </body>
 </html>
