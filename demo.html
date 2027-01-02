@@ -609,7 +609,7 @@ $('start').onclick = async () => {
     if (typeof Hands === 'undefined') throw new Error('MediaPipe failed to load from the CDN. Check your network.');
     const video = $('webcam'), canvas = $('out'), ctx = canvas.getContext('2d');
     video.srcObject = await navigator.mediaDevices.getUserMedia({
-      video: {width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 30}}, audio: false});
+      video: {width: {ideal: 640}, height: {ideal: 480}, frameRate: {ideal: 30}}, audio: false});
     await new Promise(r => { video.onloadedmetadata = () => video.play().then(r, r); });
 
     const hands = new Hands({locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${f}`});
